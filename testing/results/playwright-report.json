@@ -1,0 +1,1364 @@
+{
+  "config": {
+    "argv": [
+      "D:\\Program Files\\nodejs\\node.exe",
+      "D:\\Project\\Testnexa AI\\testing\\automation\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "--project=api"
+    ],
+    "configFile": "D:\\Project\\Testnexa AI\\testing\\automation\\playwright.config.ts",
+    "rootDir": "D:/Project/Testnexa AI/testing/automation",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "D:/Project/Testnexa AI/testing/automation/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "e2e",
+        "name": "e2e",
+        "testDir": "D:/Project/Testnexa AI/testing/automation/playwright",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 45000
+      },
+      {
+        "outputDir": "D:/Project/Testnexa AI/testing/automation/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "api",
+        "name": "api",
+        "testDir": "D:/Project/Testnexa AI/testing/automation/api",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 45000
+      },
+      {
+        "outputDir": "D:/Project/Testnexa AI/testing/automation/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "a11y",
+        "name": "a11y",
+        "testDir": "D:/Project/Testnexa AI/testing/automation/a11y",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 45000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "../results/playwright-report.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.62.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "api\\auth-security.spec.ts",
+      "file": "api/auth-security.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "API Auth, JWT, CORS & Security Headers",
+          "file": "api/auth-security.spec.ts",
+          "line": 13,
+          "column": 6,
+          "specs": [
+            {
+              "title": "[TC-AUTH-002] Signup rejects weak password, invalid email, and short name",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 51,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:45.592Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b7647474fbd1a30381b1-91156be421827c3fa44a",
+              "file": "api/auth-security.spec.ts",
+              "line": 14,
+              "column": 3
+            },
+            {
+              "title": "[TC-AUTH-004] Login wrong password message does not reveal email existence",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 481,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:45.677Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b7647474fbd1a30381b1-c1b94745149ae5469f37",
+              "file": "api/auth-security.spec.ts",
+              "line": 21,
+              "column": 3
+            },
+            {
+              "title": "[TC-AUTH-008] Remember me flag alters JWT expiration duration (30d vs 1d)",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 897,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:46.172Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b7647474fbd1a30381b1-9d9f5ca219fe1b51fd0b",
+              "file": "api/auth-security.spec.ts",
+              "line": 34,
+              "column": 3
+            },
+            {
+              "title": "[TC-AUTH-010] Forgot password returns uniform response and rejects invalid reset token",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 40,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m429\u001b[39m\nReceived array: \u001b[31m[400, 401, 404]\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m429\u001b[39m\nReceived array: \u001b[31m[400, 401, 404]\u001b[39m\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts:56:29",
+                        "location": {
+                          "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                          "column": 29,
+                          "line": 56
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 54 |\u001b[39m       data\u001b[33m:\u001b[39m { password\u001b[33m:\u001b[39m \u001b[32m'NewStrongPassword@2026!'\u001b[39m }\u001b[33m,\u001b[39m\n \u001b[90m 55 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 56 |\u001b[39m     expect([\u001b[35m400\u001b[39m\u001b[33m,\u001b[39m \u001b[35m401\u001b[39m\u001b[33m,\u001b[39m \u001b[35m404\u001b[39m])\u001b[33m.\u001b[39mtoContain(badReset\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                             \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 57 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 58 |\u001b[39m\n \u001b[90m 59 |\u001b[39m   test(\u001b[32m'[TC-SEC-007] SQL injection payloads in auth and search endpoints do not return 500 or DB errors'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({ request }) \u001b[33m=>\u001b[39m {\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                            "column": 29,
+                            "line": 56
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m429\u001b[39m\nReceived array: \u001b[31m[400, 401, 404]\u001b[39m\n\n  54 |       data: { password: 'NewStrongPassword@2026!' },\n  55 |     });\n> 56 |     expect([400, 401, 404]).toContain(badReset.status());\n     |                             ^\n  57 |   });\n  58 |\n  59 |   test('[TC-SEC-007] SQL injection payloads in auth and search endpoints do not return 500 or DB errors', async ({ request }) => {\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts:56:29"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:47.083Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\auth-security-API-Auth-JWT-6c15c-rejects-invalid-reset-token-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\auth-security-API-Auth-JWT-6c15c-rejects-invalid-reset-token-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                        "column": 29,
+                        "line": 56
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "b7647474fbd1a30381b1-47b6412375a056cb2531",
+              "file": "api/auth-security.spec.ts",
+              "line": 48,
+              "column": 3
+            },
+            {
+              "title": "[TC-SEC-007] SQL injection payloads in auth and search endpoints do not return 500 or DB errors",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 608,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:47.780Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b7647474fbd1a30381b1-3d4338f6b669a6fd49c0",
+              "file": "api/auth-security.spec.ts",
+              "line": 59,
+              "column": 3
+            },
+            {
+              "title": "[TC-SEC-009] Tampered JWTs (alg=none, bad signature, expired) rejected with 401",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 25,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:48.421Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b7647474fbd1a30381b1-2360729be5ee745a815a",
+              "file": "api/auth-security.spec.ts",
+              "line": 72,
+              "column": 3
+            },
+            {
+              "title": "[TC-SEC-010] Hardcoded fallback secret123 JWT and ?token= query auth must be rejected",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 237,
+                      "error": {
+                        "message": "Error: Server accepted JWT signed with hardcoded fallback \"secret123\"!\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m401\u001b[39m\nReceived: \u001b[31m200\u001b[39m",
+                        "stack": "Error: Server accepted JWT signed with hardcoded fallback \"secret123\"!\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m401\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts:87:97",
+                        "location": {
+                          "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                          "column": 97,
+                          "line": 87
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 85 |\u001b[39m     \u001b[36mconst\u001b[39m forged \u001b[33m=\u001b[39m signJwt({ id\u001b[33m:\u001b[39m \u001b[33mUSER_A\u001b[39m\u001b[33m.\u001b[39muserId\u001b[33m,\u001b[39m iat\u001b[33m:\u001b[39m \u001b[33mMath\u001b[39m\u001b[33m.\u001b[39mfloor(\u001b[33mDate\u001b[39m\u001b[33m.\u001b[39mnow() \u001b[33m/\u001b[39m \u001b[35m1000\u001b[39m)\u001b[33m,\u001b[39m exp\u001b[33m:\u001b[39m \u001b[33mMath\u001b[39m\u001b[33m.\u001b[39mfloor(\u001b[33mDate\u001b[39m\u001b[33m.\u001b[39mnow() \u001b[33m/\u001b[39m \u001b[35m1000\u001b[39m) \u001b[33m+\u001b[39m \u001b[35m3600\u001b[39m }\u001b[33m,\u001b[39m \u001b[32m'secret123'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 86 |\u001b[39m     \u001b[36mconst\u001b[39m rForged \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m request\u001b[33m.\u001b[39m\u001b[36mget\u001b[39m(\u001b[32m`${API_BASE}/auth/me`\u001b[39m\u001b[33m,\u001b[39m { headers\u001b[33m:\u001b[39m { \u001b[33mAuthorization\u001b[39m\u001b[33m:\u001b[39m \u001b[32m`Bearer ${forged}`\u001b[39m } })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 87 |\u001b[39m     expect(rForged\u001b[33m.\u001b[39mstatus()\u001b[33m,\u001b[39m \u001b[32m'Server accepted JWT signed with hardcoded fallback \"secret123\"!'\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m401\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                                                 \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 88 |\u001b[39m\n \u001b[90m 89 |\u001b[39m     \u001b[36mconst\u001b[39m auth \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m apiLogin(\u001b[33mUSER_A\u001b[39m\u001b[33m.\u001b[39memail\u001b[33m,\u001b[39m \u001b[33mUSER_A\u001b[39m\u001b[33m.\u001b[39mpassword)\u001b[33m;\u001b[39m\n \u001b[90m 90 |\u001b[39m     \u001b[36mconst\u001b[39m rQuery \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m request\u001b[33m.\u001b[39m\u001b[36mget\u001b[39m(\u001b[32m`${API_BASE}/auth/me?token=${encodeURIComponent(auth.token)}`\u001b[39m)\u001b[33m;\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                            "column": 97,
+                            "line": 87
+                          },
+                          "message": "Error: Server accepted JWT signed with hardcoded fallback \"secret123\"!\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m401\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n\n  85 |     const forged = signJwt({ id: USER_A.userId, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 }, 'secret123');\n  86 |     const rForged = await request.get(`${API_BASE}/auth/me`, { headers: { Authorization: `Bearer ${forged}` } });\n> 87 |     expect(rForged.status(), 'Server accepted JWT signed with hardcoded fallback \"secret123\"!').toBe(401);\n     |                                                                                                 ^\n  88 |\n  89 |     const auth = await apiLogin(USER_A.email, USER_A.password);\n  90 |     const rQuery = await request.get(`${API_BASE}/auth/me?token=${encodeURIComponent(auth.token)}`);\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts:87:97"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:48.460Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\auth-security-API-Auth-JWT-dd377-query-auth-must-be-rejected-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\auth-security-API-Auth-JWT-dd377-query-auth-must-be-rejected-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                        "column": 97,
+                        "line": 87
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "b7647474fbd1a30381b1-6cedc1c6aaa9aa7212d1",
+              "file": "api/auth-security.spec.ts",
+              "line": 84,
+              "column": 3
+            },
+            {
+              "title": "[TC-SEC-011] CORS allow-list must reject arbitrary untrusted Origin with credentials",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 68,
+                      "error": {
+                        "message": "Error: CORS reflected arbitrary origin https://evil-attacker.example with credentials=true\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mfalse\u001b[39m\nReceived: \u001b[31mtrue\u001b[39m",
+                        "stack": "Error: CORS reflected arbitrary origin https://evil-attacker.example with credentials=true\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mfalse\u001b[39m\nReceived: \u001b[31mtrue\u001b[39m\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts:103:7",
+                        "location": {
+                          "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                          "column": 7,
+                          "line": 103
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 101 |\u001b[39m       acao \u001b[33m===\u001b[39m \u001b[32m'https://evil-attacker.example'\u001b[39m \u001b[33m&&\u001b[39m acac \u001b[33m===\u001b[39m \u001b[32m'true'\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 102 |\u001b[39m       \u001b[32m`CORS reflected arbitrary origin ${acao} with credentials=${acac}`\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 103 |\u001b[39m     )\u001b[33m.\u001b[39mtoBe(\u001b[36mfalse\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 104 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 105 |\u001b[39m\n \u001b[90m 106 |\u001b[39m   test(\u001b[32m'[TC-SEC-012] Security headers include CSP and omit X-Powered-By'\u001b[39m\u001b[33m,\u001b[39m \u001b[36masync\u001b[39m ({ request }) \u001b[33m=>\u001b[39m {\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                            "column": 7,
+                            "line": 103
+                          },
+                          "message": "Error: CORS reflected arbitrary origin https://evil-attacker.example with credentials=true\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32mfalse\u001b[39m\nReceived: \u001b[31mtrue\u001b[39m\n\n  101 |       acao === 'https://evil-attacker.example' && acac === 'true',\n  102 |       `CORS reflected arbitrary origin ${acao} with credentials=${acac}`\n> 103 |     ).toBe(false);\n      |       ^\n  104 |   });\n  105 |\n  106 |   test('[TC-SEC-012] Security headers include CSP and omit X-Powered-By', async ({ request }) => {\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts:103:7"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:49.365Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\auth-security-API-Auth-JWT-cb7a9-ted-Origin-with-credentials-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\auth-security-API-Auth-JWT-cb7a9-ted-Origin-with-credentials-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                        "column": 7,
+                        "line": 103
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "b7647474fbd1a30381b1-4144d2d9509cad5d40f3",
+              "file": "api/auth-security.spec.ts",
+              "line": 94,
+              "column": 3
+            },
+            {
+              "title": "[TC-SEC-012] Security headers include CSP and omit X-Powered-By",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 60,
+                      "error": {
+                        "message": "Error: X-Powered-By: Express should be disabled\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeUndefined\u001b[2m()\u001b[22m\n\nReceived: \u001b[31m\"Express\"\u001b[39m",
+                        "stack": "Error: X-Powered-By: Express should be disabled\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeUndefined\u001b[2m()\u001b[22m\n\nReceived: \u001b[31m\"Express\"\u001b[39m\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts:111:81",
+                        "location": {
+                          "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                          "column": 81,
+                          "line": 111
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 109 |\u001b[39m     expect(headers[\u001b[32m'x-content-type-options'\u001b[39m])\u001b[33m.\u001b[39mtoBe(\u001b[32m'nosniff'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 110 |\u001b[39m     expect(headers[\u001b[32m'x-frame-options'\u001b[39m])\u001b[33m.\u001b[39mtoBe(\u001b[32m'DENY'\u001b[39m)\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 111 |\u001b[39m     expect(headers[\u001b[32m'x-powered-by'\u001b[39m]\u001b[33m,\u001b[39m \u001b[32m'X-Powered-By: Express should be disabled'\u001b[39m)\u001b[33m.\u001b[39mtoBeUndefined()\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                                                                                 \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 112 |\u001b[39m     expect(headers[\u001b[32m'content-security-policy'\u001b[39m]\u001b[33m,\u001b[39m \u001b[32m'Content-Security-Policy header missing'\u001b[39m)\u001b[33m.\u001b[39mtoBeTruthy()\u001b[33m;\u001b[39m\n \u001b[90m 113 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 114 |\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                            "column": 81,
+                            "line": 111
+                          },
+                          "message": "Error: X-Powered-By: Express should be disabled\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeUndefined\u001b[2m()\u001b[22m\n\nReceived: \u001b[31m\"Express\"\u001b[39m\n\n  109 |     expect(headers['x-content-type-options']).toBe('nosniff');\n  110 |     expect(headers['x-frame-options']).toBe('DENY');\n> 111 |     expect(headers['x-powered-by'], 'X-Powered-By: Express should be disabled').toBeUndefined();\n      |                                                                                 ^\n  112 |     expect(headers['content-security-policy'], 'Content-Security-Policy header missing').toBeTruthy();\n  113 |   });\n  114 |\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts:111:81"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:50.105Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\auth-security-API-Auth-JWT-70344-e-CSP-and-omit-X-Powered-By-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\auth-security-API-Auth-JWT-70344-e-CSP-and-omit-X-Powered-By-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\auth-security.spec.ts",
+                        "column": 81,
+                        "line": 111
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "b7647474fbd1a30381b1-0602b872e67859c5eaea",
+              "file": "api/auth-security.spec.ts",
+              "line": 106,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "api\\case-approval.spec.ts",
+      "file": "api/case-approval.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Case Versioning, Conflict (409) & Approval Metadata",
+          "file": "api/case-approval.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "[TC-CASE-007][TC-APPR-005] Stale version edit returns 409 and approval records user & version",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 4,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1857,
+                      "error": {
+                        "message": "Error: Approve failed: {\"success\":false,\"code\":\"PERMISSION_DENIED\",\"message\":\"Viewers do not have permission to approve, reject, or reset test cases.\"}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m",
+                        "stack": "Error: Approve failed: {\"success\":false,\"code\":\"PERMISSION_DENIED\",\"message\":\"Viewers do not have permission to approve, reject, or reset test cases.\"}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\case-approval.spec.ts:23:71",
+                        "location": {
+                          "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\case-approval.spec.ts",
+                          "column": 71,
+                          "line": 23
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 21 |\u001b[39m       data\u001b[33m:\u001b[39m { action\u001b[33m:\u001b[39m \u001b[32m'approve'\u001b[39m\u001b[33m,\u001b[39m version\u001b[33m:\u001b[39m curVer }\u001b[33m,\u001b[39m\n \u001b[90m 22 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 23 |\u001b[39m     expect(appRes\u001b[33m.\u001b[39mstatus()\u001b[33m,\u001b[39m \u001b[32m`Approve failed: ${await appRes.text()}`\u001b[39m)\u001b[33m.\u001b[39mtoBe(\u001b[35m200\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                                                                       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 24 |\u001b[39m     \u001b[36mconst\u001b[39m appJson \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m appRes\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 25 |\u001b[39m     expect(appJson\u001b[33m.\u001b[39mdata\u001b[33m?\u001b[39m\u001b[33m.\u001b[39mapproval_status \u001b[33m||\u001b[39m appJson\u001b[33m.\u001b[39m\u001b[36mcase\u001b[39m\u001b[33m?\u001b[39m\u001b[33m.\u001b[39mapproval_status)\u001b[33m.\u001b[39mtoBe(\u001b[32m'approved'\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 26 |\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\case-approval.spec.ts",
+                            "column": 71,
+                            "line": 23
+                          },
+                          "message": "Error: Approve failed: {\"success\":false,\"code\":\"PERMISSION_DENIED\",\"message\":\"Viewers do not have permission to approve, reject, or reset test cases.\"}\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m200\u001b[39m\nReceived: \u001b[31m403\u001b[39m\n\n  21 |       data: { action: 'approve', version: curVer },\n  22 |     });\n> 23 |     expect(appRes.status(), `Approve failed: ${await appRes.text()}`).toBe(200);\n     |                                                                       ^\n  24 |     const appJson = await appRes.json();\n  25 |     expect(appJson.data?.approval_status || appJson.case?.approval_status).toBe('approved');\n  26 |\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\case-approval.spec.ts:23:71"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:50.825Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\case-approval-Case-Version-876f8-proval-records-user-version-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\case-approval-Case-Version-876f8-proval-records-user-version-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\case-approval.spec.ts",
+                        "column": 71,
+                        "line": 23
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "4e847fc313124e2db557-587364acd9f927c9a360",
+              "file": "api/case-approval.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "api\\cicd-security.spec.ts",
+      "file": "api/cicd-security.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "CI/CD Webhook Signature & Validation",
+          "file": "api/cicd-security.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "[TC-CICD-005] GitHub webhook rejects missing or invalid HMAC signature",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 5,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 68,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m400\u001b[39m\nReceived array: \u001b[31m[401, 403]\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m400\u001b[39m\nReceived array: \u001b[31m[401, 403]\u001b[39m\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\cicd-security.spec.ts:18:24",
+                        "location": {
+                          "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\cicd-security.spec.ts",
+                          "column": 24,
+                          "line": 18
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 16 |\u001b[39m       data\u001b[33m:\u001b[39m { action\u001b[33m:\u001b[39m \u001b[32m'completed'\u001b[39m }\u001b[33m,\u001b[39m\n \u001b[90m 17 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 18 |\u001b[39m     expect([\u001b[35m401\u001b[39m\u001b[33m,\u001b[39m \u001b[35m403\u001b[39m])\u001b[33m.\u001b[39mtoContain(rBadSig\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 19 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 20 |\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 21 |\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\cicd-security.spec.ts",
+                            "column": 24,
+                            "line": 18
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m400\u001b[39m\nReceived array: \u001b[31m[401, 403]\u001b[39m\n\n  16 |       data: { action: 'completed' },\n  17 |     });\n> 18 |     expect([401, 403]).toContain(rBadSig.status());\n     |                        ^\n  19 |   });\n  20 | });\n  21 |\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\cicd-security.spec.ts:18:24"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:53.355Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\cicd-security-CI-CD-Webhoo-79452-g-or-invalid-HMAC-signature-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\cicd-security-CI-CD-Webhoo-79452-g-or-invalid-HMAC-signature-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\cicd-security.spec.ts",
+                        "column": 24,
+                        "line": 18
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "322d99e535a7b8673e61-3380fe8fbfc516bb10a1",
+              "file": "api/cicd-security.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "api\\feature-flags.spec.ts",
+      "file": "api/feature-flags.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Execution Feature Flag 501 Enforcement",
+          "file": "api/feature-flags.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "[TC-RUNS-008] GET /api/v1/features reports testRuns.enabled === false",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 6,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 43,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:54.088Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c159506463f0a6ad0041-35209434fd6384309152",
+              "file": "api/feature-flags.spec.ts",
+              "line": 5,
+              "column": 3
+            },
+            {
+              "title": "[TC-RUNS-007][TC-RUNS-011] Run endpoints return HTTP 501 FEATURE_DISABLED when flag is off",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 6,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 369,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m501\u001b[39m\nReceived: \u001b[31m200\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m501\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\feature-flags.spec.ts:25:31",
+                        "location": {
+                          "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\feature-flags.spec.ts",
+                          "column": 31,
+                          "line": 25
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 23 |\u001b[39m\n \u001b[90m 24 |\u001b[39m     \u001b[36mconst\u001b[39m listRuns \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m request\u001b[33m.\u001b[39m\u001b[36mget\u001b[39m(\u001b[32m`${API_BASE}/runs`\u001b[39m\u001b[33m,\u001b[39m { headers })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 25 |\u001b[39m     expect(listRuns\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m501\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                               \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 26 |\u001b[39m\n \u001b[90m 27 |\u001b[39m     \u001b[36mconst\u001b[39m unauthRun \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m request\u001b[33m.\u001b[39mpost(\u001b[32m`${API_BASE}/runs`\u001b[39m\u001b[33m,\u001b[39m {\n \u001b[90m 28 |\u001b[39m       data\u001b[33m:\u001b[39m { suiteId\u001b[33m:\u001b[39m \u001b[33mUSER_A\u001b[39m\u001b[33m.\u001b[39msuiteId }\u001b[33m,\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\feature-flags.spec.ts",
+                            "column": 31,
+                            "line": 25
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m501\u001b[39m\nReceived: \u001b[31m200\u001b[39m\n\n  23 |\n  24 |     const listRuns = await request.get(`${API_BASE}/runs`, { headers });\n> 25 |     expect(listRuns.status()).toBe(501);\n     |                               ^\n  26 |\n  27 |     const unauthRun = await request.post(`${API_BASE}/runs`, {\n  28 |       data: { suiteId: USER_A.suiteId },\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\feature-flags.spec.ts:25:31"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:54.165Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\feature-flags-Execution-Fe-70b54-E-DISABLED-when-flag-is-off-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\feature-flags-Execution-Fe-70b54-E-DISABLED-when-flag-is-off-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\feature-flags.spec.ts",
+                        "column": 31,
+                        "line": 25
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "c159506463f0a6ad0041-d3c7f3fac6992fed4d3f",
+              "file": "api/feature-flags.spec.ts",
+              "line": 12,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "api\\isolation-rbac.spec.ts",
+      "file": "api/isolation-rbac.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Multi-Tenant Data Isolation & RBAC",
+          "file": "api/isolation-rbac.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "[TC-SUITE-013][TC-SEC-001] User B cannot read, patch, or delete User A suite",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1982,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:55.166Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8b28b062816cfe8fc437-81368a161ac5b4ee654e",
+              "file": "api/isolation-rbac.spec.ts",
+              "line": 5,
+              "column": 3
+            },
+            {
+              "title": "[TC-SEC-002][TC-REQ-010][TC-TRACE-011][TC-INTEL-011][TC-RISK-009][TC-REC-010] User B isolated from User A requirements, traceability, intelligence, risks, recommendations",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 7,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 200,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m500\u001b[39m\nReceived array: \u001b[31m[403, 404]\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m500\u001b[39m\nReceived array: \u001b[31m[403, 404]\u001b[39m\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\isolation-rbac.spec.ts:27:24",
+                        "location": {
+                          "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\isolation-rbac.spec.ts",
+                          "column": 24,
+                          "line": 27
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 25 |\u001b[39m\n \u001b[90m 26 |\u001b[39m     \u001b[36mconst\u001b[39m reqRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m request\u001b[33m.\u001b[39m\u001b[36mget\u001b[39m(\u001b[32m`${API_BASE}/suites/${USER_A.suiteId}/requirements`\u001b[39m\u001b[33m,\u001b[39m { headers\u001b[33m:\u001b[39m hB })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 27 |\u001b[39m     expect([\u001b[35m403\u001b[39m\u001b[33m,\u001b[39m \u001b[35m404\u001b[39m])\u001b[33m.\u001b[39mtoContain(reqRes\u001b[33m.\u001b[39mstatus())\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 28 |\u001b[39m\n \u001b[90m 29 |\u001b[39m     \u001b[36mconst\u001b[39m recRes \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m request\u001b[33m.\u001b[39mpost(\u001b[32m`${API_BASE}/recommendations/generate`\u001b[39m\u001b[33m,\u001b[39m {\n \u001b[90m 30 |\u001b[39m       headers\u001b[33m:\u001b[39m hB\u001b[33m,\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\isolation-rbac.spec.ts",
+                            "column": 24,
+                            "line": 27
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m\n\nExpected value: \u001b[32m500\u001b[39m\nReceived array: \u001b[31m[403, 404]\u001b[39m\n\n  25 |\n  26 |     const reqRes = await request.get(`${API_BASE}/suites/${USER_A.suiteId}/requirements`, { headers: hB });\n> 27 |     expect([403, 404]).toContain(reqRes.status());\n     |                        ^\n  28 |\n  29 |     const recRes = await request.post(`${API_BASE}/recommendations/generate`, {\n  30 |       headers: hB,\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\isolation-rbac.spec.ts:27:24"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:57.184Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\isolation-rbac-Multi-Tenan-6d757-gence-risks-recommendations-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\isolation-rbac-Multi-Tenan-6d757-gence-risks-recommendations-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\isolation-rbac.spec.ts",
+                        "column": 24,
+                        "line": 27
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "8b28b062816cfe8fc437-975bf056b418b081d909",
+              "file": "api/isolation-rbac.spec.ts",
+              "line": 22,
+              "column": 3
+            },
+            {
+              "title": "[TC-APPR-010][TC-SEC-004][TC-SEC-005] Organization RBAC Viewer cannot edit or approve",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 8,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 806,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:58.025Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "8b28b062816cfe8fc437-914504f84b771ea0642c",
+              "file": "api/isolation-rbac.spec.ts",
+              "line": 47,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "api\\performance.spec.ts",
+      "file": "api/performance.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "API Latency (p95)",
+          "file": "api/performance.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "[TC-PERF-007] Core read endpoints respond within p95 < 1500ms locally",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 8,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 10676,
+                      "errors": [],
+                      "stdout": [
+                        {
+                          "text": "API p95 latencies (ms): {\n  \u001b[32m'/suites'\u001b[39m: \u001b[33m367\u001b[39m,\n  \u001b[32m'/suites/0a104725-e84c-4a54-9cf8-231e8d096323'\u001b[39m: \u001b[33m1075\u001b[39m,\n  \u001b[32m'/intelligence'\u001b[39m: \u001b[33m439\u001b[39m,\n  \u001b[32m'/risks'\u001b[39m: \u001b[33m438\u001b[39m,\n  \u001b[32m'/traceability'\u001b[39m: \u001b[33m242\u001b[39m\n}\n"
+                        }
+                      ],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:58:58.875Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b15d6361b2fc38288977-a97f75243808cb3f0199",
+              "file": "api/performance.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "api\\privacy.spec.ts",
+      "file": "api/privacy.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Privacy: Export Scope, Account Deletion & Deleted JWT Invalidation",
+          "file": "api/privacy.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "[TC-PRIV-007] Export data is strictly scoped to requesting user",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 8,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 593,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:59:09.578Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "62491902cb946290adea-a8770f36f0af324961ba",
+              "file": "api/privacy.spec.ts",
+              "line": 5,
+              "column": 3
+            },
+            {
+              "title": "[TC-SET-013][TC-PRIV-008][TC-PRIV-009] Delete account removes data and immediately rejects old JWT",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 8,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 38,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m429\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m429\u001b[39m\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\privacy.spec.ts:22:26",
+                        "location": {
+                          "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\privacy.spec.ts",
+                          "column": 26,
+                          "line": 22
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 20 |\u001b[39m       data\u001b[33m:\u001b[39m { name\u001b[33m:\u001b[39m \u001b[32m'Ephemeral Delete Test'\u001b[39m\u001b[33m,\u001b[39m email\u001b[33m,\u001b[39m password\u001b[33m:\u001b[39m \u001b[32m'TestNexa@QA2026!'\u001b[39m }\u001b[33m,\u001b[39m\n \u001b[90m 21 |\u001b[39m     })\u001b[33m;\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 22 |\u001b[39m     expect(reg\u001b[33m.\u001b[39mstatus())\u001b[33m.\u001b[39mtoBe(\u001b[35m201\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m    |\u001b[39m                          \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 23 |\u001b[39m     \u001b[36mconst\u001b[39m regJson \u001b[33m=\u001b[39m \u001b[36mawait\u001b[39m reg\u001b[33m.\u001b[39mjson()\u001b[33m;\u001b[39m\n \u001b[90m 24 |\u001b[39m     \u001b[36mconst\u001b[39m tok \u001b[33m=\u001b[39m regJson\u001b[33m.\u001b[39mtoken\u001b[33m;\u001b[39m\n \u001b[90m 25 |\u001b[39m     expect(tok)\u001b[33m.\u001b[39mtoBeTruthy()\u001b[33m;\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\privacy.spec.ts",
+                            "column": 26,
+                            "line": 22
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m201\u001b[39m\nReceived: \u001b[31m429\u001b[39m\n\n  20 |       data: { name: 'Ephemeral Delete Test', email, password: 'TestNexa@QA2026!' },\n  21 |     });\n> 22 |     expect(reg.status()).toBe(201);\n     |                          ^\n  23 |     const regJson = await reg.json();\n  24 |     const tok = regJson.token;\n  25 |     expect(tok).toBeTruthy();\n    at D:\\Project\\Testnexa AI\\testing\\automation\\api\\privacy.spec.ts:22:26"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:59:10.179Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\privacy-Privacy-Export-Sco-a7e2e-immediately-rejects-old-JWT-api\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "D:\\Project\\Testnexa AI\\testing\\automation\\test-results\\privacy-Privacy-Export-Sco-a7e2e-immediately-rejects-old-JWT-api\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "D:\\Project\\Testnexa AI\\testing\\automation\\api\\privacy.spec.ts",
+                        "column": 26,
+                        "line": 22
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "62491902cb946290adea-94deb5e524b0e91fc7f1",
+              "file": "api/privacy.spec.ts",
+              "line": 17,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "api\\validation.spec.ts",
+      "file": "api/validation.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Input Validation, Character Limit & Idempotency",
+          "file": "api/validation.spec.ts",
+          "line": 6,
+          "column": 6,
+          "specs": [
+            {
+              "title": "[TC-WS-003] 3000-character requirement limit parity between frontend (3000) and backend",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1894,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:59:10.853Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "1c599a7f4afdfa3cc2e4-228efe494c32ed9707fa",
+              "file": "api/validation.spec.ts",
+              "line": 7,
+              "column": 3
+            },
+            {
+              "title": "[TC-WS-012] Generate endpoint respects Idempotency-Key without creating duplicate suites",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9149,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:59:12.779Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "1c599a7f4afdfa3cc2e4-c3355c711061e71c28d2",
+              "file": "api/validation.spec.ts",
+              "line": 20,
+              "column": 3
+            },
+            {
+              "title": "[TC-SEC-014] Malformed JSON returns 400 without stack trace leakage",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 14,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:59:21.946Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "1c599a7f4afdfa3cc2e4-66667b37b7d60a5670e1",
+              "file": "api/validation.spec.ts",
+              "line": 43,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "api\\z-rate-limits.spec.ts",
+      "file": "api/z-rate-limits.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Rate Limiting Enforcement (Runs Last)",
+          "file": "api/z-rate-limits.spec.ts",
+          "line": 4,
+          "column": 6,
+          "specs": [
+            {
+              "title": "[TC-AUTH-005][TC-SEC-013] Login rate limiter enforces 429 on rapid failures",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 45000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "api",
+                  "projectName": "api",
+                  "results": [
+                    {
+                      "workerIndex": 9,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 405,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-05T18:59:21.979Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "52be07bf80aaf520378d-f0b44fc3cb6929f8e9c8",
+              "file": "api/z-rate-limits.spec.ts",
+              "line": 5,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-05T18:58:44.543Z",
+    "duration": 37874.348,
+    "expected": 14,
+    "skipped": 0,
+    "unexpected": 9,
+    "flaky": 0
+  }
+}

@@ -1,0 +1,4 @@
+id,title,requirement,priority
+REQ_SAMPLE_001,Email Login,Users can log in with a valid email and password and receive an active session token.,P0
+REQ_SAMPLE_002,Account Lockout,Five consecutive failed login attempts lock the account for 15 minutes and return HTTP 429.,P0
+REQ_SAMPLE_003,Password Reset,Users can request a password reset link that expires after 1 hour and invalidates prior sessions.,P1

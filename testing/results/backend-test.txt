@@ -1,0 +1,3161 @@
+
+======================================================================
+FILE: tests/data-privacy.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:00.486Z - ✅ Supabase client initialized {}
+# [WARN] 2026-12-05T18:17:00.725Z - User requested permanent account deletion with exit survey {
+#   userId: 'usr_privacy_1796494620719',
+#   email: 'privacy_test_1796494620719@example.com',
+#   reason: 'I no longer need AI test generation / automated QA',
+#   feedback: '',
+#   deletedAt: '2026-12-05T18:17:00.725Z'
+# }
+# [INFO] 2026-12-05T18:17:00.726Z - Account deleted successfully via settings request {
+#   userId: 'usr_privacy_1796494620719',
+#   email: 'privacy_test_1796494620719@example.com',
+#   reason: 'I no longer need AI test generation / automated QA'
+# }
+# Subtest: Data Privacy & Export / Account Lifecycle Suite
+    # Subtest: 1. GET /export-data requires authentication (401)
+    ok 1 - 1. GET /export-data requires authentication (401)
+      ---
+      duration_ms: 1.3957
+      type: 'test'
+      ...
+    # Subtest: 2. GET /export-data returns structured user export for authenticated user
+    ok 2 - 2. GET /export-data returns structured user export for authenticated user
+      ---
+      duration_ms: 2.7937
+      type: 'test'
+      ...
+    # Subtest: 3. DELETE /account requires reason and exact confirmation text
+    ok 3 - 3. DELETE /account requires reason and exact confirmation text
+      ---
+      duration_ms: 1.4823
+      type: 'test'
+      ...
+    # Subtest: 4. PUT /update-profile updates name, displayName, and avatar for authenticated user
+    ok 4 - 4. PUT /update-profile updates name, displayName, and avatar for authenticated user
+      ---
+      duration_ms: 0.7074
+      type: 'test'
+      ...
+    1..4
+ok 1 - Data Privacy & Export / Account Lifecycle Suite
+  ---
+  duration_ms: 8.8104
+  type: 'test'
+  ...
+1..1
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 496.1009
+
+
+======================================================================
+FILE: tests/playwright-configuration-modal.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:00.988Z - ✅ Supabase client initialized {}
+# Subtest: Playwright Automation Configuration Modal & Verification Suite (13 Scenarios)
+    # Subtest: Initial Setup: Initialize Test Run & Isolated Tenancy Context
+    not ok 1 - Initial Setup: Initialize Test Run & Isolated Tenancy Context
+      ---
+      duration_ms: 69.5061
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:64:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        403 !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:100:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:64:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 1: List approved test suites and tests inventory from repository
+    ok 2 - Scenario 1: List approved test suites and tests inventory from repository
+      ---
+      duration_ms: 6.272
+      type: 'test'
+      ...
+    # Subtest: Scenario 2: Reject non-existent spec file reference
+    not ok 3 - Scenario 2: Reject non-existent spec file reference
+      ---
+      duration_ms: 0.6553
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:127:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:135:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:127:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 3: Reject missing or invalid Automation Test ID
+    not ok 4 - Scenario 3: Reject missing or invalid Automation Test ID
+      ---
+      duration_ms: 0.3791
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:140:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:148:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:140:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 4: Detect JavaScript syntax error without crashing worker
+    not ok 5 - Scenario 4: Detect JavaScript syntax error without crashing worker
+      ---
+      duration_ms: 0.3288
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:153:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:165:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:153:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 5: Validate syntactically valid Playwright custom script
+    not ok 6 - Scenario 5: Validate syntactically valid Playwright custom script
+      ---
+      duration_ms: 0.3112
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:170:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:183:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:170:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 6: Security Audit: Reject prohibited APIs (child_process, process.exit)
+    not ok 7 - Scenario 6: Security Audit: Reject prohibited APIs (child_process, process.exit)
+      ---
+      duration_ms: 0.3062
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:188:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:201:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:188:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 7: Real Playwright dry-run captures assertion failure and screenshot
+    not ok 8 - Scenario 7: Real Playwright dry-run captures assertion failure and screenshot
+      ---
+      duration_ms: 0.6999
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:206:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:220:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:206:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 8: Real Playwright dry-run executes and passes with real Chromium
+    not ok 9 - Scenario 8: Real Playwright dry-run executes and passes with real Chromium
+      ---
+      duration_ms: 0.4944
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:227:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:241:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:227:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 9: Configuration warning emitted when target environment or fixtures are missing
+    ok 10 - Scenario 9: Configuration warning emitted when target environment or fixtures are missing
+      ---
+      duration_ms: 0.5941
+      type: 'test'
+      ...
+    # Subtest: Scenario 10: Multi-tenant isolation: Reject cross-workspace validation and testing (403)
+    not ok 11 - Scenario 10: Multi-tenant isolation: Reject cross-workspace validation and testing (403)
+      ---
+      duration_ms: 0.491
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:257:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 403
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 403
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:262:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:257:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 11: Prevent enabling an invalid script via updateCaseAutomationMapping
+    not ok 12 - Scenario 11: Prevent enabling an invalid script via updateCaseAutomationMapping
+      ---
+      duration_ms: 0.4388
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:271:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 400
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 400
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:281:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:271:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 12: Save mapping, edit, and preserve version history
+    not ok 13 - Scenario 12: Save mapping, edit, and preserve version history
+      ---
+      duration_ms: 0.3063
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:286:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:299:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:286:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 13: Scenario-specific template generation matching TC_FUNC_CHK_002
+    not ok 14 - Scenario 13: Scenario-specific template generation matching TC_FUNC_CHK_002
+      ---
+      duration_ms: 0.4443
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:325:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:329:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\playwright-configuration-modal.test.js:325:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 14: listAutomationSources exposes registered Playwright projects and suites
+    ok 15 - Scenario 14: listAutomationSources exposes registered Playwright projects and suites
+      ---
+      duration_ms: 2.5988
+      type: 'test'
+      ...
+    # Subtest: Scenario 15: validateAutomationConfig verifies configuration standalone
+    ok 16 - Scenario 15: validateAutomationConfig verifies configuration standalone
+      ---
+      duration_ms: 5.649
+      type: 'test'
+      ...
+    1..16
+not ok 1 - Playwright Automation Configuration Modal & Verification Suite (13 Scenarios)
+  ---
+  duration_ms: 93.1859
+  type: 'test'
+  location: 'D:\\Project\\Testnexa AI\\backend\\tests\\playwright-configuration-modal.test.js:39:1'
+  failureType: 'subtestsFailed'
+  error: '12 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 17
+# suites 0
+# pass 4
+# fail 13
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 469.9617
+
+
+======================================================================
+FILE: tests/real-playwright-execution.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:01.753Z - ✅ Supabase client initialized {}
+# Subtest: Comprehensive Real Playwright Automated Execution Engine (12 Scenarios)
+    # Subtest: Initial Setup: Initialize Workspaces for Tenancy Isolation
+    ok 1 - Initial Setup: Initialize Workspaces for Tenancy Isolation
+      ---
+      duration_ms: 135.3467
+      type: 'test'
+      ...
+    # Subtest: Scenario 1: Triggering execution on run with 0 configured mappings fails validation with 400
+    not ok 2 - Scenario 1: Triggering execution on run with 0 configured mappings fails validation with 400
+      ---
+      duration_ms: 109.2183
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:70:13'
+      failureType: 'testCodeFailure'
+      error: 'Must provide informative message guiding the user to configure mappings'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:95:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:70:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 2: Auto-configure approved Playwright scripts endpoint binds verified scripts to unmapped cases
+    not ok 3 - Scenario 2: Auto-configure approved Playwright scripts endpoint binds verified scripts to unmapped cases
+      ---
+      duration_ms: 1.1318
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:102:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:108:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:102:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 3: Real headless Chromium browser pass execution with real page and assertions
+    not ok 4 - Scenario 3: Real headless Chromium browser pass execution with real page and assertions
+      ---
+      duration_ms: 47.5146
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:123:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 202
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 202
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:160:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:123:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 4: Real Playwright assertion failure logs stack trace and captures screenshot artifact
+    not ok 5 - Scenario 4: Real Playwright assertion failure logs stack trace and captures screenshot artifact
+      ---
+      duration_ms: 59.482
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:186:13'
+      failureType: 'testCodeFailure'
+      error: "Cannot read properties of null (reading 'id')"
+      code: 'ERR_TEST_FAILURE'
+      name: 'TypeError'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:221:53)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:186:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 5: Syntax errors and runtime exceptions caught safely without crashing worker
+    not ok 6 - Scenario 5: Syntax errors and runtime exceptions caught safely without crashing worker
+      ---
+      duration_ms: 51.0691
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:240:13'
+      failureType: 'testCodeFailure'
+      error: 'Worker survived exception and returned job'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: ~
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:269:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:240:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+# [WARN] 2026-12-05T18:17:08.417Z - Could not capture failure screenshot: page.screenshot: Timeout 350ms exceeded.
+# Call log:
+# [2m  - taking page screenshot[22m
+# [2m  - waiting for fonts to load...[22m
+# [2m  - fonts loaded[22m
+    # Subtest: Scenario 6: Per-test timeout limits execution and marks case timed_out
+    ok 7 - Scenario 6: Per-test timeout limits execution and marks case timed_out
+      ---
+      duration_ms: 6505.4091
+      type: 'test'
+      ...
+    # Subtest: Scenario 7: Canceling an active run safely terminates browser and marks status cancelled
+    not ok 8 - Scenario 7: Canceling an active run safely terminates browser and marks status cancelled
+      ---
+      duration_ms: 32.1079
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:314:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:338:16)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:314:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 8: Concurrency limiter throttles parallel test execution gracefully
+    ok 9 - Scenario 8: Concurrency limiter throttles parallel test execution gracefully
+      ---
+      duration_ms: 4354.6375
+      type: 'test'
+      ...
+    # Subtest: Scenario 9: Triggering Playwright on an already queued job returns existing job idempotently
+    not ok 10 - Scenario 9: Triggering Playwright on an already queued job returns existing job idempotently
+      ---
+      duration_ms: 34.8976
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:378:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 202
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 202
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:400:16)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:378:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 10: Attempts and artifacts are immutably persisted with attempt history
+    ok 11 - Scenario 10: Attempts and artifacts are immutably persisted with attempt history
+      ---
+      duration_ms: 239.7426
+      type: 'test'
+      ...
+    # Subtest: Scenario 11: Multi-tenant isolation blocks cross-workspace test run access and execution
+    not ok 12 - Scenario 11: Multi-tenant isolation blocks cross-workspace test run access and execution
+      ---
+      duration_ms: 34.5498
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:469:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Must reject cross-tenant execution attempt with 403
+        
+        400 !== 403
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 403
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:483:16)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:469:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 12: Rerun failed tests endpoint executes only failed cases and increments attempt number
+    not ok 13 - Scenario 12: Rerun failed tests endpoint executes only failed cases and increments attempt number
+      ---
+      duration_ms: 206.1794
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:488:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 202
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 202
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:541:16)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:488:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 13: End-to-End execution of 3 Cart & Checkout scenarios via inventory script resolution
+    not ok 14 - Scenario 13: End-to-End execution of 3 Cart & Checkout scenarios via inventory script resolution
+      ---
+      duration_ms: 28.7181
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:564:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 202
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 202
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:646:16)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:564:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: Scenario 14: Target staging application unavailability reports failure without fabricating success
+    not ok 15 - Scenario 14: Target staging application unavailability reports failure without fabricating success
+      ---
+      duration_ms: 32.1098
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:671:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 202
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 202
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:700:16)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\real-playwright-execution.test.js:671:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    1..15
+not ok 1 - Comprehensive Real Playwright Automated Execution Engine (12 Scenarios)
+  ---
+  duration_ms: 11878.9058
+  type: 'test'
+  location: 'D:\\Project\\Testnexa AI\\backend\\tests\\real-playwright-execution.test.js:37:1'
+  failureType: 'subtestsFailed'
+  error: '11 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 16
+# suites 0
+# pass 4
+# fail 12
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 12445.4139
+
+
+======================================================================
+FILE: tests/test-run-creation.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:14.246Z - ✅ Supabase client initialized {}
+# Subtest: Milestone 2: Unified Test Run Creation, Snapshots & Isolation Suite
+    # Subtest: 1. Setup: Initialize distinct workspaces for User A and User B
+    ok 1 - 1. Setup: Initialize distinct workspaces for User A and User B
+      ---
+      duration_ms: 82.847
+      type: 'test'
+      ...
+    # Subtest: 2. Setup: Create approved Test Suite in Workspace A with 3 cases
+    ok 2 - 2. Setup: Create approved Test Suite in Workspace A with 3 cases
+      ---
+      duration_ms: 36.0526
+      type: 'test'
+      ...
+    # Subtest: 3. Create Test Run with all cases: verify initial status and summary
+    not ok 3 - 3. Create Test Run with all cases: verify initial status and summary
+      ---
+      duration_ms: 2.2783
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\test-run-creation.test.js:105:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Run creation must return 201
+        
+        403 !== 201
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 201
+      actual: 403
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:122:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 4. Inspect Run Cases: verify automation classification and snapshots
+    not ok 4 - 4. Inspect Run Cases: verify automation classification and snapshots
+      ---
+      duration_ms: 0.6449
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\test-run-creation.test.js:135:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:145:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:135:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 5. Immutable Snapshots: Modifying original Test Suite does NOT affect historical Run
+    not ok 5 - 5. Immutable Snapshots: Modifying original Test Suite does NOT affect historical Run
+      ---
+      duration_ms: 30.2915
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\test-run-creation.test.js:162:13'
+      failureType: 'testCodeFailure'
+      error: "Cannot read properties of null (reading 'caseSnapshot')"
+      code: 'ERR_TEST_FAILURE'
+      name: 'TypeError'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:181:21)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:162:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 6. Individual Case Selection: Create run with only subset of test cases
+    ok 6 - 6. Individual Case Selection: Create run with only subset of test cases
+      ---
+      duration_ms: 1683.1959
+      type: 'test'
+      ...
+    # Subtest: 7. Workspace Isolation: User B in Workspace B cannot access or list User A runs
+    not ok 7 - 7. Workspace Isolation: User B in Workspace B cannot access or list User A runs
+      ---
+      duration_ms: 0.7906
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\test-run-creation.test.js:225:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        User B must receive 403 Forbidden for User A run
+        
+        404 !== 403
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 403
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:234:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:225:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 8. Safe Cancellation: Eligible test run can be cancelled safely
+    not ok 8 - 8. Safe Cancellation: Eligible test run can be cancelled safely
+      ---
+      duration_ms: 0.8373
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\test-run-creation.test.js:248:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        404 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 404
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:258:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\test-run-creation.test.js:248:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 9. Private Artifact Storage: Save and retrieve screenshot evidence securely
+    ok 9 - 9. Private Artifact Storage: Save and retrieve screenshot evidence securely
+      ---
+      duration_ms: 3.2729
+      type: 'test'
+      ...
+    1..9
+not ok 1 - Milestone 2: Unified Test Run Creation, Snapshots & Isolation Suite
+  ---
+  duration_ms: 1843.87
+  type: 'test'
+  location: 'D:\\Project\\Testnexa AI\\backend\\tests\\test-run-creation.test.js:26:1'
+  failureType: 'subtestsFailed'
+  error: '5 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 10
+# suites 0
+# pass 4
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2245.4093
+
+
+======================================================================
+FILE: tests/manual-execution.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:16.455Z - ✅ Supabase client initialized {}
+# Subtest: Milestone 3: Manual Execution Engine, Retest Attempts & Evidence Suite
+    # Subtest: 1. Setup: Create test run with 2 manual cases
+    ok 1 - 1. Setup: Create test run with 2 manual cases
+      ---
+      duration_ms: 655.0921
+      type: 'test'
+      ...
+    # Subtest: 2. Execute Case 1 (Pass): verify status, actual result, notes, duration
+    not ok 2 - 2. Execute Case 1 (Pass): verify status, actual result, notes, duration
+      ---
+      duration_ms: 1.4219
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\manual-execution.test.js:98:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:113:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:98:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 3. Execute Case 2 (Fail) with screenshot artifact attachment
+    not ok 3 - 3. Execute Case 2 (Fail) with screenshot artifact attachment
+      ---
+      duration_ms: 0.4207
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\manual-execution.test.js:127:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:150:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:127:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 4. Retest Case 2: verify historical attempt 1 preserved, attempt 2 created
+    not ok 4 - 4. Retest Case 2: verify historical attempt 1 preserved, attempt 2 created
+      ---
+      duration_ms: 0.3133
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\manual-execution.test.js:164:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:179:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:164:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 5. Support Blocked and Skipped statuses with reason notes
+    not ok 5 - 5. Support Blocked and Skipped statuses with reason notes
+      ---
+      duration_ms: 0.3675
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\manual-execution.test.js:209:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:235:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:209:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 6. Save and retrieve manual execution draft for a case
+    not ok 6 - 6. Save and retrieve manual execution draft for a case
+      ---
+      duration_ms: 0.5809
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\manual-execution.test.js:240:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:255:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:240:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 7. Complete execution with stepOutcomes clears draft state
+    not ok 7 - 7. Complete execution with stepOutcomes clears draft state
+      ---
+      duration_ms: 0.5305
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\manual-execution.test.js:273:13'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly equal:
+        
+        400 !== 200
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 200
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:289:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\manual-execution.test.js:273:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    1..7
+not ok 1 - Milestone 3: Manual Execution Engine, Retest Attempts & Evidence Suite
+  ---
+  duration_ms: 660.9543
+  type: 'test'
+  location: 'D:\\Project\\Testnexa AI\\backend\\tests\\manual-execution.test.js:24:1'
+  failureType: 'subtestsFailed'
+  error: '6 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 8
+# suites 0
+# pass 1
+# fail 7
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 906.9731
+
+
+======================================================================
+FILE: tests/execution-intelligence-reporting.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:17.417Z - ✅ Supabase client initialized {}
+# Subtest: Phase 2: Unified Execution Intelligence & Reporting System
+    # Subtest: 1. Generates unified report accurately combining manual and automated metrics
+    ok 1 - 1. Generates unified report accurately combining manual and automated metrics
+      ---
+      duration_ms: 4.301
+      type: 'test'
+      ...
+    # Subtest: 2. Captures honest failure investigation diagnostics without fabricated explanations
+    ok 2 - 2. Captures honest failure investigation diagnostics without fabricated explanations
+      ---
+      duration_ms: 0.7707
+      type: 'test'
+      ...
+    # Subtest: 3. Compares target run against baseline run (identifying regressions, fixes, and shifts)
+    ok 3 - 3. Compares target run against baseline run (identifying regressions, fixes, and shifts)
+      ---
+      duration_ms: 2.5523
+      type: 'test'
+      ...
+    # Subtest: 4. Handles flexible rerun (scope: "failed") preserving append-only attempt history
+    not ok 4 - 4. Handles flexible rerun (scope: "failed") preserving append-only attempt history
+      ---
+      duration_ms: 49.705
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\execution-intelligence-reporting.test.js:275:5'
+      failureType: 'testCodeFailure'
+      error: 'runId and workspaceId are required to submit an automation job'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        JobQueueService.submitJob (D:\Project\Testnexa AI\backend\src\services\runner\jobQueue.service.js:33:19)
+        ExecutionReportService.executeRerun (D:\Project\Testnexa AI\backend\src\services\runner\executionReport.service.js:717:34)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\execution-intelligence-reporting.test.js:277:29)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 5. Computes real requirement traceability coverage linked to execution outcomes
+    ok 5 - 5. Computes real requirement traceability coverage linked to execution outcomes
+      ---
+      duration_ms: 0.5567
+      type: 'test'
+      ...
+    # Subtest: 6. Enforces multi-tenant workspace isolation on reports, comparison, and exports
+    ok 6 - 6. Enforces multi-tenant workspace isolation on reports, comparison, and exports
+      ---
+      duration_ms: 1.2547
+      type: 'test'
+      ...
+    # Subtest: 7. Exports execution reports in JSON, CSV, and high-fidelity printable HTML/PDF
+    ok 7 - 7. Exports execution reports in JSON, CSV, and high-fidelity printable HTML/PDF
+      ---
+      duration_ms: 17.2527
+      type: 'test'
+      ...
+    1..7
+not ok 1 - Phase 2: Unified Execution Intelligence & Reporting System
+  ---
+  duration_ms: 762.0022
+  type: 'suite'
+  location: 'D:\\Project\\Testnexa AI\\backend\\tests\\execution-intelligence-reporting.test.js:22:1'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 7
+# suites 1
+# pass 6
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 952.3819
+
+
+======================================================================
+FILE: tests/test-cases-workspace.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:18.420Z - ✅ Supabase client initialized {}
+# Subtest: Test Cases Workspace & Case Management
+    # Subtest: 1. Retrieves suite cases preserving structured steps and execution attributes
+    ok 1 - 1. Retrieves suite cases preserving structured steps and execution attributes
+      ---
+      duration_ms: 0.9731
+      type: 'test'
+      ...
+    # Subtest: 2. Enforces multi-tenant workspace isolation: User B cannot access User A suite
+    ok 2 - 2. Enforces multi-tenant workspace isolation: User B cannot access User A suite
+      ---
+      duration_ms: 0.1834
+      type: 'test'
+      ...
+    # Subtest: 3. Updating suite cases dynamically recalculates summary totals
+    ok 3 - 3. Updating suite cases dynamically recalculates summary totals
+      ---
+      duration_ms: 24.7152
+      type: 'test'
+      ...
+    # Subtest: 4. Preserves historical run snapshot when test case is modified or deleted in source suite
+    ok 4 - 4. Preserves historical run snapshot when test case is modified or deleted in source suite
+      ---
+      duration_ms: 55.4721
+      type: 'test'
+      ...
+    # Subtest: 5. Supports cross-suite referencing via testCaseRefs without duplication
+    ok 5 - 5. Supports cross-suite referencing via testCaseRefs without duplication
+      ---
+      duration_ms: 23.6152
+      type: 'test'
+      ...
+    1..5
+ok 1 - Test Cases Workspace & Case Management
+  ---
+  duration_ms: 157.3858
+  type: 'suite'
+  ...
+1..1
+# tests 5
+# suites 1
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 336.5545
+
+
+======================================================================
+FILE: tests/rerun-execution.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:18.810Z - ✅ Supabase client initialized {}
+# Subtest: Phase 2: Rerun Execution Engine & Traceable Lineage Suite
+    # Subtest: 1. Rerun all failed tests: creates a new execution with only failed cases
+    not ok 1 - 1. Rerun all failed tests: creates a new execution with only failed cases
+      ---
+      duration_ms: 1.4528
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:219:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:220:24)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Promise.all (index 0)
+        async Suite.run (node:internal/test_runner/test:1442:7)
+        async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+      ...
+    # Subtest: 2. Rerun selected tests: creates a new execution with only chosen test cases
+    not ok 2 - 2. Rerun selected tests: creates a new execution with only chosen test cases
+      ---
+      duration_ms: 0.2292
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:248:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:249:24)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 3. Rerun a single test: creates a new execution for exactly one case
+    not ok 3 - 3. Rerun a single test: creates a new execution for exactly one case
+      ---
+      duration_ms: 0.1843
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:273:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:274:24)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 4. No failed tests available: rejects with 400 when execution has 0 failed cases
+    not ok 4 - 4. No failed tests available: rejects with 400 when execution has 0 failed cases
+      ---
+      duration_ms: 98.5652
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:295:5'
+      failureType: 'testCodeFailure'
+      error: |-
+        Expected values to be strictly deep-equal:
+        + actual - expected
+        
+          Comparison {
+        +   message: 'Cross-workspace rerun is strictly prohibited'
+        -   message: 'No failed test cases to rerun'
+          }
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected:
+        message: 'No failed test cases to rerun'
+      actual:
+      error: 'Cross-workspace rerun is strictly prohibited'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async assert.rejects.message (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:316:17)
+        async waitForActual (node:assert:644:5)
+        async Function.rejects (node:assert:767:25)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:314:9)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      operator: 'rejects'
+      stack: |-
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:314:9)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 5. Invalid original execution: returns 404 when original run is not found
+    ok 5 - 5. Invalid original execution: returns 404 when original run is not found
+      ---
+      duration_ms: 0.2375
+      type: 'test'
+      ...
+    # Subtest: 6. Unauthorized workspace access: blocks cross-workspace rerun attempts
+    not ok 6 - 6. Unauthorized workspace access: blocks cross-workspace rerun attempts
+      ---
+      duration_ms: 0.7165
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:347:5'
+      failureType: 'testCodeFailure'
+      error: |-
+        Must return 403 Forbidden for unauthorized user/workspace
+        
+        400 !== 403
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: 403
+      actual: 400
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:352:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 7. Missing Playwright mapping: rejects automated rerun when target cases lack valid scripts
+    not ok 7 - 7. Missing Playwright mapping: rejects automated rerun when target cases lack valid scripts
+      ---
+      duration_ms: 119.5998
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:357:5'
+      failureType: 'testCodeFailure'
+      error: |-
+        The validation function is expected to return "true". Received false
+        
+        Caught error:
+        
+        Error: Cross-workspace rerun is strictly prohibited
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      stack: |-
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:379:9)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 8. Worker unavailable: handles queue failure gracefully without crashing
+    not ok 8 - 8. Worker unavailable: handles queue failure gracefully without crashing
+      ---
+      duration_ms: 109.1754
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:395:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:429:28)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 9. Duplicate submission: detects and rejects concurrent active rerun for same scope
+    not ok 9 - 9. Duplicate submission: detects and rejects concurrent active rerun for same scope
+      ---
+      duration_ms: 95.9819
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:445:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:472:23)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 10. Manual rerun: creates manual execution and allows new step outcomes
+    not ok 10 - 10. Manual rerun: creates manual execution and allows new step outcomes
+      ---
+      duration_ms: 89.4504
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:504:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:532:29)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 11. Original execution remains completely unchanged after rerun creation
+    ok 11 - 11. Original execution remains completely unchanged after rerun creation
+      ---
+      duration_ms: 0.3218
+      type: 'test'
+      ...
+    # Subtest: 12. New execution contains traceable linkage metadata (originalRunId, parentRunId, rerunType)
+    not ok 12 - 12. New execution contains traceable linkage metadata (originalRunId, parentRunId, rerunType)
+      ---
+      duration_ms: 0.2135
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:581:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:582:29)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 13. Correct result persistence: new attempts are recorded under the new rerun run
+    not ok 13 - 13. Correct result persistence: new attempts are recorded under the new rerun run
+      ---
+      duration_ms: 0.2006
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:608:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:609:29)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 14. Correct rerun history and terminal state comparison (Fixed, Still Failing)
+    not ok 14 - 14. Correct rerun history and terminal state comparison (Fixed, Still Failing)
+      ---
+      duration_ms: 0.6052
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:642:5'
+      failureType: 'testCodeFailure'
+      error: 'History must include original run plus created reruns'
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:646:16)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 15. Comprehensive Classification: Regression (Passed -> Failed), Blocked, Skipped, and Still Passing
+    not ok 15 - 15. Comprehensive Classification: Regression (Passed -> Failed), Blocked, Skipped, and Still Passing
+      ---
+      duration_ms: 331.9691
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:702:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:763:29)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 16. In-Progress/Pending State & Relationship Enforcement
+    not ok 16 - 16. In-Progress/Pending State & Relationship Enforcement
+      ---
+      duration_ms: 191.5547
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:836:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:862:29)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    # Subtest: 17. Added and Omitted Test Cases Classification & Duration Deltas
+    not ok 17 - 17. Added and Omitted Test Cases Classification & Duration Deltas
+      ---
+      duration_ms: 245.2706
+      type: 'test'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:902:5'
+      failureType: 'testCodeFailure'
+      error: 'Cross-workspace rerun is strictly prohibited'
+      code: 'ERR_TEST_FAILURE'
+      stack: |-
+        RerunExecutionService.createRerunExecution (D:\Project\Testnexa AI\backend\src\services\runner\rerunExecution.service.js:60:25)
+        process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        async TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\rerun-execution.test.js:928:29)
+        async Test.run (node:internal/test_runner/test:1054:7)
+        async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+      ...
+    1..17
+not ok 1 - Phase 2: Rerun Execution Engine & Traceable Lineage Suite
+  ---
+  duration_ms: 1623.5505
+  type: 'suite'
+  location: 'D:\\Project\\Testnexa AI\\backend\\tests\\rerun-execution.test.js:53:1'
+  failureType: 'subtestsFailed'
+  error: '15 subtests failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 17
+# suites 1
+# pass 2
+# fail 15
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1911.7561
+
+
+======================================================================
+FILE: tests/failure-trend-analysis.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:20.814Z - ✅ Supabase client initialized {}
+# Subtest: Phase 2: Failure Trend Analysis & Error Fingerprinting Engine
+    # Subtest: 1. Error normalization creates stable signatures despite variable tokens and timestamps
+    ok 1 - 1. Error normalization creates stable signatures despite variable tokens and timestamps
+      ---
+      duration_ms: 1.9651
+      type: 'test'
+      ...
+    # Subtest: 2. Correctly classifies distinct error types across automated and manual outcomes
+    ok 2 - 2. Correctly classifies distinct error types across automated and manual outcomes
+      ---
+      duration_ms: 1.2442
+      type: 'test'
+      ...
+    # Subtest: 3. Ingests completed runs and ignores cancelled and incomplete runs
+    ok 3 - 3. Ingests completed runs and ignores cancelled and incomplete runs
+      ---
+      duration_ms: 273.8326
+      type: 'test'
+      ...
+    # Subtest: 4. Classifies New Failure when test fails for the first time in history
+    ok 4 - 4. Classifies New Failure when test fails for the first time in history
+      ---
+      duration_ms: 114.0061
+      type: 'test'
+      ...
+    # Subtest: 5. Classifies Recurring Failure when error signature recurs across multiple runs
+    ok 5 - 5. Classifies Recurring Failure when error signature recurs across multiple runs
+      ---
+      duration_ms: 110.15
+      type: 'test'
+      ...
+    # Subtest: 6. Strictly enforces Resolved Failure classification (requires subsequent PASSING run)
+    ok 6 - 6. Strictly enforces Resolved Failure classification (requires subsequent PASSING run)
+      ---
+      duration_ms: 122.6748
+      type: 'test'
+      ...
+    # Subtest: 7. Still Failing classification identifies unresolved active failures
+    ok 7 - 7. Still Failing classification identifies unresolved active failures
+      ---
+      duration_ms: 0.3524
+      type: 'test'
+      ...
+    # Subtest: 8. Daily and weekly time-series buckets calculate correct failure counts and rates
+    ok 8 - 8. Daily and weekly time-series buckets calculate correct failure counts and rates
+      ---
+      duration_ms: 2.2918
+      type: 'test'
+      ...
+    # Subtest: 9. Enforces multi-tenant workspace isolation on failure trends
+    ok 9 - 9. Enforces multi-tenant workspace isolation on failure trends
+      ---
+      duration_ms: 1.1708
+      type: 'test'
+      ...
+    # Subtest: 10. Endpoint GET /api/v1/runs/trends/summary returns compact indicators and trajectory
+    ok 10 - 10. Endpoint GET /api/v1/runs/trends/summary returns compact indicators and trajectory
+      ---
+      duration_ms: 1.3269
+      type: 'test'
+      ...
+    # Subtest: 11. Endpoint GET /api/v1/runs/trends/signatures supports search, filter, and pagination
+    ok 11 - 11. Endpoint GET /api/v1/runs/trends/signatures supports search, filter, and pagination
+      ---
+      duration_ms: 0.5311
+      type: 'test'
+      ...
+    # Subtest: 12. Endpoint GET /api/v1/runs/trends/signatures/:signatureId returns occurrence details
+    ok 12 - 12. Endpoint GET /api/v1/runs/trends/signatures/:signatureId returns occurrence details
+      ---
+      duration_ms: 0.3758
+      type: 'test'
+      ...
+    # Subtest: 13. Filters by browser, environment, and executionMethod cleanly
+    ok 13 - 13. Filters by browser, environment, and executionMethod cleanly
+      ---
+      duration_ms: 1.1272
+      type: 'test'
+      ...
+    # Subtest: 14. Invalidate cache on execution record and purge cached workspace data
+    ok 14 - 14. Invalidate cache on execution record and purge cached workspace data
+      ---
+      duration_ms: 0.1337
+      type: 'test'
+      ...
+    1..14
+ok 1 - Phase 2: Failure Trend Analysis & Error Fingerprinting Engine
+  ---
+  duration_ms: 715.543
+  type: 'suite'
+  ...
+1..1
+# tests 14
+# suites 1
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 981.1218
+
+
+======================================================================
+FILE: tests/execution-intelligence-dashboard.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:21.835Z - ✅ Supabase client initialized {}
+# Subtest: Phase 2: Execution Intelligence & Unified QA Health Dashboard
+    # Subtest: 1. Computes honest health summary without mixing run counts and test case counts
+    ok 1 - 1. Computes honest health summary without mixing run counts and test case counts
+      ---
+      duration_ms: 25.3922
+      type: 'test'
+      ...
+    # Subtest: 2. Evaluates quality trajectory as improving when recent failure rate decreases
+    ok 2 - 2. Evaluates quality trajectory as improving when recent failure rate decreases
+      ---
+      duration_ms: 0.2338
+      type: 'test'
+      ...
+    # Subtest: 3. Generates daily and weekly time-series activity data with correct volume
+    ok 3 - 3. Generates daily and weekly time-series activity data with correct volume
+      ---
+      duration_ms: 0.6132
+      type: 'test'
+      ...
+    # Subtest: 4. Surfaces accurate quality signals including resolved failures and rerun fix rate
+    ok 4 - 4. Surfaces accurate quality signals including resolved failures and rerun fix rate
+      ---
+      duration_ms: 0.2417
+      type: 'test'
+      ...
+    # Subtest: 5. Builds prioritized Needs Attention triage queue with actionable items
+    ok 5 - 5. Builds prioritized Needs Attention triage queue with actionable items
+      ---
+      duration_ms: 0.3508
+      type: 'test'
+      ...
+    # Subtest: 6. Lists recent runs with accurate status without misrepresenting in-progress as completed
+    ok 6 - 6. Lists recent runs with accurate status without misrepresenting in-progress as completed
+      ---
+      duration_ms: 0.3481
+      type: 'test'
+      ...
+    # Subtest: 7. Accurately calculates requirement coverage distinguishing linked from verified
+    ok 7 - 7. Accurately calculates requirement coverage distinguishing linked from verified
+      ---
+      duration_ms: 0.3554
+      type: 'test'
+      ...
+    # Subtest: 8. Enforces multi-tenant workspace isolation on dashboard endpoint
+    ok 8 - 8. Enforces multi-tenant workspace isolation on dashboard endpoint
+      ---
+      duration_ms: 4.1357
+      type: 'test'
+      ...
+    # Subtest: 9. Endpoint GET /api/v1/runs/intelligence/attention returns attention queue
+    ok 9 - 9. Endpoint GET /api/v1/runs/intelligence/attention returns attention queue
+      ---
+      duration_ms: 1.147
+      type: 'test'
+      ...
+    # Subtest: 10. Endpoint GET /api/v1/runs/intelligence/coverage returns coverage metrics
+    ok 10 - 10. Endpoint GET /api/v1/runs/intelligence/coverage returns coverage metrics
+      ---
+      duration_ms: 0.7074
+      type: 'test'
+      ...
+    # Subtest: 11. Caches dashboard payload and invalidates on cache clear
+    ok 11 - 11. Caches dashboard payload and invalidates on cache clear
+      ---
+      duration_ms: 0.137
+      type: 'test'
+      ...
+    1..11
+ok 1 - Phase 2: Execution Intelligence & Unified QA Health Dashboard
+  ---
+  duration_ms: 707.146
+  type: 'suite'
+  ...
+1..1
+# tests 11
+# suites 1
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 958.3249
+
+
+======================================================================
+FILE: tests/root-cause-analysis.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:22.886Z - ✅ Supabase client initialized {}
+# Subtest: Phase 2: AI Failure Root Cause Analysis Engine
+    # Subtest: 1. Analyzes Playwright automated test failure with structured root cause hypothesis
+    ok 1 - 1. Analyzes Playwright automated test failure with structured root cause hypothesis
+      ---
+      duration_ms: 24.6675
+      type: 'test'
+      ...
+    # Subtest: 2. Analyzes manual test failure and extracts tester observations and expected deviations
+    ok 2 - 2. Analyzes manual test failure and extracts tester observations and expected deviations
+      ---
+      duration_ms: 22.7811
+      type: 'test'
+      ...
+    # Subtest: 3. Neutralizes prompt injection strings and masks sensitive credentials in evidence snapshot
+    ok 3 - 3. Neutralizes prompt injection strings and masks sensitive credentials in evidence snapshot
+      ---
+      duration_ms: 0.4645
+      type: 'test'
+      ...
+    # Subtest: 4. Handles execution with missing error details cleanly with isInsufficientEvidence flag
+    ok 4 - 4. Handles execution with missing error details cleanly with isInsufficientEvidence flag
+      ---
+      duration_ms: 22.3261
+      type: 'test'
+      ...
+    # Subtest: 5. Caches completed analysis and returns existing record unless forceFresh is requested
+    ok 5 - 5. Caches completed analysis and returns existing record unless forceFresh is requested
+      ---
+      duration_ms: 21.8102
+      type: 'test'
+      ...
+    # Subtest: 6. Blocks cross-workspace analysis requests with 404/unauthorized error
+    ok 6 - 6. Blocks cross-workspace analysis requests with 404/unauthorized error
+      ---
+      duration_ms: 0.6113
+      type: 'test'
+      ...
+    # Subtest: 7. Maintains append-only analysis history for a test case
+    ok 7 - 7. Maintains append-only analysis history for a test case
+      ---
+      duration_ms: 0.4103
+      type: 'test'
+      ...
+    # Subtest: 8. Accepts and persists user feedback (helpful/unhelpful) on an analysis
+    ok 8 - 8. Accepts and persists user feedback (helpful/unhelpful) on an analysis
+      ---
+      duration_ms: 20.6004
+      type: 'test'
+      ...
+    # Subtest: 9. Endpoint POST /api/v1/runs/:id/cases/:caseId/analyze-root-cause returns analysis
+    ok 9 - 9. Endpoint POST /api/v1/runs/:id/cases/:caseId/analyze-root-cause returns analysis
+      ---
+      duration_ms: 640.1658
+      type: 'test'
+      ...
+    # Subtest: 10. Endpoint POST /api/v1/runs/root-cause-analyses/:analysisId/feedback records feedback
+    ok 10 - 10. Endpoint POST /api/v1/runs/root-cause-analyses/:analysisId/feedback records feedback
+      ---
+      duration_ms: 45.845
+      type: 'test'
+      ...
+    1..10
+ok 1 - Phase 2: AI Failure Root Cause Analysis Engine
+  ---
+  duration_ms: 1126.172
+  type: 'suite'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1401.7934
+
+
+======================================================================
+FILE: tests/smart-recommendations.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:24.355Z - ✅ Supabase client initialized {}
+# [INFO] 2026-12-05T18:17:24.433Z - Generating smart test recommendations for suite suite_rec_test_456 (requirements: 3, existing tests: 1) {}
+# [INFO] 2026-12-05T18:17:24.682Z - Converted 1 recommendations to draft test cases for suite suite_rec_test_456 {}
+# [INFO] 2026-12-05T18:17:24.682Z - Converted 0 recommendations to draft test cases for suite suite_rec_test_456 {}
+# [WARN] 2026-12-05T18:17:24.781Z - [AuditService] Skipping audit event: orgId and action are required {}
+# [WARN] 2026-12-05T18:17:24.823Z - [AuditService] Skipping audit event: orgId and action are required {}
+# [WARN] 2026-12-05T18:17:24.846Z - [AuditService] Skipping audit event: orgId and action are required {}
+# [INFO] 2026-12-05T18:17:24.846Z - Undid addition of 1 test cases for suite suite_rec_test_456 {}
+# [INFO] 2026-12-05T18:17:25.089Z - Converted 1 recommendations to draft test cases for suite suite_rec_test_456 {}
+# [WARN] 2026-12-05T18:17:25.090Z - [AuditService] Skipping audit event: orgId and action are required {}
+# Subtest: Smart Test Recommendations Engine
+    # Subtest: 1. should calculate token Jaccard similarity accurately
+    ok 1 - 1. should calculate token Jaccard similarity accurately
+      ---
+      duration_ms: 2.1574
+      type: 'test'
+      ...
+    # Subtest: 2. should extract requirements and test cases correctly from suiteData
+    ok 2 - 2. should extract requirements and test cases correctly from suiteData
+      ---
+      duration_ms: 1.3648
+      type: 'test'
+      ...
+    # Subtest: 3. should analyze coverage gaps and identify untested requirements and shallow coverage
+    ok 3 - 3. should analyze coverage gaps and identify untested requirements and shallow coverage
+      ---
+      duration_ms: 1.263
+      type: 'test'
+      ...
+    # Subtest: 4. should generate smart recommendations with AI, detecting duplicates and scoring gaps
+    ok 4 - 4. should generate smart recommendations with AI, detecting duplicates and scoring gaps
+      ---
+      duration_ms: 106.8843
+      type: 'test'
+      ...
+    # Subtest: 5. should allow updating recommendation status (accept, reject) and editing fields
+    ok 5 - 5. should allow updating recommendation status (accept, reject) and editing fields
+      ---
+      duration_ms: 78.3821
+      type: 'test'
+      ...
+    # Subtest: 6. should convert accepted recommendation into a Draft test case in the suite
+    ok 6 - 6. should convert accepted recommendation into a Draft test case in the suite
+      ---
+      duration_ms: 100.2593
+      type: 'test'
+      ...
+    # Subtest: 7. should enforce workspace isolation and reject unauthorized access
+    ok 7 - 7. should enforce workspace isolation and reject unauthorized access
+      ---
+      duration_ms: 1.2074
+      type: 'test'
+      ...
+    # Subtest: 8. should test controller endpoints with mock req/res
+    ok 8 - 8. should test controller endpoints with mock req/res
+      ---
+      duration_ms: 50.2278
+      type: 'test'
+      ...
+    # Subtest: 9. should return recommendations context with linked test counts and gap shortcuts
+    ok 9 - 9. should return recommendations context with linked test counts and gap shortcuts
+      ---
+      duration_ms: 1.1603
+      type: 'test'
+      ...
+    # Subtest: 10. should support idempotent accept and prevent duplicate additions
+    ok 10 - 10. should support idempotent accept and prevent duplicate additions
+      ---
+      duration_ms: 46.2239
+      type: 'test'
+      ...
+    # Subtest: 11. should undo recently added test cases and restore suite counts
+    ok 11 - 11. should undo recently added test cases and restore suite counts
+      ---
+      duration_ms: 64.0776
+      type: 'test'
+      ...
+    # Subtest: 12. should detect MISSING_SECURITY, MISSING_API, MISSING_NEGATIVE, MISSING_EDGE, and SPECIFICATION_DEFECT
+    ok 12 - 12. should detect MISSING_SECURITY, MISSING_API, MISSING_NEGATIVE, MISSING_EDGE, and SPECIFICATION_DEFECT
+      ---
+      duration_ms: 0.4603
+      type: 'test'
+      ...
+    # Subtest: 13. should handle stale recommendations when suiteVersion advances
+    ok 13 - 13. should handle stale recommendations when suiteVersion advances
+      ---
+      duration_ms: 44.0985
+      type: 'test'
+      ...
+    # Subtest: 14. should test bulk add and bulk dismiss controller endpoints
+    ok 14 - 14. should test bulk add and bulk dismiss controller endpoints
+      ---
+      duration_ms: 110.9157
+      type: 'test'
+      ...
+    # Subtest: 15. should test addRecommendationToSuite single-item endpoint with idempotency
+    ok 15 - 15. should test addRecommendationToSuite single-item endpoint with idempotency
+      ---
+      duration_ms: 88.5334
+      type: 'test'
+      ...
+    1..15
+ok 1 - Smart Test Recommendations Engine
+  ---
+  duration_ms: 699.7267
+  type: 'suite'
+  ...
+1..1
+# tests 15
+# suites 1
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 900.1429
+
+
+======================================================================
+FILE: tests/maintenance-intelligence.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:25.286Z - ✅ Supabase client initialized {}
+# Subtest: Test Maintenance Intelligence Engine
+    # Subtest: 1. should detect broken locator and extract target selector from Playwright error
+    ok 1 - 1. should detect broken locator and extract target selector from Playwright error
+      ---
+      duration_ms: 40.1127
+      type: 'test'
+      ...
+    # Subtest: 2. should distinguish Environment Issue from Application Defect and Automation Failure
+    ok 2 - 2. should distinguish Environment Issue from Application Defect and Automation Failure
+      ---
+      duration_ms: 19.3693
+      type: 'test'
+      ...
+    # Subtest: 3. should detect outdated or missing automation mappings
+    ok 3 - 3. should detect outdated or missing automation mappings
+      ---
+      duration_ms: 32.0837
+      type: 'test'
+      ...
+    # Subtest: 4. should detect execution performance degradation
+    ok 4 - 4. should detect execution performance degradation
+      ---
+      duration_ms: 25.5565
+      type: 'test'
+      ...
+    # Subtest: 5. should update finding status and preserve resolution notes
+    ok 5 - 5. should update finding status and preserve resolution notes
+      ---
+      duration_ms: 88.0847
+      type: 'test'
+      ...
+    # Subtest: 6. should run on-demand AI analysis to generate resilient locator suggestions
+    ok 6 - 6. should run on-demand AI analysis to generate resilient locator suggestions
+      ---
+      duration_ms: 41.4757
+      type: 'test'
+      ...
+    # Subtest: 7. should enforce workspace isolation between Workspace A and Workspace B
+    ok 7 - 7. should enforce workspace isolation between Workspace A and Workspace B
+      ---
+      duration_ms: 42.2111
+      type: 'test'
+      ...
+    # Subtest: 8. should test controller endpoints with access control and validation
+    ok 8 - 8. should test controller endpoints with access control and validation
+      ---
+      duration_ms: 25.0182
+      type: 'test'
+      ...
+    1..8
+ok 1 - Test Maintenance Intelligence Engine
+  ---
+  duration_ms: 315.6091
+  type: 'suite'
+  ...
+1..1
+# tests 8
+# suites 1
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 504.7453
+
+
+======================================================================
+FILE: tests/cicd-integrations.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:25.922Z - ✅ Supabase client initialized {}
+# [INFO] 2026-12-05T18:17:26.058Z - Ignoring duplicate webhook delivery deliv_1796494646058 (check_run) {}
+# [INFO] 2026-12-05T18:17:26.071Z - Idempotent CI ingestion replay for run run_ci_1c9e594a489afcb9 (key: gh_run_888_1796494646064) {}
+# Subtest: CI/CD Integrations & GitHub Actions Quality Gate Suite
+    # Subtest: 1. Secret Encryption: AES-256-GCM encrypts, decrypts, and masks tokens
+    ok 1 - 1. Secret Encryption: AES-256-GCM encrypts, decrypts, and masks tokens
+      ---
+      duration_ms: 3.7291
+      type: 'test'
+      ...
+    # Subtest: 2. GitHub App State: Signed CSRF state generation and tamper rejection
+    ok 2 - 2. GitHub App State: Signed CSRF state generation and tamper rejection
+      ---
+      duration_ms: 1.4025
+      type: 'test'
+      ...
+    # Subtest: 3. Webhook Security: Valid HMAC accepted, invalid signature rejected, replay deduplicated
+    ok 3 - 3. Webhook Security: Valid HMAC accepted, invalid signature rejected, replay deduplicated
+      ---
+      duration_ms: 0.9677
+      type: 'test'
+      ...
+    # Subtest: 4. Pipeline Creation & Token Storage: Plaintext returned once, only SHA-256 hash stored
+    ok 4 - 4. Pipeline Creation & Token Storage: Plaintext returned once, only SHA-256 hash stored
+      ---
+      duration_ms: 1.9221
+      type: 'test'
+      ...
+    # Subtest: 5. Token Rotation: Revokes prior token immediately and yields new token
+    ok 5 - 5. Token Rotation: Revokes prior token immediately and yields new token
+      ---
+      duration_ms: 0.5852
+      type: 'test'
+      ...
+    # Subtest: 6. Playwright Spec & Workflow Generation: Prefixes [TC_KEY] and pins versions
+    ok 6 - 6. Playwright Spec & Workflow Generation: Prefixes [TC_KEY] and pins versions
+      ---
+      duration_ms: 1.0316
+      type: 'test'
+      ...
+    # Subtest: 7. Ingestion Feature Gating: Returns 501 FEATURE_DISABLED when FEATURE_TEST_RUNS !== true
+    ok 7 - 7. Ingestion Feature Gating: Returns 501 FEATURE_DISABLED when FEATURE_TEST_RUNS !== true
+      ---
+      duration_ms: 0.6696
+      type: 'test'
+      ...
+    # Subtest: 8. Ingestion Execution: Idempotency, Status Mapping, Unmapped Keys, and Verification Updates
+    ok 8 - 8. Ingestion Execution: Idempotency, Status Mapping, Unmapped Keys, and Verification Updates
+      ---
+      duration_ms: 10.0106
+      type: 'test'
+      ...
+    # Subtest: 9. Disconnect Integration: Pauses pipelines and revokes tokens
+    ok 9 - 9. Disconnect Integration: Pauses pipelines and revokes tokens
+      ---
+      duration_ms: 1.2062
+      type: 'test'
+      ...
+    1..9
+ok 1 - CI/CD Integrations & GitHub Actions Quality Gate Suite
+  ---
+  duration_ms: 94.6073
+  type: 'test'
+  ...
+1..1
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 369.5876
+
+
+======================================================================
+FILE: tests/support-and-status.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:26.320Z - ✅ Supabase client initialized {}
+# [WARN] 2026-12-05T18:17:26.433Z - Supabase support_requests insert fallback to in-memory: Cannot read properties of undefined (reading 'from')
+# [INFO] 2026-12-05T18:17:26.433Z - Support request created {
+#   id: 'sup_9194a013b0fc9f97786223ee',
+#   topic: 'generation',
+#   emailDomain: 'company.com',
+#   hasUser: false
+# }
+# [WARN] 2026-12-05T18:17:26.441Z - Supabase support_requests insert fallback to in-memory: Cannot read properties of undefined (reading 'from')
+# [INFO] 2026-12-05T18:17:26.441Z - Support request created {
+#   id: 'sup_bf3bc313f3494b41d31e804f',
+#   topic: 'billing',
+#   emailDomain: 'company.com',
+#   hasUser: true
+# }
+# [WARN] 2026-12-05T18:17:26.444Z - Support submission absorbed via honeypot {}
+# [WARN] 2026-12-05T18:17:26.444Z - Support submission rejected: submitted too fast (< 3s) { elapsed: 500 }
+# [WARN] 2026-12-05T18:17:26.446Z - Supabase support_requests purge error: Cannot read properties of undefined (reading 'from')
+# [INFO] 2026-12-05T18:17:26.446Z - Support requests retention purge completed { retentionMonths: 12, deletedCount: 1 }
+# [WARN] 2026-12-05T18:17:26.446Z - Supabase delete user support requests error: Cannot read properties of undefined (reading 'from')
+# [INFO] 2026-12-05T18:17:26.447Z - Article feedback recorded {
+#   articleSlug: 'api-testing-quickstart',
+#   helpful: true,
+#   hasComment: true
+# }
+# [INFO] 2026-12-05T18:17:26.449Z - Search miss logged { queryLength: 41 }
+# [INFO] 2026-12-05T18:17:26.449Z - Search miss logged { queryLength: 22 }
+# [INFO] 2026-12-05T18:17:26.449Z - Search miss logged { queryLength: 22 }
+# [INFO] 2026-12-05T18:17:26.450Z - Article feedback recorded { articleSlug: 'test-slug', helpful: false, hasComment: true }
+# [INFO] 2026-12-05T18:17:26.450Z - Search miss logged { queryLength: 27 }
+# Subtest: Support Requests, Help Center & System Status Suite
+    # Subtest: 1. Support Requests Validation
+        # Subtest: should accept valid anonymous support request and return 201 with id
+        ok 1 - should accept valid anonymous support request and return 201 with id
+          ---
+          duration_ms: 8.0718
+          type: 'test'
+          ...
+        # Subtest: should reject invalid topic with VALIDATION_ERROR
+        ok 2 - should reject invalid topic with VALIDATION_ERROR
+          ---
+          duration_ms: 1.0615
+          type: 'test'
+          ...
+        # Subtest: should reject message shorter than 20 characters
+        ok 3 - should reject message shorter than 20 characters
+          ---
+          duration_ms: 0.5419
+          type: 'test'
+          ...
+        # Subtest: should reject anonymous request without email
+        ok 4 - should reject anonymous request without email
+          ---
+          duration_ms: 0.4075
+          type: 'test'
+          ...
+        # Subtest: should auto-populate email from authenticated user when omitted
+        ok 5 - should auto-populate email from authenticated user when omitted
+          ---
+          duration_ms: 1.5782
+          type: 'test'
+          ...
+        # Subtest: should reject external or malformed page_url
+        ok 6 - should reject external or malformed page_url
+          ---
+          duration_ms: 0.3927
+          type: 'test'
+          ...
+        # Subtest: should reject if consent is not true
+        ok 7 - should reject if consent is not true
+          ---
+          duration_ms: 0.3996
+          type: 'test'
+          ...
+        1..7
+    ok 1 - 1. Support Requests Validation
+      ---
+      duration_ms: 13.4179
+      type: 'suite'
+      ...
+    # Subtest: 2. Anti-Spam & Abuse Protections
+        # Subtest: should silently absorb honeypot submissions when website field is filled
+        ok 1 - should silently absorb honeypot submissions when website field is filled
+          ---
+          duration_ms: 0.5059
+          type: 'test'
+          ...
+        # Subtest: should reject messages submitted too fast (< 3 seconds)
+        ok 2 - should reject messages submitted too fast (< 3 seconds)
+          ---
+          duration_ms: 0.7239
+          type: 'test'
+          ...
+        # Subtest: should reject messages consisting overwhelmingly of links
+        ok 3 - should reject messages consisting overwhelmingly of links
+          ---
+          duration_ms: 0.3728
+          type: 'test'
+          ...
+        1..3
+    ok 2 - 2. Anti-Spam & Abuse Protections
+      ---
+      duration_ms: 1.8435
+      type: 'suite'
+      ...
+    # Subtest: 3. Privacy, Retention & Account Deletion
+        # Subtest: should purge support requests older than retention window
+        ok 1 - should purge support requests older than retention window
+          ---
+          duration_ms: 0.7558
+          type: 'test'
+          ...
+        # Subtest: should cascade delete user support requests on account deletion
+        ok 2 - should cascade delete user support requests on account deletion
+          ---
+          duration_ms: 0.376
+          type: 'test'
+          ...
+        1..2
+    ok 3 - 3. Privacy, Retention & Account Deletion
+      ---
+      duration_ms: 1.2223
+      type: 'suite'
+      ...
+    # Subtest: 4. Help Center Article Feedback
+        # Subtest: should record article feedback with hashed IP without storing raw IP
+        ok 1 - should record article feedback with hashed IP without storing raw IP
+          ---
+          duration_ms: 1.0942
+          type: 'test'
+          ...
+        # Subtest: should reject invalid article slug format
+        ok 2 - should reject invalid article slug format
+          ---
+          duration_ms: 0.3
+          type: 'test'
+          ...
+        1..2
+    ok 4 - 4. Help Center Article Feedback
+      ---
+      duration_ms: 1.4955
+      type: 'suite'
+      ...
+    # Subtest: 5. Search Miss Logging & Normalization
+        # Subtest: should normalize queries and strip emails and long digit sequences
+        ok 1 - should normalize queries and strip emails and long digit sequences
+          ---
+          duration_ms: 0.7768
+          type: 'test'
+          ...
+        # Subtest: should upsert and increment count for repeated search miss
+        ok 2 - should upsert and increment count for repeated search miss
+          ---
+          duration_ms: 0.6496
+          type: 'test'
+          ...
+        # Subtest: should compile admin summary aggregations cleanly
+        ok 3 - should compile admin summary aggregations cleanly
+          ---
+          duration_ms: 1.0455
+          type: 'test'
+          ...
+        1..3
+    ok 5 - 5. Search Miss Logging & Normalization
+      ---
+      duration_ms: 2.6001
+      type: 'suite'
+      ...
+    # Subtest: 6. System Status & Health Probes
+        # Subtest: should return operational status with all 3 components when healthy
+        ok 1 - should return operational status with all 3 components when healthy
+          ---
+          duration_ms: 490.6758
+          type: 'test'
+          ...
+        # Subtest: should NEVER return operational when database fails
+        ok 2 - should NEVER return operational when database fails
+          ---
+          duration_ms: 272.1243
+          type: 'test'
+          ...
+        # Subtest: should return degraded status when a component is degraded
+        ok 3 - should return degraded status when a component is degraded
+          ---
+          duration_ms: 0.3978
+          type: 'test'
+          ...
+        1..3
+    ok 6 - 6. System Status & Health Probes
+      ---
+      duration_ms: 763.4196
+      type: 'suite'
+      ...
+    1..6
+ok 1 - Support Requests, Help Center & System Status Suite
+  ---
+  duration_ms: 784.9025
+  type: 'suite'
+  ...
+1..1
+# tests 20
+# suites 7
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 26322.5251
+
+
+======================================================================
+FILE: tests/organization-management.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:52.729Z - ✅ Supabase client initialized {}
+# Subtest: Team Workspaces & Organization Management Suite
+    # Subtest: 1. Centralized RBAC: Validates roles, hierarchy, and permissions matrix
+    ok 1 - 1. Centralized RBAC: Validates roles, hierarchy, and permissions matrix
+      ---
+      duration_ms: 0.9136
+      type: 'test'
+      ...
+    # Subtest: 2. Organization Creation: Auto-registers creator as Owner with member record
+    ok 2 - 2. Organization Creation: Auto-registers creator as Owner with member record
+      ---
+      duration_ms: 67.2865
+      type: 'test'
+      ...
+    # Subtest: 3. Member Invitation: Generates secure token with 7-day expiration
+    ok 3 - 3. Member Invitation: Generates secure token with 7-day expiration
+      ---
+      duration_ms: 67.0623
+      type: 'test'
+      ...
+    # Subtest: 4. Duplicate Invitation Prevention: Blocks duplicate active invites for same email
+    ok 4 - 4. Duplicate Invitation Prevention: Blocks duplicate active invites for same email
+      ---
+      duration_ms: 0.9111
+      type: 'test'
+      ...
+    # Subtest: 5. Invitation Acceptance: Adds user as active member with designated role
+    ok 5 - 5. Invitation Acceptance: Adds user as active member with designated role
+      ---
+      duration_ms: 153.7626
+      type: 'test'
+      ...
+    # Subtest: 6. Member Management & Last Owner Protection: Cannot demote or remove the last owner
+    ok 6 - 6. Member Management & Last Owner Protection: Cannot demote or remove the last owner
+      ---
+      duration_ms: 24.5
+      type: 'test'
+      ...
+    # Subtest: 7. Ownership Transfer: Promotes new owner and demotes previous owner to admin
+    ok 7 - 7. Ownership Transfer: Promotes new owner and demotes previous owner to admin
+      ---
+      duration_ms: 182.1378
+      type: 'test'
+      ...
+    # Subtest: 8. Organization Workspaces: Creates workspace within org and toggles archive status
+    ok 8 - 8. Organization Workspaces: Creates workspace within org and toggles archive status
+      ---
+      duration_ms: 88.561
+      type: 'test'
+      ...
+    # Subtest: 9. Tenant Isolation & RBAC Middleware: Blocks unauthorized access to foreign org
+    ok 9 - 9. Tenant Isolation & RBAC Middleware: Blocks unauthorized access to foreign org
+      ---
+      duration_ms: 0.8173
+      type: 'test'
+      ...
+    # Subtest: 10. Organization Audit Trail: Records chronological audit events with metadata
+    ok 10 - 10. Organization Audit Trail: Records chronological audit events with metadata
+      ---
+      duration_ms: 0.3464
+      type: 'test'
+      ...
+    # Subtest: 11. Backward Compatibility: Auto-provisions organization for existing user workspaces
+    ok 11 - 11. Backward Compatibility: Auto-provisions organization for existing user workspaces
+      ---
+      duration_ms: 67.1257
+      type: 'test'
+      ...
+    # Subtest: 12. Controller REST Endpoints: Handles organization operations cleanly
+    ok 12 - 12. Controller REST Endpoints: Handles organization operations cleanly
+      ---
+      duration_ms: 0.8234
+      type: 'test'
+      ...
+    1..12
+ok 1 - Team Workspaces & Organization Management Suite
+  ---
+  duration_ms: 657.5902
+  type: 'test'
+  ...
+1..1
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 905.8437
+
+
+======================================================================
+FILE: tests/audit-logs.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:53.696Z - ✅ Supabase client initialized {}
+# Subtest: Audit Logs & Activity History Suite
+    # Subtest: 1. Event Structure: Logs event with standardized schema and UTC timestamp
+    ok 1 - 1. Event Structure: Logs event with standardized schema and UTC timestamp
+      ---
+      duration_ms: 299.9231
+      type: 'test'
+      ...
+    # Subtest: 2. Sensitive Data Redaction: Never logs passwords, API keys, bearer tokens, or secrets
+    ok 2 - 2. Sensitive Data Redaction: Never logs passwords, API keys, bearer tokens, or secrets
+      ---
+      duration_ms: 182.8436
+      type: 'test'
+      ...
+    # Subtest: 3. Before & After Diff: Automatically computes field-level differences
+    ok 3 - 3. Before & After Diff: Automatically computes field-level differences
+      ---
+      duration_ms: 203.2625
+      type: 'test'
+      ...
+    # Subtest: 4. Idempotency: Rejects duplicate event creation when retried with same key
+    ok 4 - 4. Idempotency: Rejects duplicate event creation when retried with same key
+      ---
+      duration_ms: 202.6197
+      type: 'test'
+      ...
+    # Subtest: 5. Multi-Tenant Organization Isolation: Blocks cross-tenant event access
+    ok 5 - 5. Multi-Tenant Organization Isolation: Blocks cross-tenant event access
+      ---
+      duration_ms: 378.0618
+      type: 'test'
+      ...
+    # Subtest: 6. Filtering & Searching: Accurately filters by category, outcome, workspace, and search term
+    ok 6 - 6. Filtering & Searching: Accurately filters by category, outcome, workspace, and search term
+      ---
+      duration_ms: 887.487
+      type: 'test'
+      ...
+    # Subtest: 7. RBAC Permissions: Enforces audit.view and audit.export access
+    ok 7 - 7. RBAC Permissions: Enforces audit.view and audit.export access
+      ---
+      duration_ms: 0.3362
+      type: 'test'
+      ...
+    # Subtest: 8. Safe CSV Export: Serializes records and neutralizes spreadsheet formula injection
+    ok 8 - 8. Safe CSV Export: Serializes records and neutralizes spreadsheet formula injection
+      ---
+      duration_ms: 185.2366
+      type: 'test'
+      ...
+    # Subtest: 9. Export Self-Auditing: Exporting audit logs records an audit.exported event
+    ok 9 - 9. Export Self-Auditing: Exporting audit logs records an audit.exported event
+      ---
+      duration_ms: 203.5441
+      type: 'test'
+      ...
+    # Subtest: 10. Contextual Resource Activity History: Retrieves events for individual resource
+    ok 10 - 10. Contextual Resource Activity History: Retrieves events for individual resource
+      ---
+      duration_ms: 550.8013
+      type: 'test'
+      ...
+    1..10
+ok 1 - Audit Logs & Activity History Suite
+  ---
+  duration_ms: 3096.9975
+  type: 'suite'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3314.3791
+
+
+======================================================================
+FILE: tests/usage-limits.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:17:57.064Z - ✅ Supabase client initialized {}
+# Subtest: Usage Limits & Quotas Management Suite
+    # Subtest: 1. Plan Allowances Resolution: Resolves standard tier allowances correctly
+    ok 1 - 1. Plan Allowances Resolution: Resolves standard tier allowances correctly
+      ---
+      duration_ms: 86.7453
+      type: 'test'
+      ...
+    # Subtest: 2. Dynamic Billing Period: Calculates cycle start, end, reset date, and days remaining
+    ok 2 - 2. Dynamic Billing Period: Calculates cycle start, end, reset date, and days remaining
+      ---
+      duration_ms: 73.936
+      type: 'test'
+      ...
+    # Subtest: 3. Two-Phase Reservation & Commit: Reserves units, commits event, and records usage
+    ok 3 - 3. Two-Phase Reservation & Commit: Reserves units, commits event, and records usage
+      ---
+      duration_ms: 443.1163
+      type: 'test'
+      ...
+    # Subtest: 4. Hard Quota Limit Enforcement: Throws 403 QUOTA_EXCEEDED when allowance is exhausted
+    ok 4 - 4. Hard Quota Limit Enforcement: Throws 403 QUOTA_EXCEEDED when allowance is exhausted
+      ---
+      duration_ms: 4270.3156
+      type: 'test'
+      ...
+    # Subtest: 5. Reservation Rollback: Releases units upon operation failure so capacity is not leaked
+    ok 5 - 5. Reservation Rollback: Releases units upon operation failure so capacity is not leaked
+      ---
+      duration_ms: 103.1198
+      type: 'test'
+      ...
+    # Subtest: 6. Organization Scale Quotas: Enforces active member and workspace limits
+    ok 6 - 6. Organization Scale Quotas: Enforces active member and workspace limits
+      ---
+      duration_ms: 187.2848
+      type: 'test'
+      ...
+    # Subtest: 7. Storage Metering: Tracks artifact storage bytes and delta adjustments accurately
+    ok 7 - 7. Storage Metering: Tracks artifact storage bytes and delta adjustments accurately
+      ---
+      duration_ms: 264.8492
+      type: 'test'
+      ...
+    # Subtest: 8. Threshold Warnings: Generates warnings at >=50%, 75%, 90%, 100% and deduplicates alerts
+    ok 8 - 8. Threshold Warnings: Generates warnings at >=50%, 75%, 90%, 100% and deduplicates alerts
+      ---
+      duration_ms: 1884.9777
+      type: 'test'
+      ...
+    # Subtest: 9. Platform Admin Quotas: Customizes plan quotas and applies them to organization enforcement
+    ok 9 - 9. Platform Admin Quotas: Customizes plan quotas and applies them to organization enforcement
+      ---
+      duration_ms: 343.4317
+      type: 'test'
+      ...
+    # Subtest: 10. Organization Usage Endpoints: Returns complete telemetry via controller
+    ok 10 - 10. Organization Usage Endpoints: Returns complete telemetry via controller
+      ---
+      duration_ms: 83.1289
+      type: 'test'
+      ...
+    1..10
+ok 1 - Usage Limits & Quotas Management Suite
+  ---
+  duration_ms: 7743.4078
+  type: 'suite'
+  ...
+1..1
+# tests 10
+# suites 1
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8079.0459
+
+
+======================================================================
+FILE: tests/enterprise-security.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:18:05.222Z - ✅ Supabase client initialized {}
+# Subtest: Enterprise Security & Administration Suite
+    # Subtest: 1. TOTP Engine: RFC 6238 Base32 Secret, Code Generation & Drift Verification
+    ok 1 - 1. TOTP Engine: RFC 6238 Base32 Secret, Code Generation & Drift Verification
+      ---
+      duration_ms: 2.902
+      type: 'test'
+      ...
+    # Subtest: 2. Recovery Codes: 10 Hashed Single-Use Codes & Consumption
+    ok 2 - 2. Recovery Codes: 10 Hashed Single-Use Codes & Consumption
+      ---
+      duration_ms: 0.878
+      type: 'test'
+      ...
+    # Subtest: 3. MFA Rate Limiting: Blocks Brute-Force Verification Attempts
+    ok 3 - 3. MFA Rate Limiting: Blocks Brute-Force Verification Attempts
+      ---
+      duration_ms: 0.2069
+      type: 'test'
+      ...
+    # Subtest: 4. SSO Config & Replay Protection: Validates SAML/OIDC and Rejects Replays
+    ok 4 - 4. SSO Config & Replay Protection: Validates SAML/OIDC and Rejects Replays
+      ---
+      duration_ms: 0.3232
+      type: 'test'
+      ...
+    # Subtest: 5. API Keys: Generates High-Entropy Token, Prefix, and Enforces Scopes
+    ok 5 - 5. API Keys: Generates High-Entropy Token, Prefix, and Enforces Scopes
+      ---
+      duration_ms: 500.4626
+      type: 'test'
+      ...
+    # Subtest: 6. Security Policies: Password Rules & Approved Domain Enforcement
+    ok 6 - 6. Security Policies: Password Rules & Approved Domain Enforcement
+      ---
+      duration_ms: 0.6883
+      type: 'test'
+      ...
+    # Subtest: 7. IP Allowlisting: CIDR Subnet Parsing & Lockout Prevention
+    ok 7 - 7. IP Allowlisting: CIDR Subnet Parsing & Lockout Prevention
+      ---
+      duration_ms: 0.7072
+      type: 'test'
+      ...
+    # Subtest: 8. RBAC Permissions: Enforces Security Privileges
+    ok 8 - 8. RBAC Permissions: Enforces Security Privileges
+      ---
+      duration_ms: 0.6611
+      type: 'test'
+      ...
+    1..8
+ok 1 - Enterprise Security & Administration Suite
+  ---
+  duration_ms: 509.285
+  type: 'test'
+  ...
+1..1
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 709.6244
+
+
+======================================================================
+FILE: tests/quality-insights.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:18:06.030Z - ✅ Supabase client initialized {}
+# [WARN] 2026-12-05T18:18:06.145Z - Supabase listSessions fallback note: search.trim is not a function
+# Subtest: Phase 5, Step 2: Advanced Test Analytics & Quality Insights Suite
+    # Subtest: 1. Execution Health: Computes mathematically sound pass and failure rates excluding skipped tests
+    ok 1 - 1. Execution Health: Computes mathematically sound pass and failure rates excluding skipped tests
+      ---
+      duration_ms: 3.313
+      type: 'test'
+      ...
+    # Subtest: 2. Time-Series Trends: Accurately groups daily intervals without inventing missing dates
+    ok 2 - 2. Time-Series Trends: Accurately groups daily intervals without inventing missing dates
+      ---
+      duration_ms: 16.5697
+      type: 'test'
+      ...
+    # Subtest: 3. Multi-Dimension Filtering: Slices by environment, browser, and execution type
+    ok 3 - 3. Multi-Dimension Filtering: Slices by environment, browser, and execution type
+      ---
+      duration_ms: 1.1642
+      type: 'test'
+      ...
+    # Subtest: 4. Failure Intelligence: Clusters recurring error signatures and extracts SHA-256 fingerprint
+    ok 4 - 4. Failure Intelligence: Clusters recurring error signatures and extracts SHA-256 fingerprint
+      ---
+      duration_ms: 1.7895
+      type: 'test'
+      ...
+    # Subtest: 5. Flaky Analytics: Accurately classifies tests and detects state transitions
+    ok 5 - 5. Flaky Analytics: Accurately classifies tests and detects state transitions
+      ---
+      duration_ms: 2.821
+      type: 'test'
+      ...
+    # Subtest: 6. Execution Performance: Accurately calculates median duration and slowest test cases
+    ok 6 - 6. Execution Performance: Accurately calculates median duration and slowest test cases
+      ---
+      duration_ms: 1.1371
+      type: 'test'
+      ...
+    # Subtest: 7. Test Suite Quality Comparison: Compares suites side-by-side with individual metrics
+    ok 7 - 7. Test Suite Quality Comparison: Compares suites side-by-side with individual metrics
+      ---
+      duration_ms: 1.0282
+      type: 'test'
+      ...
+    # Subtest: 8. Zero Executions Handling: Returns graceful empty structure without crashing
+    ok 8 - 8. Zero Executions Handling: Returns graceful empty structure without crashing
+      ---
+      duration_ms: 6.9491
+      type: 'test'
+      ...
+    # Subtest: 9. Deterministic AI Insights Fallback: Generates evidence-backed structured findings
+    ok 9 - 9. Deterministic AI Insights Fallback: Generates evidence-backed structured findings
+      ---
+      duration_ms: 3.9557
+      type: 'test'
+      ...
+    # Subtest: 10. CSV Export: Sanitizes against formula injection and exports structured report
+    ok 10 - 10. CSV Export: Sanitizes against formula injection and exports structured report
+      ---
+      duration_ms: 1.6562
+      type: 'test'
+      ...
+    # Subtest: 11. RBAC Permissions: Enforces view and export permissions
+    ok 11 - 11. RBAC Permissions: Enforces view and export permissions
+      ---
+      duration_ms: 0.3618
+      type: 'test'
+      ...
+    1..11
+ok 1 - Phase 5, Step 2: Advanced Test Analytics & Quality Insights Suite
+  ---
+  duration_ms: 43.7144
+  type: 'suite'
+  ...
+1..1
+# tests 11
+# suites 1
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 333.2113
+
+
+======================================================================
+FILE: tests/test-execution-architecture.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:18:06.498Z - ✅ Supabase client initialized {}
+# Subtest: Test Case vs Test Execution Architecture
+    # Subtest: 1. Test Case Lifecycle vs Execution Status Separation
+        # Subtest: should default AI generated test cases to ready lifecycle and not_run execution status
+        ok 1 - should default AI generated test cases to ready lifecycle and not_run execution status
+          ---
+          duration_ms: 1.8744
+          type: 'test'
+          ...
+        # Subtest: creating a test case in storage should never create an execution record
+        ok 2 - creating a test case in storage should never create an execution record
+          ---
+          duration_ms: 288.1358
+          type: 'test'
+          ...
+        1..2
+    ok 1 - 1. Test Case Lifecycle vs Execution Status Separation
+      ---
+      duration_ms: 291.3909
+      type: 'suite'
+      ...
+    # Subtest: 2. Manual Step Verification & Completion Rules
+        # Subtest: should derive overall status = passed when all steps pass
+        ok 1 - should derive overall status = passed when all steps pass
+          ---
+          duration_ms: 286.8944
+          type: 'test'
+          ...
+        # Subtest: should derive overall status = failed if any individual step fails
+        ok 2 - should derive overall status = failed if any individual step fails
+          ---
+          duration_ms: 105.6481
+          type: 'test'
+          ...
+        # Subtest: should derive overall status = blocked if a step is blocked and no steps failed
+        ok 3 - should derive overall status = blocked if a step is blocked and no steps failed
+          ---
+          duration_ms: 102.4429
+          type: 'test'
+          ...
+        1..3
+    ok 2 - 2. Manual Step Verification & Completion Rules
+      ---
+      duration_ms: 495.5116
+      type: 'suite'
+      ...
+    # Subtest: 3. Real API Execution Engine
+        # Subtest: should evaluate body and status code assertions accurately
+        ok 1 - should evaluate body and status code assertions accurately
+          ---
+          duration_ms: 0.585
+          type: 'test'
+          ...
+        1..1
+    ok 3 - 3. Real API Execution Engine
+      ---
+      duration_ms: 0.9906
+      type: 'suite'
+      ...
+    # Subtest: 4. Multiple Immutable Execution History
+        # Subtest: should preserve chronological execution history across multiple attempts and runs without overwriting
+        ok 1 - should preserve chronological execution history across multiple attempts and runs without overwriting
+          ---
+          duration_ms: 309.614
+          type: 'test'
+          ...
+        1..1
+    ok 4 - 4. Multiple Immutable Execution History
+      ---
+      duration_ms: 309.8285
+      type: 'suite'
+      ...
+    # Subtest: 5. Test Run Report & Requirement Coverage Tiers
+        # Subtest: should show "No tests have been executed yet." when 0 tests executed in run
+        ok 1 - should show "No tests have been executed yet." when 0 tests executed in run
+          ---
+          duration_ms: 28.2491
+          type: 'test'
+          ...
+        # Subtest: strict pass rate calculation excludes not_run from denominator
+        ok 2 - strict pass rate calculation excludes not_run from denominator
+          ---
+          duration_ms: 203.3774
+          type: 'test'
+          ...
+        # Subtest: requirement coverage strictly separates Linked != Executed != Passed != Verified
+        ok 3 - requirement coverage strictly separates Linked != Executed != Passed != Verified
+          ---
+          duration_ms: 1.0914
+          type: 'test'
+          ...
+        1..3
+    ok 5 - 5. Test Run Report & Requirement Coverage Tiers
+      ---
+      duration_ms: 233.0144
+      type: 'suite'
+      ...
+    1..5
+ok 1 - Test Case vs Test Execution Architecture
+  ---
+  duration_ms: 1332.1623
+  type: 'suite'
+  ...
+1..1
+# tests 10
+# suites 6
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1691.0862
+
+
+======================================================================
+FILE: tests/manual-execution-workspace.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:18:08.181Z - ✅ Supabase client initialized {}
+# Subtest: Manual Execution Workspace 2.0 Architecture
+    # Subtest: 1. Execution Status Engine Precedence & Evaluation
+        # Subtest: should evaluate to passed when all required steps are passed
+        ok 1 - should evaluate to passed when all required steps are passed
+          ---
+          duration_ms: 0.9606
+          type: 'test'
+          ...
+        # Subtest: should enforce strict precedence: any failed step marks overall outcome as failed
+        ok 2 - should enforce strict precedence: any failed step marks overall outcome as failed
+          ---
+          duration_ms: 0.2111
+          type: 'test'
+          ...
+        # Subtest: should enforce strict precedence: blocked steps without failures yield blocked
+        ok 3 - should enforce strict precedence: blocked steps without failures yield blocked
+          ---
+          duration_ms: 0.1358
+          type: 'test'
+          ...
+        # Subtest: should evaluate to skipped when all steps are explicitly skipped
+        ok 4 - should evaluate to skipped when all steps are explicitly skipped
+          ---
+          duration_ms: 0.1349
+          type: 'test'
+          ...
+        # Subtest: should mark in_progress when steps remain pending or incomplete
+        ok 5 - should mark in_progress when steps remain pending or incomplete
+          ---
+          duration_ms: 0.1278
+          type: 'test'
+          ...
+        1..5
+    ok 1 - 1. Execution Status Engine Precedence & Evaluation
+      ---
+      duration_ms: 2.4384
+      type: 'suite'
+      ...
+    # Subtest: 2. Completion Request Validation & Constraints
+        # Subtest: should reject request to complete as passed when unverified steps exist
+        ok 1 - should reject request to complete as passed when unverified steps exist
+          ---
+          duration_ms: 0.4576
+          type: 'test'
+          ...
+        # Subtest: should reject non-step test cases attempting to pass without documented observations
+        ok 2 - should reject non-step test cases attempting to pass without documented observations
+          ---
+          duration_ms: 0.1424
+          type: 'test'
+          ...
+        # Subtest: should allow non-step test cases to pass when meaningful observations are recorded
+        ok 3 - should allow non-step test cases to pass when meaningful observations are recorded
+          ---
+          duration_ms: 0.4172
+          type: 'test'
+          ...
+        # Subtest: should prevent user from recording status passed when a step failed
+        ok 4 - should prevent user from recording status passed when a step failed
+          ---
+          duration_ms: 0.2797
+          type: 'test'
+          ...
+        1..4
+    ok 2 - 2. Completion Request Validation & Constraints
+      ---
+      duration_ms: 1.7525
+      type: 'suite'
+      ...
+    # Subtest: 3. Defect Management Subsystem
+        # Subtest: should create a defect linked to a failed step and test execution
+        ok 1 - should create a defect linked to a failed step and test execution
+          ---
+          duration_ms: 2.4172
+          type: 'test'
+          ...
+        # Subtest: should list defects filtered by runId and runCaseId
+        ok 2 - should list defects filtered by runId and runCaseId
+          ---
+          duration_ms: 95.834
+          type: 'test'
+          ...
+        # Subtest: should update defect status and priority
+        ok 3 - should update defect status and priority
+          ---
+          duration_ms: 0.4975
+          type: 'test'
+          ...
+        1..3
+    ok 3 - 3. Defect Management Subsystem
+      ---
+      duration_ms: 98.9498
+      type: 'suite'
+      ...
+    # Subtest: 4. Draft Persistence & Recovery Engine
+        # Subtest: should save and retrieve a manual execution draft without corrupting run records
+        ok 1 - should save and retrieve a manual execution draft without corrupting run records
+          ---
+          duration_ms: 297.4363
+          type: 'test'
+          ...
+        1..1
+    ok 4 - 4. Draft Persistence & Recovery Engine
+      ---
+      duration_ms: 297.7549
+      type: 'suite'
+      ...
+    # Subtest: 5. Immutable History Preservation & Report Accuracy
+        # Subtest: should preserve multi-run historical attempts without silent overwriting
+        ok 1 - should preserve multi-run historical attempts without silent overwriting
+          ---
+          duration_ms: 183.955
+          type: 'test'
+          ...
+        # Subtest: should generate execution report with pass rate strictly calculated from executed tests
+        ok 2 - should generate execution report with pass rate strictly calculated from executed tests
+          ---
+          duration_ms: 194.9015
+          type: 'test'
+          ...
+        1..2
+    ok 5 - 5. Immutable History Preservation & Report Accuracy
+      ---
+      duration_ms: 379.0356
+      type: 'suite'
+      ...
+    1..5
+ok 1 - Manual Execution Workspace 2.0 Architecture
+  ---
+  duration_ms: 780.5948
+  type: 'suite'
+  ...
+1..1
+# tests 15
+# suites 6
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 993.1728
+
+
+======================================================================
+FILE: tests/execution-feature-availability.test.js
+======================================================================
+TAP version 13
+# [INFO] 2026-12-05T18:18:09.308Z - ✅ Supabase client initialized {}
+# Subtest: Execution Feature Availability & Coming Soon Subsystem
+    # Subtest: 1. Centralized Feature Configuration
+        # Subtest: should have Manual Execution configured as available and enabled
+        ok 1 - should have Manual Execution configured as available and enabled
+          ---
+          duration_ms: 0.8557
+          type: 'test'
+          ...
+        # Subtest: should have Playwright Automation configured as coming soon and disabled
+        ok 2 - should have Playwright Automation configured as coming soon and disabled
+          ---
+          duration_ms: 0.2251
+          type: 'test'
+          ...
+        # Subtest: should have API Automation configured as coming soon and disabled
+        ok 3 - should have API Automation configured as coming soon and disabled
+          ---
+          duration_ms: 0.1522
+          type: 'test'
+          ...
+        # Subtest: should return all 3 configured execution methods via getAllExecutionMethods
+        ok 4 - should return all 3 configured execution methods via getAllExecutionMethods
+          ---
+          duration_ms: 0.1922
+          type: 'test'
+          ...
+        1..4
+    ok 1 - 1. Centralized Feature Configuration
+      ---
+      duration_ms: 2.2258
+      type: 'suite'
+      ...
+    # Subtest: 2. Validation Engine Constraints
+        # Subtest: should validate manual execution as valid
+        ok 1 - should validate manual execution as valid
+          ---
+          duration_ms: 0.3247
+          type: 'test'
+          ...
+        # Subtest: should reject playwright automation with FEATURE_UNAVAILABLE
+        ok 2 - should reject playwright automation with FEATURE_UNAVAILABLE
+          ---
+          duration_ms: 0.2578
+          type: 'test'
+          ...
+        # Subtest: should reject automated alias with FEATURE_UNAVAILABLE
+        ok 3 - should reject automated alias with FEATURE_UNAVAILABLE
+          ---
+          duration_ms: 0.205
+          type: 'test'
+          ...
+        # Subtest: should reject api automation with FEATURE_UNAVAILABLE
+        ok 4 - should reject api automation with FEATURE_UNAVAILABLE
+          ---
+          duration_ms: 0.5638
+          type: 'test'
+          ...
+        # Subtest: should reject unknown execution methods with INVALID_EXECUTION_METHOD
+        ok 5 - should reject unknown execution methods with INVALID_EXECUTION_METHOD
+          ---
+          duration_ms: 0.345
+          type: 'test'
+          ...
+        1..5
+    ok 2 - 2. Validation Engine Constraints
+      ---
+      duration_ms: 2.2914
+      type: 'suite'
+      ...
+    # Subtest: 3. Controller Rejection & Quota Protection
+        # Subtest: should reject createRun when executionType is automated (Playwright)
+        ok 1 - should reject createRun when executionType is automated (Playwright)
+          ---
+          duration_ms: 323.6436
+          type: 'test'
+          ...
+        # Subtest: should reject createRun when executionType is api
+        ok 2 - should reject createRun when executionType is api
+          ---
+          duration_ms: 0.5538
+          type: 'test'
+          ...
+# [ERROR] 2026-12-05T18:18:09.997Z - Error creating test run: {
+#   error: 'Organization org_831c25ff6766 not found',
+#   stack: 'Error: Organization org_831c25ff6766 not found\\n' +
+#     '    at UsageMeteringService.reserveQuota (D:\\\\Project\\\\Testnexa AI\\\\backend\\\\src\\\\services\\\\usageMetering.service.js:317:19)\\n' +
+#     '    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\\n' +
+#     '    at async exports.createRun (D:\\\\Project\\\\Testnexa AI\\\\backend\\\\src\\\\controllers\\\\execution.controller.js:108:36)\\n' +
+#     '    at async TestContext.<anonymous> (D:\\\\Project\\\\Testnexa AI\\\\backend\\\\tests\\\\execution-feature-availability.test.js:261:13)\\n' +
+#     '    at async Test.run (node:internal/test_runner/test:1054:7)\\n' +
+#     '    at async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)'
+# }
+        # Subtest: should reject triggerAutomatedRun with 403 FEATURE_UNAVAILABLE
+        not ok 3 - should reject triggerAutomatedRun with 403 FEATURE_UNAVAILABLE
+          ---
+          duration_ms: 210.1642
+          type: 'test'
+          location: 'D:\\Project\\Testnexa AI\\backend\\tests\\execution-feature-availability.test.js:203:9'
+          failureType: 'testCodeFailure'
+          error: |-
+            Expected values to be strictly equal:
+            
+            400 !== 403
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 403
+          actual: 400
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\execution-feature-availability.test.js:222:20)
+            process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+            async Test.run (node:internal/test_runner/test:1054:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+          ...
+        # Subtest: should reject standalone executeSingleTest with 403 FEATURE_UNAVAILABLE
+        ok 4 - should reject standalone executeSingleTest with 403 FEATURE_UNAVAILABLE
+          ---
+          duration_ms: 1.4293
+          type: 'test'
+          ...
+        # Subtest: should allow valid manual createRun to succeed normally
+        not ok 5 - should allow valid manual createRun to succeed normally
+          ---
+          duration_ms: 2.1626
+          type: 'test'
+          location: 'D:\\Project\\Testnexa AI\\backend\\tests\\execution-feature-availability.test.js:248:9'
+          failureType: 'testCodeFailure'
+          error: |-
+            Expected values to be strictly equal:
+            
+            400 !== 201
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 201
+          actual: 400
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (D:\Project\Testnexa AI\backend\tests\execution-feature-availability.test.js:263:20)
+            process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+            async Test.run (node:internal/test_runner/test:1054:7)
+            async Suite.processPendingSubtests (node:internal/test_runner/test:744:7)
+          ...
+        # Subtest: should expose features via getExecutionFeatures endpoint
+        ok 6 - should expose features via getExecutionFeatures endpoint
+          ---
+          duration_ms: 0.2876
+          type: 'test'
+          ...
+        1..6
+    not ok 3 - 3. Controller Rejection & Quota Protection
+      ---
+      duration_ms: 538.8627
+      type: 'suite'
+      location: 'D:\\Project\\Testnexa AI\\backend\\tests\\execution-feature-availability.test.js:159:5'
+      failureType: 'subtestsFailed'
+      error: '2 subtests failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    1..3
+not ok 1 - Execution Feature Availability & Coming Soon Subsystem
+  ---
+  duration_ms: 544.2374
+  type: 'suite'
+  location: 'D:\\Project\\Testnexa AI\\backend\\tests\\execution-feature-availability.test.js:58:1'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..1
+# tests 15
+# suites 4
+# pass 13
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 938.8226

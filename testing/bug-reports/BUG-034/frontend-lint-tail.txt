@@ -1,0 +1,727 @@
+=== 1. NPM AUDIT HIGH/CRITICAL VULNERABILITIES ===
+
+[testing/results/frontend-audit.json] summary: {'info': 0, 'low': 1, 'moderate': 4, 'high': 16, 'critical': 1, 'total': 22}
+  - HIGH | axios | via=['Axios has a NO_PROXY Hostname Normalization Bypass that Leads to SSRF', 'Axios: Authentication Bypass via Prototype Pollution Gadget in `validateStatus` Merge Strategy', 'Axios: Incomplete Fix for CVE-2025-62718 — NO_PROXY Protection Bypassed via RFC 1122 Loopback Subnet (127.0.0.0/8) in Axios 1.15.0'] | fixAvailable=True
+  - HIGH | brace-expansion | via=['brace-expansion: Zero-step sequence causes process hang and memory exhaustion', 'brace-expansion: DoS via exponential-time expansion of consecutive non-expanding {} groups', 'brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash'] | fixAvailable=True
+  - HIGH | browserslist | via=['Browserslist: Unbounded memory growth (no cache eviction) via distinct query results, leading to eventual OOM', 'Browserslist: Uncaught crash / prototype write via untrusted browserslist-stats.json custom stats (normalizeStats)'] | fixAvailable=True
+  - CRITICAL | cross-spawn | via=['cross-spawn: Command injection on Windows when spawning batch files', 'cross-spawn: Argument injection on Windows via backslashes before a double quote', 'cross-spawn: Command injection on Windows when the command is not a plain program name or path'] | fixAvailable=True
+  - HIGH | flatted | via=['flatted vulnerable to unbounded recursion DoS in parse() revive phase', 'Prototype Pollution via parse() in NodeJS flatted'] | fixAvailable=True
+  - HIGH | form-data | via=['form-data: CRLF injection in form-data via unescaped multipart field names and filenames'] | fixAvailable=True
+  - HIGH | js-yaml | via=['JS-YAML: Quadratic-complexity DoS in merge key handling via repeated aliases', 'js-yaml: YAML merge-key chains can force quadratic CPU consumption', 'JS-YAML: Quadratic CPU consumption in !!omap resolution (3.x and 4.x) — CVE-2026-59870 fix not backported'] | fixAvailable=True
+  - HIGH | minimatch | via=['minimatch has a ReDoS via repeated wildcards with non-matching literal in pattern', 'minimatch has ReDoS: matchOne() combinatorial backtracking via multiple non-adjacent GLOBSTAR segments', 'minimatch ReDoS: nested *() extglobs generate catastrophically backtracking regular expressions'] | fixAvailable=True
+  - HIGH | nanoid | via=['nanoid: non-secure generators can loop indefinitely with negative size', 'nanoid: custom generators can loop indefinitely when size is zero', 'nanoid: Integer Overflow or Wraparound'] | fixAvailable=True
+  - HIGH | picomatch | via=['Picomatch: Method Injection in POSIX Character Classes causes incorrect Glob Matching', 'Picomatch has a ReDoS vulnerability via extglob quantifiers'] | fixAvailable=True
+  - HIGH | postcss | via=['PostCSS has XSS via Unescaped </style> in its CSS Stringify Output', 'PostCSS: Arbitrary file read and information disclosure via attacker-controlled sourceMappingURL in CSS comments', 'PostCSS: incomplete fix of GHSA-6g55-p6wh-862q — attacker-controlled sourceMappingURL reads arbitrary .map files when `from` is unset'] | fixAvailable=True
+  - HIGH | react-router | via=["React Router's vendored turbo-stream v2 allows arbitrary constructor invocation via TYPE_ERROR deserialization leading to Unauth RCE", 'React Router vulnerable to XSS in unstable RSC redirect handling via javascript: redirect targets', 'React Router vulnerable to DoS via unbounded path expansion in __manifest endpoint'] | fixAvailable=True
+  - HIGH | react-router-dom | via=['react-router'] | fixAvailable=True
+  - HIGH | rollup | via=['Rollup 4 has Arbitrary File Write via Path Traversal'] | fixAvailable=True
+  - HIGH | source-map-js | via=['source-map-js allows event-loop denial of service through indexed source-map section offsets'] | fixAvailable=True
+  - HIGH | vite | via=['Vite Vulnerable to Path Traversal in Optimized Deps `.map` Handling', 'Vite: `server.fs.deny` bypassed with queries', 'Vite Vulnerable to Arbitrary File Read via Vite Dev Server WebSocket'] | fixAvailable=True
+  - HIGH | zod | via=['Zod can exhaust memory while validating oversized constrained collections'] | fixAvailable=True
+
+[testing/results/backend-audit.json] summary: {'info': 0, 'low': 0, 'moderate': 7, 'high': 9, 'critical': 3, 'total': 19}
+  - HIGH | axios | via=['Axios has a NO_PROXY Hostname Normalization Bypass that Leads to SSRF', 'Axios: Authentication Bypass via Prototype Pollution Gadget in `validateStatus` Merge Strategy', 'Axios: Incomplete Fix for CVE-2025-62718 — NO_PROXY Protection Bypassed via RFC 1122 Loopback Subnet (127.0.0.0/8) in Axios 1.15.0'] | fixAvailable=True
+  - HIGH | body-parser | via=['body-parser vulnerable to denial of service when invalid limit value silently disables size enforcement', 'body-parser vulnerable to Denial of Service via trailing bytes after a compressed request body', 'qs'] | fixAvailable=True
+  - HIGH | brace-expansion | via=['brace-expansion: Zero-step sequence causes process hang and memory exhaustion', 'brace-expansion: DoS via exponential-time expansion of consecutive non-expanding {} groups', 'brace-expansion: DoS via unbounded expansion length causing an out-of-memory process crash'] | fixAvailable=True
+  - CRITICAL | cross-spawn | via=['cross-spawn: Command injection on Windows when spawning batch files', 'cross-spawn: Argument injection on Windows via backslashes before a double quote', 'cross-spawn: Command injection on Windows when the command is not a plain program name or path'] | fixAvailable=True
+  - HIGH | form-data | via=['form-data: CRLF injection in form-data via unescaped multipart field names and filenames'] | fixAvailable=True
+  - HIGH | joi | via=['joi has an uncaught RangeError on deeply nested input through recursive `link()` schemas', 'joi: Prototype pollution via a `__proto__` language key in custom messages', "joi: object().rename() with a template target can set the validated object's prototype"] | fixAvailable=True
+  - HIGH | minimatch | via=['minimatch has a ReDoS via repeated wildcards with non-matching literal in pattern', 'minimatch has ReDoS: matchOne() combinatorial backtracking via multiple non-adjacent GLOBSTAR segments', 'minimatch ReDoS: nested *() extglobs generate catastrophically backtracking regular expressions'] | fixAvailable=True
+  - HIGH | nodemailer | via=['Nodemailer has SMTP command injection due to unsanitized `envelope.size` parameter', 'Nodemailer Vulnerable to SMTP Command Injection via CRLF in Transport name Option (EHLO/HELO) ', 'Nodemailer: CRLF injection in Nodemailer List-* header comments allows arbitrary message header injection'] | fixAvailable={'name': 'nodemailer', 'version': '10.6.3', 'isSemVerMajor': True}
+  - HIGH | path-to-regexp | via=['path-to-regexp vulnerable to Regular Expression Denial of Service via multiple route parameters'] | fixAvailable=True
+  - CRITICAL | protobufjs | via=['protobuf.js: Code injection through bytes field defaults in generated toObject code', 'protobuf.js: Denial of service from crafted field names in generated code', 'protobuf.js: Prototype injection in generated message constructors'] | fixAvailable=True
+  - CRITICAL | proxy-addr | via=['proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet'] | fixAvailable=True
+  - HIGH | ws | via=['ws: Uninitialized memory disclosure', 'ws: Memory exhaustion DoS from tiny fragments and data chunks', 'ws: Memory exhaustion DoS via unbounded automatic pong responses'] | fixAvailable=True
+
+=== 2. ESLINT SUMMARY ===
+Files with lint issues: 316
+  - backend\brute-force-v2.js: 4 issues
+  - backend\e2e\auth.spec.js: 1 issues
+  - backend\e2e\checkout.spec.js: 1 issues
+  - backend\e2e\navigation.spec.js: 1 issues
+  - backend\scripts\backfill_case_events.js: 11 issues
+  - backend\scripts\backfill_risks.js: 7 issues
+  - backend\scripts\cleanup_drafts.js: 7 issues
+  - backend\scripts\migrate-case-review-data.js: 14 issues
+  - backend\scripts\migrate_case_approval_status.js: 12 issues
+  - backend\scripts\promote-admin.js: 16 issues
+  - backend\scripts\reset_password.js: 8 issues
+  - backend\scripts\set-user-password.js: 12 issues
+  - backend\src\config\ai.config.js: 13 issues
+  - backend\src\config\executionFeatures.js: 1 issues
+  - backend\src\config\passport.config.js: 20 issues
+  - backend\src\config\supabase.js: 7 issues
+  - backend\src\controllers\admin.controller.js: 42 issues
+  - backend\src\controllers\auth.controller.js: 55 issues
+  - backend\src\controllers\caseReview.controller.js: 20 issues
+  - backend\src\controllers\cicd.controller.js: 26 issues
+  - backend\src\controllers\contact.controller.js: 19 issues
+  - backend\src\controllers\copilot.controller.js: 4 issues
+  - backend\src\controllers\execution.controller.js: 79 issues
+  - backend\src\controllers\generate.controller.js: 27 issues
+  - backend\src\controllers\intelligence.controller.js: 4 issues
+  - backend\src\controllers\maintenance.controller.js: 4 issues
+  - backend\src\controllers\organization.controller.js: 30 issues
+  - backend\src\controllers\qualityInsights.controller.js: 12 issues
+  - backend\src\controllers\recommendations.controller.js: 15 issues
+  - backend\src\controllers\risk.controller.js: 14 issues
+  - backend\src\controllers\security.controller.js: 29 issues
+  - backend\src\controllers\session.controller.js: 9 issues
+  - backend\src\controllers\status.controller.js: 2 issues
+  - backend\src\controllers\support.controller.js: 7 issues
+  - backend\src\controllers\testCase.controller.js: 7 issues
+  - backend\src\controllers\testData.controller.js: 14 issues
+  - backend\src\controllers\traceability.controller.js: 15 issues
+  - backend\src\controllers\workspace.controller.js: 8 issues
+  - backend\src\middleware\apiKeyAuth.middleware.js: 6 issues
+  - backend\src\middleware\auth.middleware.js: 14 issues
+  - backend\src\middleware\featureFlag.middleware.js: 2 issues
+  - backend\src\middleware\ipAllowlist.middleware.js: 5 issues
+  - backend\src\middleware\orgAuth.middleware.js: 4 issues
+  - backend\src\middleware\quota.middleware.js: 3 issues
+  - backend\src\middleware\rateLimiter.middleware.js: 3 issues
+  - backend\src\routes\admin.routes.js: 5 issues
+  - backend\src\routes\api.routes.js: 7 issues
+  - backend\src\routes\approval.routes.js: 4 issues
+  - backend\src\routes\audit.routes.js: 5 issues
+  - backend\src\routes\auth.routes.js: 16 issues
+  - backend\src\routes\caseReview.routes.js: 5 issues
+  - backend\src\routes\ci.routes.js: 3 issues
+  - backend\src\routes\cicd.routes.js: 4 issues
+  - backend\src\routes\copilot.routes.js: 5 issues
+  - backend\src\routes\execution.routes.js: 5 issues
+  - backend\src\routes\feature.routes.js: 3 issues
+  - backend\src\routes\help.routes.js: 5 issues
+  - backend\src\routes\integrations.routes.js: 4 issues
+  - backend\src\routes\intelligence.routes.js: 4 issues
+  - backend\src\routes\maintenance.routes.js: 5 issues
+  - backend\src\routes\organization.routes.js: 6 issues
+  - backend\src\routes\pipeline.routes.js: 4 issues
+  - backend\src\routes\qualityInsights.routes.js: 4 issues
+  - backend\src\routes\recommendations.routes.js: 4 issues
+  - backend\src\routes\requirement.routes.js: 4 issues
+  - backend\src\routes\risk.routes.js: 5 issues
+  - backend\src\routes\security.routes.js: 6 issues
+  - backend\src\routes\session.routes.js: 4 issues
+  - backend\src\routes\status.routes.js: 3 issues
+  - backend\src\routes\support.routes.js: 5 issues
+  - backend\src\routes\testCase.routes.js: 4 issues
+  - backend\src\routes\testData.routes.js: 4 issues
+  - backend\src\routes\testSuite.routes.js: 7 issues
+  - backend\src\routes\traceability.routes.js: 4 issues
+  - backend\src\routes\webhook.routes.js: 3 issues
+  - backend\src\routes\workspace.routes.js: 4 issues
+  - backend\src\server.js: 68 issues
+  - backend\src\services\admin.service.js: 54 issues
+  - backend\src\services\ai.service.js: 7 issues
+  - backend\src\services\ambiguity.service.js: 1 issues
+  - backend\src\services\assumption.service.js: 2 issues
+  - backend\src\services\auditService.js: 4 issues
+  - backend\src\services\caseReview.service.js: 17 issues
+  - backend\src\services\confidence.service.js: 2 issues
+  - backend\src\services\copilot.service.js: 13 issues
+  - backend\src\services\defect.service.js: 4 issues
+  - backend\src\services\domain.service.js: 1 issues
+  - backend\src\services\email.service.js: 17 issues
+  - backend\src\services\integrations\ciIngestion.service.js: 7 issues
+  - backend\src\services\integrations\cicdIntegration.service.js: 10 issues
+  - backend\src\services\integrations\githubApp.service.js: 21 issues
+  - backend\src\services\integrations\pipelineExport.service.js: 2 issues
+  - backend\src\services\integrations\providers\baseCiProvider.js: 13 issues
+  - backend\src\services\integrations\providers\githubProvider.js: 8 issues
+  - backend\src\services\integrations\providers\gitlabProvider.js: 2 issues
+  - backend\src\services\integrations\providers\index.js: 4 issues
+  - backend\src\services\integrations\providers\jenkinsProvider.js: 2 issues
+  - backend\src\services\intelligence.service.js: 5 issues
+  - backend\src\services\orchestrator.service.js: 18 issues
+  - backend\src\services\persona-messaging.service.js: 4 issues
+  - backend\src\services\persona-metadata.service.js: 1 issues
+  - backend\src\services\persona-prompt.service.js: 1 issues
+  - backend\src\services\persona-safety.service.js: 3 issues
+  - backend\src\services\priority.service.js: 1 issues
+  - backend\src\services\processor.service.js: 1 issues
+  - backend\src\services\prompt.service.js: 1 issues
+  - backend\src\services\qualityInsights.service.js: 10 issues
+  - backend\src\services\qualityMetrics.service.js: 8 issues
+  - backend\src\services\recommendations\smartRecommendations.service.js: 8 issues
+  - backend\src\services\risk.service.js: 9 issues
+  - backend\src\services\riskScoring.js: 1 issues
+  - backend\src\services\runner\apiExecution.service.js: 9 issues
+  - backend\src\services\runner\automationInventory.service.js: 15 issues
+  - backend\src\services\runner\executionIntelligence.service.js: 9 issues
+  - backend\src\services\runner\executionReport.service.js: 5 issues
+  - backend\src\services\runner\executionStatusEngine.service.js: 1 issues
+  - backend\src\services\runner\failureTrends.service.js: 5 issues
+  - backend\src\services\runner\flakyDetection.service.js: 6 issues
+  - backend\src\services\runner\jobQueue.service.js: 18 issues
+  - backend\src\services\runner\maintenanceIntelligence.service.js: 8 issues
+  - backend\src\services\runner\playwrightRunner.worker.js: 52 issues
+  - backend\src\services\runner\rerunExecution.service.js: 5 issues
+  - backend\src\services\runner\rootCauseAnalysis.service.js: 10 issues
+  - backend\src\services\runner\scriptValidator.service.js: 3 issues
+  - backend\src\services\runner\templateGenerator.service.js: 17 issues
+  - backend\src\services\security.service.js: 16 issues
+  - backend\src\services\status.service.js: 9 issues
+  - backend\src\services\supabaseData.service.js: 231 issues
+  - backend\src\services\support.service.js: 26 issues
+  - backend\src\services\testData.service.js: 6 issues
+  - backend\src\services\traceability.service.js: 4 issues
+  - backend\src\services\usageMetering.service.js: 10 issues
+  - backend\src\services\validation.service.js: 3 issues
+  - backend\src\utils\artifactStorage.js: 10 issues
+  - backend\src\utils\caseReview.validation.js: 5 issues
+  - backend\src\utils\copilot.validation.js: 3 issues
+  - backend\src\utils\deviceParser.js: 1 issues
+  - backend\src\utils\encryption.js: 7 issues
+  - backend\src\utils\errors.js: 1 issues
+  - backend\src\utils\logger.js: 2 issues
+  - backend\src\utils\rbac.js: 1 issues
+  - backend\src\utils\ssrfValidator.js: 1 issues
+  - backend\src\utils\testCaseManagement.validation.js: 1 issues
+  - backend\src\utils\testDataValidator.js: 1 issues
+  - backend\test-accuracy-enhancements.js: 11 issues
+  - backend\test-openai.js: 7 issues
+  - backend\test-persona-enhancements.js: 10 issues
+  - backend\tests\admin.test.js: 22 issues
+  - backend\tests\audit-logs.test.js: 7 issues
+  - backend\tests\auth-logout.test.js: 16 issues
+  - backend\tests\auth-redirect-workflow.test.js: 9 issues
+  - backend\tests\billing-control-room.test.js: 8 issues
+  - backend\tests\case-review-and-approval.test.js: 12 issues
+  - backend\tests\cicd-integrations.test.js: 14 issues
+  - backend\tests\copilot-context-chat.test.js: 15 issues
+  - backend\tests\copilot.test.js: 8 issues
+  - backend\tests\data-privacy.test.js: 8 issues
+  - backend\tests\enterprise-security.test.js: 6 issues
+  - backend\tests\execution-feature-availability.test.js: 8 issues
+  - backend\tests\execution-intelligence-dashboard.test.js: 5 issues
+  - backend\tests\execution-intelligence-reporting.test.js: 5 issues
+  - backend\tests\execution-reporting-and-integration.test.js: 11 issues
+  - backend\tests\failure-trend-analysis.test.js: 6 issues
+  - backend\tests\feature-flags-execution.test.js: 14 issues
+  - backend\tests\generation-flow.test.js: 8 issues
+  - backend\tests\intelligence-overview.test.js: 11 issues
+  - backend\tests\maintenance-intelligence.test.js: 6 issues
+  - backend\tests\manual-execution-workspace.test.js: 6 issues
+  - backend\tests\manual-execution.test.js: 7 issues
+  - backend\tests\organization-management.test.js: 9 issues
+  - backend\tests\playwright-configuration-modal.test.js: 15 issues
+  - backend\tests\quality-insights.test.js: 7 issues
+  - backend\tests\quality-metrics-cross-endpoint.test.js: 10 issues
+  - backend\tests\real-playwright-execution.test.js: 9 issues
+  - backend\tests\rerun-execution.test.js: 6 issues
+  - backend\tests\return-url-sanitizer.test.js: 2 issues
+  - backend\tests\risk-scoring.test.js: 5 issues
+  - backend\tests\risks-endpoints.test.js: 10 issues
+  - backend\tests\root-cause-analysis.test.js: 7 issues
+  - backend\tests\runner-queue-playwright.test.js: 10 issues
+  - backend\tests\share-and-export.test.js: 8 issues
+  - backend\tests\smart-recommendations.test.js: 11 issues
+  - backend\tests\suite-guards-and-integrity.test.js: 9 issues
+  - backend\tests\support-and-status.test.js: 8 issues
+  - backend\tests\test-case-management.validation.test.js: 3 issues
+  - backend\tests\test-case-visibility-lifecycle.test.js: 10 issues
+  - backend\tests\test-cases-workspace.test.js: 4 issues
+  - backend\tests\test-execution-architecture.test.js: 6 issues
+  - backend\tests\test-run-creation.test.js: 8 issues
+  - backend\tests\test-suite-case-mappings.test.js: 3 issues
+  - backend\tests\test-suite-isolation.test.js: 12 issues
+  - backend\tests\usage-limits.test.js: 7 issues
+  - backend\tests\verify_auth.js: 1 issues
+  - backend\tests\verify_live_api.js: 5 issues
+  - backend\tests\verify_live_stream.js: 2 issues
+  - backend\tests\workspace-settings.test.js: 10 issues
+  - frontend\components\AiWorkspaceModal.jsx: 8 issues
+  - frontend\components\AntigravityCanvas.jsx: 1 issues
+  - frontend\components\AntigravityTypewriter.jsx: 1 issues
+  - frontend\components\BrandIntro.jsx: 2 issues
+  - frontend\components\CompetitionHero.jsx: 1 issues
+  - frontend\components\CookieConsentBanner.jsx: 6 issues
+  - frontend\components\DesignStory.jsx: 1 issues
+  - frontend\components\Features.jsx: 2 issues
+  - frontend\components\FeaturesBento.jsx: 3 issues
+  - frontend\components\FeedbackModal.jsx: 1 issues
+  - frontend\components\HowItWorks.jsx: 2 issues
+  - frontend\components\InputPanel.jsx: 1 issues
+  - frontend\components\Navbar.jsx: 3 issues
+  - frontend\components\PainPoints.jsx: 2 issues
+  - frontend\components\PipelineStickyScene.jsx: 3 issues
+  - frontend\components\ProductPreview.jsx: 1 issues
+  - frontend\components\ProductStory.jsx: 2 issues
+  - frontend\components\ProfileModal.jsx: 1 issues
+  - frontend\components\ProofSection.jsx: 1 issues
+  - frontend\components\ProofStats.jsx: 1 issues
+  - frontend\components\RefineRegeneratePanel.jsx: 3 issues
+  - frontend\components\ResultsSection.jsx: 12 issues
+  - frontend\components\RevealSection.jsx: 2 issues
+  - frontend\components\StickyProductStory.jsx: 1 issues
+  - frontend\components\TraceabilityGraph.jsx: 1 issues
+  - frontend\components\WhoIsThisFor.jsx: 2 issues
+  - frontend\components\WhyThisMatters.jsx: 2 issues
+  - frontend\components\WorkflowTimeline.jsx: 1 issues
+  - frontend\components\app\AppSidebar.jsx: 5 issues
+  - frontend\components\app\BillingControlRoom.jsx: 1 issues
+  - frontend\components\app\KeyboardShortcutsModal.jsx: 2 issues
+  - frontend\components\app\SettingsModal.jsx: 4 issues
+  - frontend\components\common\ToastLiveRegion.jsx: 2 issues
+  - frontend\components\copilot\QaCopilotDrawer.jsx: 1 issues
+  - frontend\components\execution\ComingSoonModal.jsx: 1 issues
+  - frontend\components\execution\NewTestRunModal.jsx: 3 issues
+  - frontend\components\execution\RerunHistoryDrawer.jsx: 5 issues
+  - frontend\components\execution\RerunModal.jsx: 1 issues
+  - frontend\components\execution\RerunResultComparisonView.jsx: 3 issues
+  - frontend\components\execution\RunComparisonView.jsx: 2 issues
+  - frontend\components\execution\RunReportView.jsx: 6 issues
+  - frontend\components\help\ContactSupportModal.jsx: 2 issues
+  - frontend\components\help\HelpHeader.jsx: 3 issues
+  - frontend\components\help\HelpSearchBar.jsx: 2 issues
+  - frontend\components\intelligence\AiRootCauseAnalysisPanel.jsx: 1 issues
+  - frontend\components\intelligence\FailureActivityChart.jsx: 1 issues
+  - frontend\components\intelligence\IntelligenceActivityChart.jsx: 1 issues
+  - frontend\components\loading\AppInitialLoader.jsx: 1 issues
+  - frontend\components\organization\AuditLogView.jsx: 3 issues
+  - frontend\components\organization\ResourceActivityDrawer.jsx: 1 issues
+  - frontend\components\organization\SecuritySettingsView.jsx: 1 issues
+  - frontend\components\organization\UsageLimitsView.jsx: 3 issues
+  - frontend\components\testcases\ApproveRemainingDialog.jsx: 2 issues
+  - frontend\components\testcases\CaseHistoryDrawer.jsx: 2 issues
+  - frontend\components\testcases\CaseRegeneratePanel.jsx: 1 issues
+  - frontend\components\testcases\ManualExecutionModal.jsx: 2 issues
+  - frontend\components\testcases\PlaywrightConfigurationDrawer.jsx: 3 issues
+  - frontend\components\testcases\RejectReasonDialog.jsx: 1 issues
+  - frontend\components\testcases\RequirementDrawer.jsx: 2 issues
+  - frontend\components\testcases\TestCaseEditorModal.jsx: 1 issues
+  - frontend\config\features.js: 1 issues
+  - frontend\context\AuthContext.jsx: 12 issues
+  - frontend\context\ComingSoonContext.jsx: 2 issues
+  - frontend\context\SettingsContext.jsx: 1 issues
+  - frontend\context\SettingsModalContext.jsx: 2 issues
+  - frontend\hooks\useHistory.js: 3 issues
+  - frontend\hooks\useWorkspaceEntry.js: 1 issues
+  - frontend\layouts\AppLayout.jsx: 2 issues
+  - frontend\pages\ForgotPasswordPage.jsx: 1 issues
+  - frontend\pages\HelpArticlePage.jsx: 3 issues
+  - frontend\pages\HelpPage.jsx: 1 issues
+  - frontend\pages\HelpSearchPage.jsx: 4 issues
+  - frontend\pages\HistoryPage.jsx: 1 issues
+  - frontend\pages\LoginPage.jsx: 3 issues
+  - frontend\pages\ResetPasswordPage.jsx: 2 issues
+  - frontend\pages\SignUpPage.jsx: 1 issues
+  - frontend\pages\TermsPage.jsx: 4 issues
+  - frontend\pages\admin\AdminAuditLogsPage.jsx: 1 issues
+  - frontend\pages\admin\AdminConfigPage.jsx: 1 issues
+  - frontend\pages\admin\AdminGenerationsPage.jsx: 1 issues
+  - frontend\pages\admin\AdminHealthPage.jsx: 1 issues
+  - frontend\pages\admin\AdminLoginPage.jsx: 1 issues
+  - frontend\pages\admin\AdminOverviewPage.jsx: 2 issues
+  - frontend\pages\admin\AdminSupportPage.jsx: 1 issues
+  - frontend\pages\admin\AdminUsersPage.jsx: 1 issues
+  - frontend\pages\admin\AdminWorkspacesPage.jsx: 1 issues
+  - frontend\pages\app\AppSettingsPage.jsx: 36 issues
+  - frontend\pages\app\CiCdIntegrationsPage.jsx: 1 issues
+  - frontend\pages\app\CoverageTraceabilityPage.jsx: 8 issues
+  - frontend\pages\app\ExecutionIntelligenceDashboardPage.jsx: 1 issues
+  - frontend\pages\app\FailureTrendAnalysisPage.jsx: 2 issues
+  - frontend\pages\app\HistoryPage.jsx: 4 issues
+  - frontend\pages\app\InvitationAcceptancePage.jsx: 2 issues
+  - frontend\pages\app\OrganizationManagementPage.jsx: 4 issues
+  - frontend\pages\app\QualityInsightsPage.jsx: 5 issues
+  - frontend\pages\app\RisksPage.jsx: 5 issues
+  - frontend\pages\app\RunExecutionPage.jsx: 14 issues
+  - frontend\pages\app\SmartRecommendationsPage.jsx: 8 issues
+  - frontend\pages\app\TestCasesPage.jsx: 9 issues
+  - frontend\pages\app\TestMaintenanceIntelligencePage.jsx: 4 issues
+  - frontend\pages\app\TestRunsPage.jsx: 4 issues
+  - frontend\pages\app\TestSuiteDetailPage.jsx: 5 issues
+  - frontend\pages\app\TestSuitesListPage.jsx: 3 issues
+  - frontend\pages\app\WorkspacePage.jsx: 11 issues
+  - frontend\services\adminService.js: 10 issues
+  - frontend\services\apiService.js: 1 issues
+  - frontend\services\caseReviewService.js: 7 issues
+  - frontend\services\executionService.js: 1 issues
+  - frontend\services\intelligenceService.js: 2 issues
+  - frontend\services\organizationService.js: 4 issues
+  - frontend\services\traceabilityService.js: 7 issues
+  - frontend\utils\analytics.js: 1 issues
+  - frontend\utils\mockGenerator.js: 1 issues
+  - frontend\utils\traceabilitySelectors.js: 4 issues
+  - main.js: 520 issues
+  - scripts\capture_ui.js: 2 issues
+  - scripts\verify_admin_ui.js: 7 issues
+  - tests\e2e\auth.spec.js: 1 issues
+  - tests\e2e\checkout.spec.js: 1 issues
+  - tests\e2e\navigation.spec.js: 1 issues
+
+=== 3. TRACKED DEBUG / DATA / REPORT FILES IN GIT ===
+  - TRACKED: Testnexa_AI_Final_Report.md
+  - TRACKED: Testnexa_AI_Final_Report.pdf
+  - TRACKED: Testnexa_AI_Final_Report_rendered-1.svg
+  - TRACKED: Testnexa_AI_Final_Report_rendered-2.svg
+  - TRACKED: Testnexa_AI_Final_Report_rendered-3.svg
+  - TRACKED: Testnexa_AI_Final_Report_rendered-4.svg
+  - TRACKED: Testnexa_AI_Final_Report_rendered-5.svg
+  - TRACKED: Testnexa_AI_Final_Report_rendered-6.svg
+  - TRACKED: Testnexa_AI_Final_Report_rendered-7.svg
+  - TRACKED: Testnexa_AI_Final_Report_rendered-8.svg
+  - TRACKED: Testnexa_AI_Final_Report_rendered-9.svg
+  - TRACKED: Testnexa_AI_Final_Report_rendered.md
+  - TRACKED: Testnexa_AI_Final_Report_with_Diagrams.pdf
+  - TRACKED: ag.html
+  - TRACKED: backend/brute-force-v2.js
+  - TRACKED: backend/db_output.json
+  - TRACKED: backend/debug-hist.json
+  - TRACKED: backend/final_absolute_verification.json
+  - TRACKED: backend/last_ai_raw.txt
+  - TRACKED: backend/test-accuracy-enhancements.js
+  - TRACKED: backend/test-api.ps1
+  - TRACKED: backend/test-new-key.ps1
+  - TRACKED: backend/test-openai.js
+  - TRACKED: backend/test-persona-enhancements.js
+  - TRACKED: backend/test-simple.ps1
+  - TRACKED: fetch_test.html
+  - TRACKED: main.js
+  - TRACKED: replace-branding.cjs
+  - TRACKED: styles.css
+
+=== 4. FORBIDDEN STRINGS CHECK ===
+
+String 'All Quiet' (case_sensitive=False): 0 hits
+
+String 'Steady Quality' (case_sensitive=False): 0 hits
+
+String 'Save draft' (case_sensitive=False): 9 hits
+  frontend/components/testcases/ManualExecutionModal.jsx:310: // Save Draft
+  frontend/components/testcases/ManualExecutionModal.jsx:343: setValidationError(`Failed to save draft: ${err.message}`);
+  frontend/components/testcases/ManualExecutionModal.jsx:395: setValidationError('Execution is still in progress. Please execute all verification steps before completing, or click "S
+  frontend/components/testcases/ManualExecutionModal.jsx:887: <span>{isSavingDraft ? 'Saving Draft…' : 'Save Draft'}</span>
+  frontend/pages/app/RunExecutionPage.jsx:2620: {/* Action Buttons: Save Draft vs Complete */}
+  frontend/pages/app/RunExecutionPage.jsx:2905: <span>Save Draft</span>
+  frontend/pages/app/WorkspacePage.jsx:386: // Debounced Auto-Save Draft
+  frontend/pages/app/WorkspacePage.jsx:440: // Manual Save Draft Action: strictly local-only persistence
+  frontend/pages/app/WorkspacePage.jsx:1806: <span>Save draft</span>
+
+String 'Not saved yet' (case_sensitive=False): 3 hits
+  frontend/pages/app/WorkspacePage.jsx:151: const [saveLabel, setSaveLabel] = useState('Not saved yet');
+  frontend/pages/app/WorkspacePage.jsx:206: setSaveLabel('Not saved yet');
+  frontend/pages/app/WorkspacePage.jsx:494: setSaveLabel('Not saved yet');
+
+String 'restore previous sessions' (case_sensitive=False): 1 hits
+  frontend/pages/HelpPage.jsx:499: desc: 'Restore previous sessions, review snapshots, and export test suites.',
+
+String 'Architecture Ready' (case_sensitive=False): 0 hits
+
+String 'Live Run Failures' (case_sensitive=False): 0 hits
+
+String 'saved to workspace history automatically' (case_sensitive=False): 0 hits
+
+String 'TestNexa' (case_sensitive=True): 185 hits
+  frontend/components/AdminProtectedRoute.jsx:100: The TestNexa AI Administration Console requires explicit administrative privileges.
+  frontend/components/AiWorkspaceModal.jsx:9: import TestNexaLogo from './TestNexaLogo';
+  frontend/components/AiWorkspaceModal.jsx:176: <TestNexaLogo size={24} className="tn-workspace-header__logo" />
+  frontend/components/AnimatedBackground.jsx:2: * Calm, restrained background for TestNexa enterprise landing page.
+  frontend/components/BrandIntro.jsx:121: TestNexa<span style={{ color: '#7DD3FC' }}>.</span>
+  frontend/components/CompetitionFinalCTA.jsx:132: &copy; {new Date().getFullYear()} TestNexa AI Inc. All rights reserved.
+  frontend/components/CompetitionHero.jsx:206: TestNexa deconstructs natural language specifications, surfaces hidden edge cases,
+  frontend/components/CookieConsentBanner.jsx:118: TestNexa uses necessary cookies to keep the service secure and functional.
+  frontend/components/CookieConsentBanner.jsx:299: Helps us gauge aggregate traffic metrics and feature usage patterns to improve TestNexa.
+  frontend/components/EnterpriseWorkflowChapter.jsx:74: From raw specifications to executed test runs and defect tracking, TestNexa delivers an uninterrupted engineering loop a
+  frontend/components/EnterpriseWorkflowChapter.jsx:117: alt="TestNexa Product Canvas and QA Workbench"
+  frontend/components/ErrorBoundary.jsx:15: console.error('TestNexa UI ErrorBoundary caught error:', error, errorInfo);
+  frontend/components/Footer.jsx:4: import TestNexaLogo from './TestNexaLogo';
+  frontend/components/Footer.jsx:63: <TestNexaLogo size={24} />
+  frontend/components/Hero.jsx:55: TestNexa helps QA teams analyze requirements, generate structured test scenarios,
+  frontend/components/Hero.jsx:98: {/* ─── 2. Focused Authentic TestNexa Product Canvas ─── */}
+  frontend/components/Hero.jsx:102: aria-label="TestNexa Product Canvas"
+  frontend/components/Hero.jsx:118: <span className="tn-app-name">TestNexa</span>
+  frontend/components/HistorySidebar.jsx:13: import TestNexaLogo from './TestNexaLogo';
+  frontend/components/HistorySidebar.jsx:250: <TestNexaLogo size={24} />
+  frontend/components/InputPanel.jsx:8: import TestNexaLogo from './TestNexaLogo';
+  frontend/components/InputPanel.jsx:99: <TestNexaLogo size={24} />
+  frontend/components/InteractiveTimelineSection.jsx:282: alt="TestNexa Execution Workspace"
+  frontend/components/InteractiveTimelineSection.jsx:319: <span>Open active stage in TestNexa workspace</span>
+  frontend/components/LoadingArea.jsx:6: * Modernized to use the distinctive "Test Signal" motion language for TestNexa AI.
+  ... and 160 more
+
+String 'TESTNEXA AI' (case_sensitive=True): 28 hits
+  frontend/components/CompetitionFinalCTA.jsx:82: <div className="tn-footer-brand-title">TESTNEXA AI</div>
+  frontend/components/app/AppSidebar.jsx:140: <span>TESTNEXA AI</span>
+  frontend/components/intelligence/AiRootCauseAnalysisPanel.jsx:98: `TESTNEXA AI FAILURE ROOT CAUSE ANALYSIS`,
+  frontend/styles/apiReference.css:2: TESTNEXA AI — DEVELOPER API REFERENCE STYLESHEET
+  frontend/styles/auth.css:2: TESTNEXA AI — AUTHENTICATION & LOGIN REDESIGN
+  frontend/styles/bestPractices.css:2: TESTNEXA AI — BEST PRACTICES DOCUMENTATION STYLESHEET
+  frontend/styles/ContactPage.css:2: TESTNEXA AI — CONTACT US PAGE STYLING
+  frontend/styles/dark-editorial.css:2: TESTNEXA AI — TOTAL BLACK MOTION DESIGN SYSTEM
+  frontend/styles/enterprise-qa.css:2: TESTNEXA AI — ENTERPRISE QA SAAS DESIGN SYSTEM
+  frontend/styles/enterprise-qa.css:6318: TESTNEXA AI — ENTERPRISE REFINED CORE COMPONENTS
+  frontend/styles/legalPage.css:2: TESTNEXA AI — PRODUCTION LEGAL & DOCUMENTATION STYLING
+  frontend/styles/premium-redesign.css:2: TESTNEXA AI — PREMIUM REDESIGN 2026
+  frontend/styles/redesign.css:2: TESTNEXA AI — 2026 PREMIUM LANDING PAGE REDESIGN
+  frontend/styles/redesign.css:7053: TESTNEXA AI — COMPREHENSIVE RESPONSIVE DESIGN ENGINE (320px to 2560px+)
+  frontend/styles/TestSignalLoader.css:2: TESTNEXA AI — "TEST SIGNAL" MODERN LOADING SYSTEM
+  frontend/styles/theme-tokens.css:2: TESTNEXA AI — TOTAL BLACK DESIGN SYSTEM TOKENS
+  frontend/styles/admin/AdminConsole.css:2: TESTNEXA AI — PRODUCTION ADMIN OPERATIONS CONSOLE STYLES
+  frontend/styles/app/AiRootCauseAnalysis.css:2: TESTNEXA AI — AI FAILURE ROOT CAUSE ANALYSIS STYLES
+  frontend/styles/app/ExecutionIntelligence.css:2: TESTNEXA AI — QA HEALTH & AUTHORING INTELLIGENCE
+  frontend/styles/app/FailureTrends.css:2: TESTNEXA AI — FAILURE TREND ANALYSIS & ERROR FINGERPRINTING STYLES
+  frontend/styles/app/ManualExecution.css:2: TESTNEXA AI — MANUAL EXECUTION WORKSPACE STYLES
+  frontend/styles/app/QualityInsights.css:2: TESTNEXA AI — QUALITY INSIGHTS & ADVANCED TEST ANALYTICS STYLES
+  frontend/styles/app/RerunComparisonView.css:2: TESTNEXA AI — RERUN RESULT COMPARISON STYLES
+  frontend/styles/app/RerunWorkspace.css:2: TESTNEXA AI — PHASE 2 RERUN FAILED TESTS WORKSPACE STYLES
+  frontend/styles/app/SettingsModal.css:2: TESTNEXA AI — CLAUDE-GRADE SETTINGS MODAL SYSTEM
+  ... and 3 more
+
+String 'Application' (case_sensitive=True): 22 hits
+  frontend/App.jsx:29: // Lazy-loaded Application Pages
+  frontend/components/ProductPreview.jsx:59: { action: 'Navigate to password reset URL containing the expired token.', expected: 'Application verifies token timestam
+  frontend/components/ProductPreview.jsx:92: expectedResult: 'Application returns identical generic message and constant-time latency to prevent enumeration.',
+  frontend/components/ProductWorkflow.jsx:152: <div className="tn-stage-chip"><span>Platform Target:</span> <strong>Web Application</strong></div>
+  frontend/components/ResultsSection.jsx:1759: {/* ─── 4. Application Navigation Tabs ─── */}
+  frontend/components/StickyProductStory.jsx:196: {/* Layer 2: Product Application Shell (translateY 0-40px) */}
+  frontend/components/TestSuiteSection.jsx:91: expectedResult: 'Application returns uniform message and constant-time latency to eliminate account enumeration attacks.
+  frontend/components/app/AppHeader.jsx:79: return { section: 'Application', current: null, link: '/app/workspace' };
+  frontend/components/organization/SecuritySettingsView.jsx:358: if (!window.confirm('Permanently revoke this API key? Applications using it will immediately be rejected.')) return;
+  frontend/content/help-index.json:898: "rawBody": "\n# Troubleshooting common issues\n\nIf you encounter unexpected errors while generating suites, linking rep
+  frontend/layouts/AppLayout.jsx:60: {/* Collapsible Application Sidebar */}
+  frontend/layouts/AppLayout.jsx:71: {/* Main Application Area */}
+  frontend/pages/app/AppSettingsPage.jsx:1495: <option value="Web">Web Application (Browsers)</option>
+  frontend/pages/app/AppSettingsPage.jsx:1496: <option value="Mobile">Mobile Application (iOS / Android)</option>
+  frontend/pages/app/HistoryPage.jsx:283: <option value="web">Web Application</option>
+  frontend/pages/app/HistoryPage.jsx:284: <option value="mobile">Mobile Application</option>
+  frontend/pages/app/RunExecutionPage.jsx:962: `Observed Result: ${observed || 'Application did not behave as expected.'}`,
+  frontend/pages/app/RunExecutionPage.jsx:1907: <select value={evidenceMime} onChange={event => setEvidenceMime(event.target.value)} aria-label="Filter by file type"><o
+  frontend/pages/app/TestMaintenanceIntelligencePage.jsx:401: <option value="APPLICATION_DEFECT">Application Defects</option>
+  frontend/styles/enterprise-qa.css:5507: /* Top Application Bar */
+  frontend/styles/theme-tokens.css:66: /* Base Body Application */
+  frontend/styles/app/AppSidebar.css:670: /* ─── Top Application Header (AppHeader) ─── */
+
+=== 5. NON-MONOCHROME COLOR CHECK IN FRONTEND ===
+Total lines with non-B&W colors: 5045
+  frontend/App.css:13: ['#646cffaa'] | filter: drop-shadow(0 0 2em #646cffaa);
+  frontend/App.css:16: ['#61dafbaa'] | filter: drop-shadow(0 0 2em #61dafbaa);
+  frontend/index.css:5: ['#08090A'] | --bg-primary: #08090A;
+  frontend/index.css:6: ['#0D0F12'] | --bg-secondary: #0D0F12;
+  frontend/index.css:7: ['#111418'] | --bg-surface: #111418;
+  frontend/index.css:8: ['#15191E'] | --bg-elevated: #15191E;
+  frontend/index.css:9: ['#1C2229'] | --bg-hover: #1C2229;
+  frontend/index.css:11: ['#242930'] | --border-subtle: #242930;
+  frontend/index.css:12: ['#30363D'] | --border-default: #30363D;
+  frontend/index.css:13: ['#404854'] | --border-hover: #404854;
+  frontend/index.css:15: ['#F2F4F7'] | --text-primary: #F2F4F7;
+  frontend/index.css:16: ['#A7AFBA'] | --text-secondary: #A7AFBA;
+  frontend/index.css:17: ['#737C87'] | --text-muted: #737C87;
+  frontend/index.css:18: ['#4E5661'] | --text-disabled: #4E5661;
+  frontend/index.css:20: ['#4F8CFF'] | --accent-primary: #4F8CFF;
+  frontend/index.css:21: ['#6A9DFF'] | --accent-hover: #6A9DFF;
+  frontend/index.css:22: ['#3B75E0'] | --accent-active: #3B75E0;
+  frontend/index.css:23: ['rgb(79,140,255)'] | --accent-subtle: rgba(79, 140, 255, 0.12);
+  frontend/index.css:24: ['rgb(79,140,255)'] | --accent-border: rgba(79, 140, 255, 0.28);
+  frontend/index.css:26: ['#3AAFA9'] | --accent-secondary: #3AAFA9;
+  frontend/index.css:27: ['rgb(58,175,169)'] | --accent-secondary-subtle: rgba(58, 175, 169, 0.12);
+  frontend/index.css:29: ['#35B779'] | --success: #35B779;
+  frontend/index.css:30: ['rgb(53,183,121)'] | --success-subtle: rgba(53, 183, 121, 0.12);
+  frontend/index.css:31: ['rgb(53,183,121)'] | --success-border: rgba(53, 183, 121, 0.28);
+  frontend/index.css:33: ['#D9A441'] | --warning: #D9A441;
+  frontend/index.css:34: ['rgb(217,164,65)'] | --warning-subtle: rgba(217, 164, 65, 0.12);
+  frontend/index.css:35: ['rgb(217,164,65)'] | --warning-border: rgba(217, 164, 65, 0.28);
+  frontend/index.css:37: ['#E05A67'] | --danger: #E05A67;
+  frontend/index.css:38: ['rgb(224,90,103)'] | --danger-subtle: rgba(224, 90, 103, 0.12);
+  frontend/index.css:39: ['rgb(224,90,103)'] | --danger-border: rgba(224, 90, 103, 0.28);
+  frontend/index.css:41: ['#4F8CFF'] | --info: #4F8CFF;
+  frontend/index.css:42: ['rgb(79,140,255)'] | --info-subtle: rgba(79, 140, 255, 0.12);
+  frontend/index.css:43: ['rgb(79,140,255)'] | --info-border: rgba(79, 140, 255, 0.28);
+  frontend/index.css:59: ['rgb(17,20,24)'] | --glass-bg: rgba(17, 20, 24, 0.95);
+  frontend/index.css:158: ['#4F8CFF'] | background: var(--accent-primary, #4F8CFF);
+  frontend/index.css:175: ['#6A9DFF'] | background: var(--accent-hover, #6A9DFF);
+  frontend/index.css:182: ['#3B75E0'] | background: var(--accent-active, #3B75E0);
+  frontend/index.css:187: ['#111418'] | background: var(--bg-surface, #111418);
+  frontend/index.css:188: ['#F2F4F7'] | color: var(--text-primary, #F2F4F7);
+  frontend/index.css:191: ['#30363D'] | border: 1px solid var(--border-default, #30363D);
+  frontend/index.css:198: ['#15191E'] | background: var(--bg-elevated, #15191E);
+  frontend/index.css:199: ['#404854'] | border-color: var(--border-hover, #404854);
+  frontend/index.css:251: ['rgb(239,68,68)'] | background: rgba(239, 68, 68, 0.1);
+  frontend/index.css:252: ['#ef4444'] | color: #ef4444;
+  frontend/index.css:253: ['rgb(239,68,68)'] | border: 1px solid rgba(239, 68, 68, 0.2);
+  frontend/index.css:257: ['rgb(245,158,11)'] | background: rgba(245, 158, 11, 0.1);
+  frontend/index.css:258: ['#f59e0b'] | color: #f59e0b;
+  frontend/index.css:259: ['rgb(245,158,11)'] | border: 1px solid rgba(245, 158, 11, 0.2);
+  frontend/index.css:263: ['rgb(16,185,129)'] | background: rgba(16, 185, 129, 0.1);
+  frontend/index.css:264: ['#10b981'] | color: #10b981;
+  frontend/index.css:265: ['rgb(16,185,129)'] | border: 1px solid rgba(16, 185, 129, 0.2);
+  frontend/index.css:304: ['rgb(10,14,22)'] | background: rgba(10, 14, 22, 0.65);
+  frontend/index.css:317: ['rgb(10,14,22)'] | background: rgba(10, 14, 22, 0.85);
+  frontend/index.css:353: ['rgb(168,85,247)', 'rgb(99,102,241)'] | background: linear-gradient(135deg, rgba(168, 85, 247, 0.8), rgba(99, 102, 241, 0.8));
+  frontend/index.css:359: ['rgb(168,85,247)'] | box-shadow: 0 2px 8px rgba(168, 85, 247, 0.3);
+  frontend/index.css:410: ['rgb(79,140,255)'] | background: rgba(79, 140, 255, 0.12);
+  frontend/index.css:411: ['rgb(79,140,255)'] | border: 1px solid rgba(79, 140, 255, 0.25);
+  frontend/index.css:412: ['rgb(79,140,255)'] | box-shadow: 0 0 12px rgba(79, 140, 255, 0.15);
+  frontend/index.css:429: ['#0a0e16'] | color: #0a0e16;
+  frontend/index.css:472: ['rgb(79,140,255)'] | border-color: rgba(79, 140, 255, 0.25);
+  frontend/index.css:475: ['rgb(79,140,255)'] | 0 8px 24px rgba(79, 140, 255, 0.12),
+  frontend/index.css:496: ['#4F8CFF', '#4F8CFF', '#4F8CFF'] | background: linear-gradient(135deg, #4F8CFF 0%, #4F8CFF 50%, #4F8CFF 100%);
+  frontend/index.css:506: ['rgb(79,140,255)'] | filter: blur(1.5px) drop-shadow(0 0 6px rgba(79, 140, 255, 0.5));
+  frontend/index.css:522: ['#4F8CFF'] | background: radial-gradient(at 0% 0%, #4F8CFF 0px, transparent 55%),
+  frontend/index.css:523: ['#4F8CFF'] | radial-gradient(at 100% 0%, #4F8CFF 0px, transparent 55%),
+  frontend/index.css:524: ['#4F8CFF'] | radial-gradient(at 50% 100%, #4F8CFF 0px, transparent 55%),
+  frontend/index.css:525: ['#080c14'] | #080c14;
+  frontend/index.css:533: ['rgb(91,108,255)'] | 0 2px 10px rgba(91, 108, 255, 0.35),
+  frontend/index.css:551: ['rgb(79,140,255)'] | 0 4px 16px rgba(79, 140, 255, 0.45),
+  frontend/index.css:573: ['#4F8CFF'] | background: #4F8CFF;
+  frontend/index.css:574: ['#080c14'] | border: 1.5px solid #080c14;
+  frontend/index.css:576: ['rgb(79,140,255)'] | box-shadow: 0 0 6px rgba(79, 140, 255, 0.8);
+  frontend/index.css:582: ['rgb(79,140,255)'] | box-shadow: 0 0 2px rgba(79, 140, 255, 0.4);
+  frontend/index.css:586: ['rgb(79,140,255)'] | box-shadow: 0 0 10px rgba(79, 140, 255, 1);
+  frontend/index.css:598: ['#4F8CFF'] | color: #4F8CFF;
+  frontend/index.css:604: ['#4F8CFF'] | color: #4F8CFF !important;
+  frontend/index.css:627: ['rgb(79,140,255)'] | 0 0 50px rgba(79, 140, 255, 0.03);
+  frontend/index.css:637: ['rgb(79,140,255)'] | background: radial-gradient(circle, rgba(79, 140, 255, 0.12) 0%, transparent 70%);
+  frontend/index.css:674: ['rgb(79,140,255)', 'rgb(91,108,255)'] | background: linear-gradient(135deg, rgba(79, 140, 255, 0.03) 0%, rgba(91, 108, 255, 0.03) 100%);
+  frontend/index.css:682: ['#4F8CFF'] | background: radial-gradient(at 0% 0%, #4F8CFF 0px, transparent 55%),
+  ... and 4965 more
+
+=== 6. LOCALSTORAGE / SESSIONSTORAGE / INDEXEDDB IN FRONTEND ===
+Total storage references: 122
+  frontend/App.jsx:137: return sessionStorage.getItem('testnexa_app_initialized') === 'true';
+  frontend/App.jsx:141: sessionStorage.setItem('testnexa_app_initialized', 'true');
+  frontend/components/CookieConsentBanner.jsx:14: const saved = localStorage.getItem(CONSENT_STORAGE_KEY);
+  frontend/components/CookieConsentBanner.jsx:32: const saved = localStorage.getItem(CONSENT_STORAGE_KEY);
+  frontend/components/CookieConsentBanner.jsx:52: localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(consentData));
+  frontend/components/NavbarAccountMenu.jsx:20: const [localAvatar, setLocalAvatar] = useState(() => localStorage.getItem('testnexa_avatar_url') || null);
+  frontend/components/NavbarAccountMenu.jsx:29: setLocalAvatar(localStorage.getItem('testnexa_avatar_url'));
+  frontend/components/ProfileModal.jsx:19: const [localAvatar, setLocalAvatar] = useState(() => localStorage.getItem('testnexa_avatar_url') || null);
+  frontend/components/ProfileModal.jsx:46: setLocalAvatar(localStorage.getItem('testnexa_avatar_url') || null);
+  frontend/components/ProfileModal.jsx:87: localStorage.setItem('testnexa_avatar_url', base64String);
+  frontend/components/app/SettingsModal.jsx:475: const token = localStorage.getItem('testnexa_token');
+  frontend/components/execution/ComingSoonModal.jsx:40: return localStorage.getItem(storageKey) === 'true';
+  frontend/components/execution/ComingSoonModal.jsx:74: localStorage.setItem(storageKey, String(nextState));
+  frontend/components/help/ContactSupportModal.jsx:32: const storedUser = localStorage.getItem('user') || localStorage.getItem('auth_user');
+  frontend/components/help/ContactSupportModal.jsx:96: 'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
+  frontend/components/help/HelpHeader.jsx:14: const raw = localStorage.getItem('user') || localStorage.getItem('auth_user');
+  frontend/components/help/HelpHeader.jsx:20: localStorage.removeItem('token');
+  frontend/components/help/HelpHeader.jsx:21: localStorage.removeItem('user');
+  frontend/components/help/HelpHeader.jsx:22: localStorage.removeItem('auth_user');
+  frontend/components/organization/UsageLimitsView.jsx:72: const raw = localStorage.getItem(`testnexa_cached_usage_${org.id}`);
+  frontend/components/testcases/ManualExecutionModal.jsx:162: const rawDraft = draftStorageKey ? localStorage.getItem(draftStorageKey) : null;
+  frontend/components/testcases/ManualExecutionModal.jsx:336: localStorage.setItem(draftStorageKey, JSON.stringify(draftPayload));
+  frontend/components/testcases/ManualExecutionModal.jsx:352: localStorage.removeItem(draftStorageKey);
+  frontend/components/testcases/ManualExecutionModal.jsx:450: localStorage.removeItem(draftStorageKey);
+  frontend/context/AuthContext.jsx:14: const storedUser = localStorage.getItem('testnexa_user');
+  frontend/context/AuthContext.jsx:18: const stored = localStorage.getItem('testnexa_workspace');
+  frontend/context/AuthContext.jsx:19: const storedUser = localStorage.getItem('testnexa_user');
+  frontend/context/AuthContext.jsx:35: const [isAuthenticated, setIsAuthenticated] = useState(() => !!localStorage.getItem('testnexa_token'));
+  frontend/context/AuthContext.jsx:41: const stored = localStorage.getItem('testnexa_guest_count');
+  frontend/context/AuthContext.jsx:49: localStorage.removeItem('testnexa_token');
+  frontend/context/AuthContext.jsx:50: localStorage.removeItem('testnexa_user');
+  frontend/context/AuthContext.jsx:51: localStorage.removeItem('testnexa_workspace');
+  frontend/context/AuthContext.jsx:59: const token = localStorage.getItem('testnexa_token');
+  frontend/context/AuthContext.jsx:66: localStorage.setItem('testnexa_workspace', JSON.stringify(ws));
+  frontend/context/AuthContext.jsx:78: const token = localStorage.getItem('testnexa_token');
+  frontend/context/AuthContext.jsx:93: localStorage.setItem('testnexa_workspace', JSON.stringify(response.data.workspace));
+  frontend/context/AuthContext.jsx:113: const token = localStorage.getItem('testnexa_token');
+  frontend/context/AuthContext.jsx:135: localStorage.setItem('testnexa_logout_event', String(Date.now()));
+  frontend/context/AuthContext.jsx:172: localStorage.setItem('testnexa_workspace', JSON.stringify(event.data.workspace));
+  frontend/context/AuthContext.jsx:192: const storedUser = localStorage.getItem('testnexa_user');
+  frontend/context/AuthContext.jsx:231: localStorage.setItem('testnexa_token', token);
+  frontend/context/AuthContext.jsx:261: localStorage.setItem('testnexa_token', token);
+  frontend/context/AuthContext.jsx:262: localStorage.setItem('testnexa_user', JSON.stringify(user));
+  frontend/context/AuthContext.jsx:264: localStorage.setItem('testnexa_workspace', JSON.stringify(workspace));
+  frontend/context/AuthContext.jsx:299: localStorage.setItem('testnexa_token', token);
+  frontend/context/AuthContext.jsx:300: localStorage.setItem('testnexa_user', JSON.stringify(user));
+  frontend/context/AuthContext.jsx:302: localStorage.setItem('testnexa_workspace', JSON.stringify(workspace));
+  frontend/context/AuthContext.jsx:343: localStorage.setItem('testnexa_token', token);
+  frontend/context/AuthContext.jsx:344: localStorage.setItem('testnexa_user', JSON.stringify(user));
+  frontend/context/AuthContext.jsx:346: localStorage.setItem('testnexa_workspace', JSON.stringify(workspace));
+  frontend/context/AuthContext.jsx:391: const token = localStorage.getItem('testnexa_token');
+  frontend/context/AuthContext.jsx:421: const token = localStorage.getItem('testnexa_token');
+  frontend/context/AuthContext.jsx:447: const token = localStorage.getItem('testnexa_token');
+  frontend/context/AuthContext.jsx:498: localStorage.setItem('testnexa_guest_count', newCount.toString());
+  frontend/context/AuthContext.jsx:507: const token = localStorage.getItem('testnexa_token');
+  frontend/context/AuthContext.jsx:513: localStorage.setItem('testnexa_user', JSON.stringify(response.data.user));
+  frontend/context/AuthContext.jsx:527: const token = localStorage.getItem('testnexa_token');
+  frontend/context/AuthContext.jsx:542: const token = localStorage.getItem('testnexa_token');
+  frontend/context/SettingsContext.jsx:16: const saved = localStorage.getItem('testnexa_settings');
+  frontend/context/SettingsContext.jsx:98: localStorage.setItem('testnexa_settings', JSON.stringify(settings));
+  frontend/context/SettingsContext.jsx:130: localStorage.setItem('testnexa_settings', JSON.stringify(newSettings));
+  frontend/hooks/useHistory.js:26: const guestHistory = localStorage.getItem(BASE_STORAGE_KEY);
+  frontend/hooks/useHistory.js:41: const storedHistory = localStorage.getItem(storageKey);
+  frontend/hooks/useHistory.js:106: localStorage.setItem(storageKey, JSON.stringify(remoteData));
+  frontend/hooks/useHistory.js:161: const guestHistory = JSON.parse(localStorage.getItem(BASE_STORAGE_KEY) || '[]');
+  frontend/hooks/useHistory.js:189: localStorage.setItem(BASE_STORAGE_KEY, JSON.stringify(updated));
+  frontend/hooks/useHistory.js:211: const current = JSON.parse(localStorage.getItem(storageKey) || '[]');
+  frontend/hooks/useHistory.js:213: localStorage.setItem(storageKey, JSON.stringify(updatedHistory));
+  frontend/hooks/useWorkspaceEntry.js:84: const token = localStorage.getItem('testnexa_token');
+  frontend/layouts/AppLayout.jsx:20: return localStorage.getItem('testnexa_sidebar_collapsed') === 'true';
+  frontend/layouts/AppLayout.jsx:28: localStorage.setItem('testnexa_sidebar_collapsed', String(next));
+  frontend/pages/ApiReferencePage.jsx:259: const token = localStorage.getItem('testnexa_token') || localStorage.getItem('token');
+  frontend/pages/HelpArticlePage.jsx:95: const existing = sessionStorage.getItem(key);
+  frontend/pages/HelpArticlePage.jsx:182: sessionStorage.setItem(`tn_feedback_${currentArticle.slug}`, isHelpful ? 'yes' : 'no');
+  frontend/pages/app/CiCdIntegrationsPage.jsx:334: const token = localStorage.getItem('testnexa_token') || localStorage.getItem('token') || localStorage.getItem('auth_toke
+  frontend/pages/app/OrganizationManagementPage.jsx:35: const cached = localStorage.getItem('testnexa_cached_orgs');
+  frontend/pages/app/OrganizationManagementPage.jsx:46: const cachedActive = localStorage.getItem('testnexa_active_org');
+  frontend/pages/app/OrganizationManagementPage.jsx:54: const savedOrgId = localStorage.getItem('testnexa_active_org_id');
+  frontend/pages/app/OrganizationManagementPage.jsx:55: const cachedOrgs = localStorage.getItem('testnexa_cached_orgs');
+  frontend/pages/app/OrganizationManagementPage.jsx:144: localStorage.setItem('testnexa_cached_orgs', JSON.stringify(orgs));
+  frontend/pages/app/OrganizationManagementPage.jsx:147: const savedOrgId = localStorage.getItem('testnexa_active_org_id');
+  frontend/pages/app/OrganizationManagementPage.jsx:150: localStorage.setItem('testnexa_active_org_id', matched.id);
+  frontend/pages/app/OrganizationManagementPage.jsx:151: localStorage.setItem('testnexa_active_org', JSON.stringify(matched));
+  frontend/pages/app/OrganizationManagementPage.jsx:164: localStorage.setItem('testnexa_active_org_id', createRes.data.id);
+  frontend/pages/app/OrganizationManagementPage.jsx:165: localStorage.setItem('testnexa_active_org', JSON.stringify(createRes.data));
+  frontend/pages/app/OrganizationManagementPage.jsx:224: localStorage.setItem('testnexa_active_org_id', org.id);
+  frontend/pages/app/OrganizationManagementPage.jsx:225: localStorage.setItem('testnexa_active_org', JSON.stringify(org));
+  frontend/pages/app/RunExecutionPage.jsx:393: localStorage.setItem(`testnexa_exec_draft_${runId}_${caseId}`, JSON.stringify(draftPayload));
+  frontend/pages/app/RunExecutionPage.jsx:662: const cached = localStorage.getItem(`testnexa_exec_draft_${runId}_${activeCaseId}`);
+  frontend/pages/app/RunExecutionPage.jsx:806: localStorage.setItem(`testnexa_exec_draft_${runId}_${activeCaseId}`, JSON.stringify(draftPayload));
+  frontend/pages/app/RunExecutionPage.jsx:917: localStorage.removeItem(`testnexa_exec_draft_${runId}_${activeCaseId}`);
+  frontend/pages/app/TestCasesPage.jsx:1128: localStorage.removeItem(`testnexa_draft_${selectedCase.suiteId}_${selectedCase.id}`);
+  frontend/pages/app/WorkspacePage.jsx:301: const localDraft = localStorage.getItem('testnexa_workspace_draft');
+  frontend/pages/app/WorkspacePage.jsx:402: localStorage.setItem('testnexa_workspace_draft', JSON.stringify({
+  frontend/pages/app/WorkspacePage.jsx:445: localStorage.setItem('testnexa_workspace_draft', JSON.stringify({
+  frontend/pages/app/WorkspacePage.jsx:482: localStorage.removeItem('testnexa_workspace_draft');
+  frontend/pages/app/WorkspacePage.jsx:787: try { localStorage.removeItem('testnexa_workspace_draft'); } catch (e) {}
+  frontend/services/adminService.js:6: const token = localStorage.getItem('testnexa_token');
+  frontend/services/adminService.js:155: const token = localStorage.getItem('testnexa_token');
+  frontend/services/apiService.js:20: const token = localStorage.getItem('testnexa_token');
+  frontend/services/apiService.js:176: const token = localStorage.getItem('testnexa_token');
+  frontend/services/apiService.js:204: const token = localStorage.getItem('testnexa_token');
+  frontend/services/apiService.js:227: const token = localStorage.getItem('testnexa_token');
+  frontend/services/billingService.js:9: const token = localStorage.getItem('testnexa_token');
+  frontend/services/caseReviewService.js:24: token = localStorage.getItem('testnexa_token');
+  frontend/services/cicdService.js:13: const token = localStorage.getItem('testnexa_token') || localStorage.getItem('token') || localStorage.getItem('auth_toke
+  frontend/services/copilotService.js:9: const token = localStorage.getItem('testnexa_token');
+  frontend/services/executionService.js:8: const token = localStorage.getItem('testnexa_token');
+  frontend/services/intelligenceService.js:11: const token = localStorage.getItem('testnexa_token');
+  frontend/services/maintenanceService.js:8: const token = localStorage.getItem('testnexa_token');
+  frontend/services/organizationService.js:12: const token = localStorage.getItem('testnexa_token') || localStorage.getItem('token') || localStorage.getItem('auth_toke
+  frontend/services/organizationService.js:65: localStorage.setItem('testnexa_cached_orgs', JSON.stringify(data.data));
+  frontend/services/organizationService.js:71: const cached = localStorage.getItem('testnexa_cached_orgs');
+  frontend/services/organizationService.js:251: localStorage.setItem(`testnexa_cached_usage_${orgId}`, JSON.stringify(data.data));
+  frontend/services/organizationService.js:257: const cached = localStorage.getItem(`testnexa_cached_usage_${orgId}`);
+  frontend/services/qualityInsightsService.js:11: const token = localStorage.getItem('testnexa_token') || localStorage.getItem('token');
+  frontend/services/recommendationService.js:8: const token = localStorage.getItem('testnexa_token');
+  frontend/services/riskService.js:18: const token = localStorage.getItem('testnexa_token');
+  frontend/services/sessionService.js:9: const token = localStorage.getItem('testnexa_token');
+  frontend/services/traceabilityService.js:31: const token = localStorage.getItem('testnexa_token');
+  frontend/services/workspaceService.js:9: const token = localStorage.getItem('testnexa_token');
+  frontend/utils/analytics.js:20: const raw = localStorage.getItem(CONSENT_STORAGE_KEY);
+
+=== 7. SENSITIVE LOGGING IN BACKEND/SRC ===
+Potential sensitive log calls: 20
+  backend/src/controllers/auth.controller.js:563: console.error('Forgot password error:', error);
+  backend/src/controllers/auth.controller.js:599: console.error('Reset password error:', error);
+  backend/src/controllers/auth.controller.js:679: console.error('Change password error:', error);
+  backend/src/controllers/cicd.controller.js:330: logger.error('Error rotating pipeline token:', err);
+  backend/src/controllers/generate.controller.js:699: logger.warn('AI understandRequirement notice:', e.message);
+  backend/src/controllers/generate.controller.js:752: logger.error('Error in analyzeRequirement:', err);
+  backend/src/controllers/traceability.controller.js:530: logger.error('Error in getRequirements:', error);
+  backend/src/controllers/traceability.controller.js:772: logger.warn('Failed to record audit event for requirement update:', auditErr.message);
+  backend/src/controllers/traceability.controller.js:780: logger.error('Error in updateRequirement:', error);
+  backend/src/services/email.service.js:125: console.warn('⚠️  SMTP credentials not configured — skipping password reset email');
+  backend/src/services/email.service.js:162: console.log(`✅ Password reset email sent to ${email}`);
+  backend/src/services/email.service.js:165: console.error(`❌ Failed to send password reset email to ${email}:`, error.message);
+  backend/src/services/orchestrator.service.js:981: logger.info('Generating fallback test cases from requirement text');
+  backend/src/services/security.service.js:69: logger.error('Failed to encrypt secret:', err.message);
+  backend/src/services/security.service.js:94: logger.error('Failed to decrypt secret:', err.message);
+  backend/src/services/supabaseData.service.js:1266: logger.warn('Supabase setResetPasswordToken: reset token columns may need migration in users table:', err.message);
+  backend/src/services/supabaseData.service.js:1290: logger.warn('Supabase findUserByResetToken note:', err.message);
+  backend/src/services/integrations/githubApp.service.js:163: logger.error(`Failed to mint installation token for ${installationId}:`, msg);
+  backend/src/services/integrations/githubApp.service.js:355: logger.warn('GITHUB_APP_WEBHOOK_SECRET is not configured; rejecting webhook signature');
+  backend/src/services/recommendations/smartRecommendations.service.js:508: logger.info(`Generating smart test recommendations for suite ${suiteId} (requirements: ${targetRequirements.length}, exi

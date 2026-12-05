@@ -1,0 +1,23 @@
+{
+  "name": "testnexa-qa-automation",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "npx playwright test",
+    "test:e2e": "npx playwright test playwright/",
+    "test:api": "npx playwright test api/",
+    "test:a11y": "npx playwright test a11y/",
+    "test:all": "npx playwright test"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@playwright/test": "1.62.1",
+    "chrome-launcher": "^1.1.2",
+    "lighthouse": "^13.0.0",
+    "typescript": "^5.7.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0"
+  }
+}

@@ -1,0 +1,1927 @@
+{
+  "TC-AUTH-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "POST /api/v1/auth/register created User A, User B, and ephemeral User C with HTTP 201 and valid JWT.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Weak password, invalid email, and <2-char name rejected with HTTP 400.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright auth.spec.ts verified login redirects to /app/workspace with testnexa_token stored.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-004": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API auth-security.spec.ts verified identical HTTP 401 and generic error message for known vs unknown email.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-005": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API z-rate-limits.spec.ts triggered HTTP 429 RATE_LIMIT_ERROR with Retry-After header after rapid failed logins.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-006": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright auth.spec.ts verified sign-out clears token and redirects to /login.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-007": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API auth-security.spec.ts verified invalid/tampered tokens return HTTP 401.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-008": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API auth-security.spec.ts verified rememberMe=true sets ~30d JWT exp vs ~1d for rememberMe=false.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-009": {
+    "status": "Blocked",
+    "bugId": "",
+    "actual": "External Google/GitHub OAuth callback round-trip not executed (placeholder OAuth secrets in local .env).",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-010": {
+    "status": "Blocked",
+    "bugId": "",
+    "actual": "End-to-end reset email delivery not executed (SMTP inbox not wired; API test hit 429 after prior calls).",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Manual Caps Lock modifier check not executed interactively.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Show/hide toggle and browser autofill styling not executed interactively.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-013": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright auth.spec.ts verified ?next=https://evil.example falls back safely to /app/workspace.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-014": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Concurrent double-submit UI click test not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-AUTH-015": {
+    "status": "Fail",
+    "bugId": "BUG-018",
+    "actual": "Tab from Email focuses 'Forgot password?' link instead of Password input; pressing Enter navigates to /forgot-password.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API/UI empty validation prevents suite writes without requirement text.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-002": {
+    "status": "Fail",
+    "bugId": "BUG-012",
+    "actual": "Workspace UI checks min 15 chars while backend Joi schema enforces min 20 chars (18-char input returned 400).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-003": {
+    "status": "Fail",
+    "bugId": "BUG-012",
+    "actual": "Workspace maxLength=3000 allows 3000 chars, /generate/analyze returns 200, but POST /generate rejects >2000 chars with 400.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-004": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Clipboard Paste button check not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-005": {
+    "status": "Fail",
+    "bugId": "BUG-013",
+    "actual": "WorkspacePage uses FileReader.readAsText() on binary .pdf and .docx, dumping raw %PDF/PK binary bytes into textarea; .csv missing from accept.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-006": {
+    "status": "Fail",
+    "bugId": "BUG-013",
+    "actual": "WorkspacePage accepted invalid-upload.exe as text without extension or size validation.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-007": {
+    "status": "Fail",
+    "bugId": "BUG-015",
+    "actual": "Clicking Import Jira silently injects hardcoded JIRA-142 sample instead of being hidden or Coming Soon.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Quick examples interaction not separately asserted after zero-draft failure.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-009": {
+    "status": "Fail",
+    "bugId": "BUG-028",
+    "actual": "Workspace 'Test suite includes' displays 'Validation' and 'Traceability' instead of 'non-functional' and 'api'.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-010": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "POST /api/v1/generate/analyze succeeded with HTTP 200 without creating a suite.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-011": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "POST /api/v1/generate succeeded with Gemini 2.5 Flash for User A (8 cases) and User B (4 cases).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-012": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API validation.spec.ts verified concurrent POST /generate with identical Idempotency-Key returns single suiteId.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-013": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Leave/beforeunload prompt not executed interactively.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-014": {
+    "status": "Fail",
+    "bugId": "BUG-005",
+    "actual": "Workspace renders 'Draft', 'Not saved yet', 'Save draft' and persists requirement text in localStorage['testnexa_workspace_draft'].",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-015": {
+    "status": "Fail",
+    "bugId": "BUG-030",
+    "actual": "Copilot FAB overlaps 'Skip to direct generation ->' at 1280px and 'Save draft' at 320px; bottom bar crowds 320x568.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-WS-016": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "XSS payload inside generated suite via UI not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-001": {
+    "status": "Fail",
+    "bugId": "BUG-009",
+    "actual": "Metrics disagree across pages: Suite Detail shows 67% Linked vs Coverage 95% tab vs 4 gaps; Intelligence shows 1 gap; Workspace Recent shows 58%.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-002": {
+    "status": "Fail",
+    "bugId": "BUG-034",
+    "actual": "API suites list has 0 Draft suites/0-case suites, but TestSuitesListPage dropdown still renders 'Draft (0)'.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-003": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Suites list search & no-results interactive check not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-004": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Suites list multi-column sort interactive check not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-005": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Suites list platform filter URL sync not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Bulk archive + 8s undo flow not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-007": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Whole-row click & duplicate title disambiguation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Network error retry state on suites list not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-009": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Suite detail rendered cleanly in bounded layout on 1440x900 screenshot.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-010": {
+    "status": "Fail",
+    "bugId": "BUG-032",
+    "actual": "Suite detail Status column clips to 'Not e...' when right-hand case panel is open.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Execution history section inside Suite Detail not separately asserted.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Playwright spec export download not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-013": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API isolation-rbac.spec.ts verified User B receives 403/404 on GET/PATCH/DELETE for User A suite.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SUITE-014": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Responsive matrix verified zero horizontal overflow on /app/test-suites at 390x844 and 1280x720.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-001": {
+    "status": "Fail",
+    "bugId": "BUG-022",
+    "actual": "TestCasesPage loads cases but marks Pending cases as 'ready' and includes a 'Draft' quick-filter tab.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-002": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Create manual test case flow not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Case approval/edit UI flow ran in case-approval.spec.ts.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-004": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Regenerate single case preview dialog opened without DB mutation in case-approval.spec.ts.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-005": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Apply Replace after Regenerate not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Case version history restore not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-007": {
+    "status": "Blocked",
+    "bugId": "BUG-007",
+    "actual": "API 409 conflict test blocked because PATCH /cases/TC_FUNC_001/approval returned 403 due to cross-tenant ID collision.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-008": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Backend unit test suite (test-suite-case-mappings/sanitization) & seeded suite verified credential placeholder sanitization.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Unlink last requirement confirmation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-010": {
+    "status": "Fail",
+    "bugId": "BUG-028",
+    "actual": "Test type vocabulary differs across Workspace and Settings Preferences.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Keyboard shortcuts modal interaction not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Case editor boundary validation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CASE-013": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "XSS in case steps not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-001": {
+    "status": "Fail",
+    "bugId": "BUG-007",
+    "actual": "UI approve flow ran, but API PATCH /api/v1/cases/TC_FUNC_001/approval as suite owner User A failed with 403 PERMISSION_DENIED.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Case approval undo UI check passed in case-approval.spec.ts.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-003": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Reject with reason flow not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-004": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Approve remaining dialog count verification not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-005": {
+    "status": "Blocked",
+    "bugId": "BUG-007",
+    "actual": "Approval metadata check blocked by BUG-007 (403 on PATCH /cases/:id/approval).",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-006": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "UI edit/approval reset flow passed in case-approval.spec.ts.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-007": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Restore older version approval reset not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Regenerate Replace approval reset not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-009": {
+    "status": "Fail",
+    "bugId": "BUG-022",
+    "actual": "TestCasesPage conflates unapproved Pending cases with 'ready' lifecycle status.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-010": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API isolation-rbac.spec.ts verified User B receives 403/404 when attempting to approve User A suite/cases.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Approve remaining at 0 pending not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-APPR-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Reject dialog at 390x844 not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-001": {
+    "status": "Fail",
+    "bugId": "BUG-010",
+    "actual": "GET /api/v1/suites/:id/requirements crashes with 500 ReferenceError: user is not defined.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-002": {
+    "status": "Fail",
+    "bugId": "BUG-029",
+    "actual": "Requirement keys use inconsistent formats: REQ_001 (Traceability), REQ_REG_001 (Detail drawer), REQ-AUTH-001 (Workspace), REQ-323 (Recent).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Traceability screenshot verified extracted titles ('User Authentication via Email and Password', 'Account Lockout after Failed Attempts').",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-004": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Traceability screenshot verified EXTRACTED provenance tags.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-005": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "RequirementDrawer interactive open not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Link/unlink case to requirement not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-007": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Unlink last requirement confirmation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Create manual requirement validation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "50+ requirements boundary not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-010": {
+    "status": "Fail",
+    "bugId": "BUG-010",
+    "actual": "Cross-user GET /suites/:id/requirements returned 500 ReferenceError instead of 403/404.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "XSS in manual requirement not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REQ-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "RequirementDrawer at 390x844 not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Traceability renders 'Linked: 67% \u2022 Verified: 0%' and 'Unverified' (never bare '100% covered').",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-002": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Table vs Matrix row order comparison not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-003": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Matrix legend inspection not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-004": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Matrix cell tooltip rationale not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-005": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Traceability buckets Verified(0)+Partial(0)+Failing(0)+Unverified(2)+Uncovered(1) = 3 total requirements.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Coverage gaps filter click not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-007": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Traceability CSV export not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Traceability JSON export not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Traceability PDF export not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-010": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Suite selector switch on Traceability not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-011": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API isolation-rbac.spec.ts verified User B gets 403/404 on User A traceability.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-TRACE-012": {
+    "status": "Fail",
+    "bugId": "BUG-032",
+    "actual": "Traceability metadata breaks mid-word ('We b' at 1440px, 'Verifie d' and 'W eb' at 390px) and 'Run tests SOON' overlaps.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-001": {
+    "status": "Fail",
+    "bugId": "BUG-009",
+    "actual": "Intelligence shows '1 DETECTED' gap while Suite Detail shows '4 coverage gaps' and Coverage tab '95%'.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Intelligence Approved count displays '0% (0 of 8 cases)' matching exact unapproved DB count.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Verified 'All Quiet', 'Steady Quality', and 'Live Run Failures' do not appear on /app/intelligence.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-004": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Activity chart bar-by-bar reconciliation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-005": {
+    "status": "Fail",
+    "bugId": "BUG-009",
+    "actual": "Intelligence Gaps panel lists only Review Backlog (1) and omits uncovered requirement gap shown in Traceability.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Intelligence suite filter switch not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-007": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Empty user API call confirmed 0 suites/0 risks without false 'All Quiet' claims.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-008": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Quality Insights & Failure Trends routes loaded cleanly without fabricated run metrics.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-009": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Maintenance route loaded cleanly without false 'Active' execution claim.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-010": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Large 1000-case Intelligence card formatting not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-011": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API isolation-rbac.spec.ts verified User B suite IDs excluded from User A intelligence.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-INTEL-012": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Responsive matrix verified zero horizontal overflow on /app/intelligence across all 12 viewports.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Verified User A 2nd suite added 3 risks (4 -> 7 risks evaluated) on /app/risks.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "riskScoring.js and live User A suite verified happy-path functional login cases are excluded from Risks.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-003": {
+    "status": "Fail",
+    "bugId": "BUG-021",
+    "actual": "Risks subtitle reports '7 risks evaluated (0 derived, 0 generated)' and GET /api/v1/risks?suiteId=all returns 0 items.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-004": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Risks severity/category UI filters not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-005": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Risk detail drawer links not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Risk status mitigation persistence not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-007": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Empty user returned 0 risks from GET /api/v1/risks.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Zero-match filter Reset CTA not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-009": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API isolation-rbac.spec.ts verified User B isolated from User A risks.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-010": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "XSS in risk mitigation notes not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "100+ risks render benchmark not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RISK-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "/app/risks responsive check at 390x844 not separately captured in responsive.spec.ts.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright recommendations.spec.ts verified Generate previews recommendations with zero cases added to DB suite.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Recommendations UI screenshot verified categories: Functional, Negative, Edge, Non-functional, Security, API.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-003": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Duplicate recommendation flagging not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-004": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Double-click Add recommendation idempotency not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-005": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Undo/dismiss recommendation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-006": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Navigating away after preview leaves suite case count unchanged.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-007": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Mocked 429/500 recommendations error state not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-008": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Deep link /app/recommendations/:suiteId pre-selected User A's suite and surfaced detected coverage gaps.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "0-gap suite recommendation handling not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-010": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API isolation-rbac.spec.ts verified User B gets 403/404 for User A suite recommendations.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Prompt injection inside suite for recommendations not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-REC-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "/app/recommendations at 390x844 not separately run in responsive matrix.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright copilot.spec.ts verified <=1 floating Copilot launcher across all 8 app routes.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-002": {
+    "status": "Fail",
+    "bugId": "BUG-014",
+    "actual": "Copilot drawer on /app/workspace displays '0 test cases \u2022 94% coverage' instead of 'No suite selected'.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-003": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot suite context exact case count on detail page not separately asserted.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-004": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot citation key accuracy not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-005": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot execution-unavailable response not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot prompt injection guard not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-007": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright copilot.spec.ts verified Copilot chat canary absent from localStorage and sessionStorage.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot Stop button cancellation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot Retry button not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-010": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot 429/offline handling not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot greeting bubble timing not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-012": {
+    "status": "Fail",
+    "bugId": "BUG-030",
+    "actual": "Copilot floating button overlaps 'Skip to direct generation ->' at 1280x720 and 'Save draft' at 320x568.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-013": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot Escape focus return not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-COPILOT-014": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Copilot open drawer at 390x844 not separately executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "/app/cicd loaded cleanly in axe scan and navigation checks.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-002": {
+    "status": "Blocked",
+    "bugId": "",
+    "actual": "GitHub App OAuth connect round-trip blocked (GITHUB_APP_ID/PRIVATE_KEY placeholders in local .env).",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-003": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Pipeline creation & export flow not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-004": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Pipeline token single-display masking not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-005": {
+    "status": "Fail",
+    "bugId": "BUG-016",
+    "actual": "POST /api/v1/webhooks/github with invalid HMAC signature returned 400 (secret unconfigured) instead of 401/403.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-006": {
+    "status": "Blocked",
+    "bugId": "",
+    "actual": "Signed webhook replay blocked without configured GITHUB_APP_WEBHOOK_SECRET.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-007": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Webhook >2MB payload rejection not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "CI result ingestion idempotency not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "CI unmapped test key handling not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-010": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Cross-user pipeline isolation not executed via API.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Pipeline Joi validation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-CICD-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "/app/cicd at 390x844 layout check not separately captured.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright runs-coming-soon.spec.ts verified /app/runs Run buttons open ComingSoonDialog with 0 run API calls.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright runs-coming-soon.spec.ts verified Suites list row Run button opens ComingSoonDialog with 0 run API calls.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright runs-coming-soon.spec.ts verified Suite Detail 'Run suite' opens ComingSoonDialog.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-004": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright runs-coming-soon.spec.ts verified Test Cases 'Execute Manually'/'Configure Playwright' opens ComingSoonDialog.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-005": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Traceability & Recommendations Run buttons not clicked in automation (visibly use RunButton component).",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-006": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright runs-coming-soon.spec.ts verified /app/test-runs/new redirects and opens ComingSoonDialog.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-007": {
+    "status": "Fail",
+    "bugId": "BUG-011",
+    "actual": "POST /api/v1/runs returned 501 FEATURE_DISABLED, but GET /api/v1/runs returned HTTP 200 OK.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-008": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "GET /api/v1/features verified features.testRuns.enabled === false.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-009": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "/app/runs screenshot verified coming-soon state without fake 'checked and clean' zero metrics.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-010": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "ComingSoonDialog closed via Escape and Got it cleanly.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-011": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Unauthenticated POST /api/v1/runs rejected with 401/501 without stack trace.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RUNS-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "ComingSoonDialog mobile bottom sheet at 390x844 not separately executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright settings.spec.ts verified sidebar user popover Settings opens Settings modal.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright settings.spec.ts verified top-right Account Settings avatar opens Settings modal.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright settings.spec.ts verified /app/settings/members and /app/settings/preferences deep links open matching tabs.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-004": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Settings modal closes via Esc and X button cleanly.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-005": {
+    "status": "Fail",
+    "bugId": "BUG-025",
+    "actual": "Close button receives focus with sky-blue #7DD3FC focus ring instead of 2px white.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Profile display name save & reload not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-007": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Settings Members table & Preferences selects rendered cleanly without clipped or mid-word wrapped text.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-008": {
+    "status": "Fail",
+    "bugId": "BUG-028",
+    "actual": "Settings Preferences test types show Regression and Performance instead of Non-functional and API.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Preferences defaults applied to Workspace form not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-010": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Sessions table 'This device' and revoke actions not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-011": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Settings modal sidebar shows Billing and Integrations with SOON badges.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-012": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "GET /api/v1/auth/export-data returned User A scoped JSON archive (rate limit not hammered).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-013": {
+    "status": "Fail",
+    "bugId": "BUG-004",
+    "actual": "DELETE /api/v1/auth/account returned 200, but deleted user's JWT still returned 200 OK on /auth/me.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SET-014": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Settings modal at 390x844 not separately captured.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-001": {
+    "status": "Fail",
+    "bugId": "BUG-020, BUG-033",
+    "actual": "HelpHub links resolve, but HelpHeader dropdown links to broken /app/suites, CompetitionFinalCTA links to /help/playwright, and ComingSoon links to raw /docs/TEST_EXECUTION.md.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "npm run build generated prerendered HTML files in dist/help/ across all 13 articles & categories.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright help.spec.ts verified Help search returns matching articles for 'traceability'.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-004": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright help.spec.ts verified XSS payload in /help/search is safely escaped.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-005": {
+    "status": "Fail",
+    "bugId": "BUG-024",
+    "actual": "HelpPage.jsx:499 still states 'Restore previous sessions, review snapshots', and HelpHub FAQ-2 contradicts Workspace localStorage draft persistence.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-006": {
+    "status": "Fail",
+    "bugId": "BUG-024",
+    "actual": "export-formats.mdx claims Playwright Python, Cypress, and Gherkin exports (unimplemented) and includes 'CorrectPassword123!'.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-007": {
+    "status": "Fail",
+    "bugId": "BUG-019, BUG-033",
+    "actual": "Live /api/v1/status throws TypeError on DB check returning 'degraded' (shown green in Footer); CompetitionFinalCTA hardcodes green 'ALL SYSTEMS OPERATIONAL'.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Contact support modal interactive validation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Support rate limit burst not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-010": {
+    "status": "Fail",
+    "bugId": "BUG-027",
+    "actual": "Brand spelling inconsistent across app ('TestNexa' 185 hits, 'TESTNEXA AI' 28 hits).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-011": {
+    "status": "Fail",
+    "bugId": "BUG-020",
+    "actual": "Signed-out shows Sign in, but signed-in HelpHeader ALSO shows Sign in because it checks wrong localStorage keys.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Help article feedback widget click not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-HELP-013": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Responsive matrix verified zero horizontal overflow on /help at 390x844 and 1280x720.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-001": {
+    "status": "Fail",
+    "bugId": "BUG-023",
+    "actual": "Sidebar footer card obscures Traceability and Failure Trends nav items at 1280x720.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright shell.spec.ts verified single CI/CD nav item and Maintenance present.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright shell.spec.ts verified at most 1 active outline across sidebar routes.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-004": {
+    "status": "Fail",
+    "bugId": "BUG-026",
+    "actual": "Top-bar breadcrumb displays 'Application' on /app/test-cases, /app/quality-insights, /app/failure-trends, /app/maintenance; /app/test-cases has 2 breadcrumbs.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-005": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright shell.spec.ts verified page h1 is not clipped under top header at 1440px.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Sidebar collapse/expand toggle persistence not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-007": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "404 NotFound page not separately executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "ErrorBoundary exception test not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Offline mode network drop in browser not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-010": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Browser Back/Forward navigation check not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-011": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Direct deep-link loads across /app/test-suites/:id and /app/settings/:section succeeded cleanly.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-012": {
+    "status": "Fail",
+    "bugId": "BUG-025",
+    "actual": "theme-bw.spec.ts found 97 non-monochrome color violations (#7DD3FC, green, blue, amber, red) across CSS tokens and rendered UI.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-013": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "All marketing sub-routes (/terms, /privacy, /about, /contact, /api-reference) not individually swept.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SHELL-014": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "320x568 & 390x844 screenshots verified sidebar collapses into mobile menu button.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-001": {
+    "status": "Fail",
+    "bugId": "BUG-017",
+    "actual": "axe-core found critical aria-allowed-attr (/help) and serious color-contrast & label-content-name-mismatch on /, /help, article.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-002": {
+    "status": "Fail",
+    "bugId": "BUG-017",
+    "actual": "axe-core found critical select-name (/app/test-suites/:id), aria-required-children (/app/workspace), serious color-contrast (/app/test-cases), scrollable-region-focusable (/app/traceability).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-003": {
+    "status": "Fail",
+    "bugId": "BUG-017",
+    "actual": "axe-core found critical aria-required-parent & aria-required-children and serious nested-interactive (/app/risks), color-contrast (/app/runs).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-004": {
+    "status": "Fail",
+    "bugId": "BUG-018",
+    "actual": "Keyboard-only Login fails Tab from Email -> Password because 'Forgot password?' is in Tab order first.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-005": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Full keyboard-only Create Suite walkthrough not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Full keyboard-only Case Approval walkthrough not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-007": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Full keyboard-only Settings & Copilot walkthrough not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-008": {
+    "status": "Fail",
+    "bugId": "BUG-025",
+    "actual": "Settings modal close button displays sky-blue (#7DD3FC) focus ring instead of 2px white.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-009": {
+    "status": "Fail",
+    "bugId": "BUG-017",
+    "actual": "axe-core detected 2 <select> controls without accessible names on /app/test-suites/:id.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-010": {
+    "status": "Fail",
+    "bugId": "BUG-017",
+    "actual": "axe-core detected color-contrast failures on /, /help, /app/test-cases (10 nodes), and /app/runs.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-011": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "prefers-reduced-motion media emulation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Screen-reader status pill audit not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-A11Y-013": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Heading hierarchy audit across all pages not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-001": {
+    "status": "Fail",
+    "bugId": "BUG-030",
+    "actual": "320x568 /app/workspace sticky action bar consumes ~45% height, overlaps Copilot FAB, and clips QUICK EXAMPLES.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-002": {
+    "status": "Fail",
+    "bugId": "BUG-031, BUG-032",
+    "actual": "390x844 /app/test-cases clips filter tabs, overflows Suite dropdown, and splits '8 case s'; /app/traceability splits 'Verifie d' and 'W eb'.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "430x932 and 844x390 landscape viewports verified zero horizontal document overflow across 7 key routes.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-004": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "768x1024 and 820x1180 viewports verified zero horizontal document overflow.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-005": {
+    "status": "Fail",
+    "bugId": "BUG-023, BUG-030",
+    "actual": "1280x720 obscures bottom sidebar items and overlaps Copilot FAB over 'Skip to direct generation ->'.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-006": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "1920x1080 and 2560x1440 verified zero horizontal overflow.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-007": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "200% zoom (640x360) verified 0px horizontal overflow on /login, /app/workspace, and /app/test-suites.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-008": {
+    "status": "Fail",
+    "bugId": "BUG-031",
+    "actual": "responsive.spec.ts detected sub-11px text: View Suite button computed at 10.88px at 768x1024 and 2560x1440.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-009": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "responsive.spec.ts verified primary buttons meet mobile touch-target check on 7 key routes.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-010": {
+    "status": "Fail",
+    "bugId": "BUG-031, BUG-032",
+    "actual": "Clipped Quick Examples, clipped Status column ('Not e...'), and mid-word splits ('We b', 'Verifie d', '8 case s', 'SOO N').",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-011": {
+    "status": "Fail",
+    "bugId": "BUG-030",
+    "actual": "Copilot FAB overlaps 'Skip to direct generation ->' at 1280px and 'Save draft' at 320px.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Interactive open/dismiss of all mobile drawers at 390x844 not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-013": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "auth-login-1440.png shows clean dark split layout without vertical scrollbar artifact.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-RESP-014": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Mobile virtual keyboard shrink focus check not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API isolation-rbac.spec.ts verified User B receives 403/404 on User A suite GET/PATCH/DELETE.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-002": {
+    "status": "Fail",
+    "bugId": "BUG-007, BUG-010",
+    "actual": "User B GET /suites/:id/requirements returned 500; caseReview.service caches non-unique TC_FUNC_001 globally without userId.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "User B isolated from User A sessions, intelligence, risks, and recommendations.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-004": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Backend RBAC & isolation tests passed (organization-management.test.js & isolation-rbac.spec.ts).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-005": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Backend enterprise-security.test.js & organization-management.test.js passed.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-006": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Help search XSS payload escaped cleanly (help.spec.ts).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-007": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API auth-security.spec.ts verified SQLi strings in /auth/login and /suites?q= handled safely without 500.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Prompt injection payload sent to /generate not executed interactively.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-009": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API auth-security.spec.ts verified alg=none and tampered JWT signatures rejected with 401.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-010": {
+    "status": "Fail",
+    "bugId": "BUG-002, BUG-008",
+    "actual": "Server accepted JWT forged with 'secret123' (200 OK) AND accepted JWT in URL ?token= (200 OK).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-011": {
+    "status": "Fail",
+    "bugId": "BUG-003",
+    "actual": "Local & production Render backends reflect Origin: https://evil-attacker.example with Access-Control-Allow-Credentials: true.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-012": {
+    "status": "Fail",
+    "bugId": "BUG-016",
+    "actual": "Missing Content-Security-Policy on Vercel & backend; X-Powered-By: Express exposed.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-013": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API z-rate-limits.spec.ts verified 429 enforcement on /auth/login.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-014": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API validation.spec.ts verified malformed JSON returns 400 without stack trace.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-SEC-015": {
+    "status": "Fail",
+    "bugId": "BUG-013",
+    "actual": "Workspace file upload accepts .exe and >5MB files with FileReader.readAsText() without validation.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Analyze click created 0 DB suites; however Workspace UI renders Draft controls (see TC-PRIV-003).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-002": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "400 validation errors on /generate created 0 DB suites.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-003": {
+    "status": "Fail",
+    "bugId": "BUG-005",
+    "actual": "Requirement text persisted in localStorage['testnexa_workspace_draft'].",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-004": {
+    "status": "Fail",
+    "bugId": "BUG-006",
+    "actual": "Backend stdout log printed full req.body.requirement text verbatim during POST /api/v1/generate.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-005": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Copilot canary message absent from localStorage and sessionStorage.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-006": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Generate recommendations preview wrote 0 cases to User A suite until Add.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-007": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API privacy.spec.ts verified export-data returns only User A records.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-008": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "DELETE /api/v1/auth/account returned HTTP 200 deleting User C account.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-009": {
+    "status": "Fail",
+    "bugId": "BUG-004",
+    "actual": "Deleted User C JWT still returned 200 OK on GET /api/v1/auth/me with synthesized fallback user.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-010": {
+    "status": "Fail",
+    "bugId": "BUG-001",
+    "actual": "git ls-files found tracked debug dumps (db_output.json, debug-hist.json, last_ai_raw.txt, etc.).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-011": {
+    "status": "Fail",
+    "bugId": "BUG-035",
+    "actual": "GET /health publicly exposes process.memoryUsage() and uptime.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PRIV-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Cookie consent opt-out analytics verification not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-001": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Lighthouse Mobile & Desktop audits completed for all 6 key pages (Mobile P:32\u201368 on dev server; summary.md).",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-002": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Production bundle LCP/TTFB timing on Vercel not separately measured.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-003": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright performance.spec.ts loaded 1,000-case suite cleanly under 8s.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-004": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "Playwright performance.spec.ts filtered 1,000-case suite in <1.5s.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-005": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "1,000-case detail panel switch latency not separately measured.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-006": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "CDP JS heap memory delta during scroll not measured.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-007": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "API p95 latencies measured: /suites 367ms, /suites/:id 1075ms, /intelligence 439ms, /risks 438ms, /traceability 242ms.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-008": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "3000-char generation latency blocked by BUG-012 (400 rejection at >2000 chars).",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-009": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Fast 3G network emulation not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-010": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Browser offline recovery not executed.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-011": {
+    "status": "Pass",
+    "bugId": "",
+    "actual": "npm run build generated content-hashed assets; vercel.json sets Cache-Control: immutable on /assets/*.",
+    "date": "2026-12-06",
+    "tester": "Senior QA / SDET"
+  },
+  "TC-PERF-012": {
+    "status": "Not run",
+    "bugId": "",
+    "actual": "Initial load duplicate API request burst count not separately profiled.",
+    "date": "",
+    "tester": "Senior QA / SDET"
+  }
+}

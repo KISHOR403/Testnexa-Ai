@@ -1,0 +1,149 @@
+[
+  {
+    "section": "WS-3000-CHAR-API",
+    "status": 400,
+    "body": {
+      "success": false,
+      "error": "Requirement is too long. Please keep it under 2000 characters",
+      "code": "VALIDATION_ERROR",
+      "timestamp": "2026-12-05T19:04:04.334Z"
+    }
+  },
+  {
+    "section": "WS-18-CHAR-API",
+    "status": 400,
+    "body": {
+      "success": false,
+      "error": "Requirement is too short. Please add more details (minimum 20 characters)",
+      "code": "VALIDATION_ERROR",
+      "timestamp": "2026-12-05T19:04:04.518Z"
+    }
+  },
+  {
+    "section": "STATUS-ENDPOINT",
+    "status": 200,
+    "body": {
+      "status": "degraded",
+      "checkedAt": "2026-12-05T19:04:04.696Z",
+      "components": [
+        {
+          "name": "api",
+          "status": "operational",
+          "uptimeSeconds": 92,
+          "checkedAt": "2026-12-05T19:04:04.521Z"
+        },
+        {
+          "name": "database",
+          "status": "degraded",
+          "latencyMs": 0,
+          "message": "Cannot read properties of undefined (reading 'from')",
+          "checkedAt": "2026-12-05T19:04:04.521Z"
+        },
+        {
+          "name": "ai_provider",
+          "status": "operational",
+          "latencyMs": 175,
+          "checkedAt": "2026-12-05T19:04:04.521Z"
+        }
+      ]
+    }
+  },
+  {
+    "section": "SECOND-SUITE",
+    "totalSuites": 2,
+    "secondSuiteId": "9c47135b-45d5-4e68-a8ea-f76d432a116e"
+  },
+  {
+    "section": "RISKS-MULTI-SUITE",
+    "totalRisks": 0,
+    "distinctSuitesInRisks": 0,
+    "suiteIds": [],
+    "happyPathInRisks": 0
+  },
+  {
+    "section": "PRIV-EMPTY-AND-DELETE",
+    "regStatus": 201,
+    "risksEmptyTotal": 0,
+    "deleteStatus": 200,
+    "meAfterDeleteStatus": 200,
+    "meAfterDeleteBody": {
+      "success": true,
+      "user": {
+        "id": "e6167614-7a0f-491f-bbd2-97df55151b91",
+        "_id": "e6167614-7a0f-491f-bbd2-97df55151b91",
+        "name": "QA User Empty",
+        "email": "e6167614-7a0f-491f-bbd2-97df55151b91@testnexa.ai",
+        "provider": "email",
+        "role": "user",
+        "status": "active",
+        "mfaEnabled": false,
+        "totalTestsGenerated": 0,
+        "createdAt": "2026-12-05T19:04:08.416Z"
+      },
+      "workspace": {
+        "id": "ws_bf840b69f701e608",
+        "name": "QA User Empty's Workspace",
+        "slug": "qa-user-empty",
+        "ownerId": "e6167614-7a0f-491f-bbd2-97df55151b91",
+        "defaultEnvironmentId": null,
+        "version": 1,
+        "createdAt": "2026-12-05T19:04:05.637Z",
+        "updatedAt": "2026-12-05T19:04:05.637Z",
+        "role": "owner"
+      }
+    }
+  },
+  {
+    "section": "WS-UPLOAD-JIRA",
+    "pdfStartsWithHeader": true,
+    "pdfSnippet": "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 ",
+    "docxHasPkZip": true,
+    "exeAcceptedAsText": true,
+    "jiraInjectedFake142": true
+  },
+  {
+    "section": "HELP-SIGNED-IN-HEADER",
+    "showsSignInWhileLoggedIn": true
+  },
+  {
+    "section": "COMING-SOON-DOC-LINK",
+    "href": "/docs/TEST_EXECUTION.md",
+    "docTextSnippet": "# Test Execution Architecture & Feature Flag Guide This document describes the upcoming Test Execution engine for TestNe"
+  },
+  {
+    "section": "SUITE-DETAIL-COUNTS",
+    "has67": true,
+    "has95": true,
+    "coverageTabText": "4 coverage gaps, Review →"
+  },
+  {
+    "section": "ZOOM-200",
+    "route": "/login",
+    "overflowPx": 0
+  },
+  {
+    "section": "ZOOM-200",
+    "route": "/app/workspace",
+    "overflowPx": 0
+  },
+  {
+    "section": "ZOOM-200",
+    "route": "/app/test-suites",
+    "overflowPx": 0
+  },
+  {
+    "section": "SETTINGS-FOCUS-RING",
+    "outlineColor": "rgba(255, 255, 255, 0.72)",
+    "outlineStyle": "solid",
+    "outlineWidth": "3px",
+    "boxShadow": "none"
+  },
+  {
+    "section": "CROSS-BROWSER-FIREFOX",
+    "error": "browserType.launch: Executable doesn't exist at C:\\Users\\User\\AppData\\Local\\ms-playwright\\firefox-1538\\firefox\\firefox.exe\n╔════════════════════════════════════════════════════════════╗\n║ Looks like Playwright was just installed or updated.       ║\n║ Please run the following command to download new browsers: ║\n║                                                            ║\n║     npx playwright install                                 ║\n║                                                            ║\n║ <3 Playwright Team                                         ║\n╚════════════════════════════════════════════════════════════╝"
+  },
+  {
+    "section": "CROSS-BROWSER-WEBKIT",
+    "error": "browserType.launch: Executable doesn't exist at C:\\Users\\User\\AppData\\Local\\ms-playwright\\webkit-2336\\Playwright.exe\n╔════════════════════════════════════════════════════════════╗\n║ Looks like Playwright was just installed or updated.       ║\n║ Please run the following command to download new browsers: ║\n║                                                            ║\n║     npx playwright install                                 ║\n║                                                            ║\n║ <3 Playwright Team                                         ║\n╚════════════════════════════════════════════════════════════╝"
+  }
+]

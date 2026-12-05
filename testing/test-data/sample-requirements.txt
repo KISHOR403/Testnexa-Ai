@@ -1,0 +1,6 @@
+Order Management & Checkout Flow
+
+1. Authenticated customers can add up to 50 items to their shopping cart.
+2. Customers can apply one promo code per order; expired or invalid codes show an inline error.
+3. Payment submission is idempotent via an Idempotency-Key header so duplicate clicks never double-charge.
+4. Order confirmation sends a receipt email and displays the order reference number.
