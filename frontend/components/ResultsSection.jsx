@@ -257,7 +257,7 @@ const flattenAllTestCases = (result) => {
                         priority: tc.priority || 'Medium',
                         severity: tc.severity || (tc.priority === 'High' || tc.priority === 'Critical' ? 'Critical' : 'Major'),
                         status: tc.status || 'Needs Review',
-                        reqId: normalizeRequirementKey(tc.requirementId || tc.reqId || 'REQ_REG_001'),
+                        reqId: normalizeRequirementKey(tc.requirementId || tc.reqId || ''),
                         preconditions: Array.isArray(tc.preconditions)
                             ? tc.preconditions
                             : (tc.preconditions ? [String(tc.preconditions)] : ['User is authenticated in the testing environment.']),
@@ -578,7 +578,7 @@ const ResultsSectionContent = ({
         const suiteFeatureTitle = result?.feature || result?.testSuiteName || 'Primary Specification Requirements';
 
         testCases.forEach(tc => {
-            const reqKey = normalizeRequirementKey(tc.reqId || tc.requirementId || 'REQ_REG_001');
+            const reqKey = normalizeRequirementKey(tc.reqId || tc.requirementId || '');
             if (!groups[reqKey]) {
                 const reqTitle = tc.module || `${suiteFeatureTitle} (${reqKey})`;
                 groups[reqKey] = {
@@ -1559,6 +1559,7 @@ const ResultsSectionContent = ({
                                             const isObj = typeof st === 'object' && st !== null;
                                             const actionText = isObj ? (st.action || st.step) : st;
                                             const expectedText = isObj ? st.expected : null;
+                                            const stepData = isObj ? st.data : null;
 
                                             return (
                                                 <div key={idx} className="tn-step-card">
@@ -1570,6 +1571,12 @@ const ResultsSectionContent = ({
                                                             <span className="tn-step-action-label">Action</span>
                                                             <p className="tn-step-action-text">{actionText}</p>
                                                         </div>
+                                                        {stepData && (
+                                                            <div className="tn-step-expected-row">
+                                                                <span className="tn-step-expected-label">Test Data</span>
+                                                                <p className="tn-step-expected-text"><code>{typeof stepData === 'string' ? stepData : JSON.stringify(stepData)}</code></p>
+                                                            </div>
+                                                        )}
                                                         {expectedText && (
                                                             <div className="tn-step-expected-row">
                                                                 <span className="tn-step-expected-label">Expected Result</span>
@@ -1596,6 +1603,13 @@ const ResultsSectionContent = ({
                                     </p>
                                 </div>
                             </div>
+
+                            {selectedTc.rationale && (
+                                <div className="tn-detail-section">
+                                    <h5 className="tn-detail-section-title">Rationale</h5>
+                                    <p className="tn-detail-text">{selectedTc.rationale}</p>
+                                </div>
+                            )}
 
                             {/* Additional info: Test Data */}
                             {selectedTc.testData && (

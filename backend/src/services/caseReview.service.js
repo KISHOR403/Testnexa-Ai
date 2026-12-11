@@ -1283,8 +1283,9 @@ Return ONLY valid JSON matching this schema:
      * GET /api/v1/suites/:id/requirements
      * Lists requirements for suite with linkedTests, approvedTests, and state ('covered'|'single_test'|'uncovered')
      */
-    async getSuiteRequirements(suiteId, userId) {
+    async getSuiteRequirements(suiteId, user) {
         this.initMemoryStores();
+        const userId = user && typeof user === 'object' ? (user._id || user.id) : user;
         const access = await this.resolveSuiteAccess(suiteId, user);
         if (access.error) {
             const err = new Error('Suite not found');
@@ -1365,8 +1366,9 @@ Return ONLY valid JSON matching this schema:
     /**
      * GET /api/v1/requirements/:id
      */
-    async getRequirementById(reqId, userId) {
+    async getRequirementById(reqId, user) {
         this.initMemoryStores();
+        const userId = user && typeof user === 'object' ? (user._id || user.id) : user;
         let r = supabaseService.inMemoryRequirements.get(reqId);
         if (!r) {
             r = Array.from(supabaseService.inMemoryRequirements.values())
@@ -1728,6 +1730,244 @@ Return ONLY valid JSON matching this schema:
         return {
             success: true,
             message: 'Requirement unlinked successfully'
+        };
+    }
+
+    /**
+     * GET /api/v1/suites/:id/review
+     * Single canonical review & suite data source:
+     * - Returns ALL cases (all canonical types) with approval_status, rationale, steps[].data, version
+     * - Grouped by requirement (REQ_<SUITE>_<NNN>) + unlinkedCases
+     * - Includes coverageReport (linked, uncovered, uncoveredCriteria)
+     * - Uses shared qualityMetrics.service.js for every count (total, pending, approved, rejected, linked, uncovered)
+     */
+    async getSuiteReview(suiteId, user, shareToken = null) {
+        this.initMemoryStores();
+        const userId = user && typeof user === 'object' ? (user._id || user.id) : user;
+        let access;
+        if (shareToken) {
+            const shared = await supabaseService.getSharedSession(suiteId, shareToken, userId);
+            if (shared.error) {
+                const err = new Error(shared.message || 'Suite not found');
+                err.statusCode = shared.status || 404;
+                err.code = shared.error;
+                throw err;
+            }
+            access = { session: shared.session, role: shared.session.accessRole || 'viewer' };
+        } else {
+            access = await this.resolveSuiteAccess(suiteId, user);
+            if (access.error) {
+                const err = new Error(access.message || 'Suite not found');
+                err.statusCode = access.status || 404;
+                err.code = access.error;
+                throw err;
+            }
+        }
+
+        const session = access.session;
+        const sdata = unwrapSuiteData(session);
+
+        // Ensure normalized requirements exist in store for this suite
+        let reqs = Array.from(supabaseService.inMemoryRequirements.values())
+            .filter(r => String(r.suite_id) === String(suiteId));
+
+        if (reqs.length === 0) {
+            const extracted = qualityMetricsService.extractNormalizedRequirements(session, []);
+            for (const r of extracted) {
+                const rec = {
+                    id: `req_${suiteId}_${r.key}`,
+                    suite_id: suiteId,
+                    user_id: session.userId || userId,
+                    key: r.key,
+                    title: r.title,
+                    description: r.description || r.title,
+                    source: r.source || 'extracted',
+                    source_quote: r.source_quote || '',
+                    priority: r.priority || 'Medium',
+                    isAcceptanceCriterion: Boolean(r.isAcceptanceCriterion),
+                    version: 1,
+                    created_at: session.createdAt,
+                    updated_at: session.updatedAt
+                };
+                supabaseService.inMemoryRequirements.set(rec.id, rec);
+                reqs.push(rec);
+            }
+        }
+
+        // Hydrate & reconcile all cases across ALL canonical categories
+        const { extractValidTestCasesFromSession } = require('../utils/testCaseManagement.validation');
+        const extractedCases = extractValidTestCasesFromSession(session);
+        const cases = extractedCases.map(tc => {
+            const mem = supabaseService.inMemoryTestCases.get(String(tc.id));
+            const raw = tc.raw || tc;
+            const approval_status = mem?.approval_status || qualityMetricsService.getCaseApprovalStatus(tc);
+            const reqIds = (mem?.requirement_ids && mem.requirement_ids.length > 0)
+                ? mem.requirement_ids
+                : (Array.isArray(raw.requirement_ids) && raw.requirement_ids.length > 0
+                    ? raw.requirement_ids
+                    : (tc.requirementId ? [tc.requirementId] : []));
+
+            const caseObj = {
+                id: String(tc.id),
+                key: String(tc.id),
+                suite_id: suiteId,
+                title: mem?.title || tc.title,
+                testScenario: raw.testScenario || tc.title,
+                module: raw.module || 'General',
+                type: mem?.type || tc.type || 'Functional',
+                canonicalType: qualityMetricsService.normalizeTestType(mem || tc),
+                priority: mem?.priority || tc.priority || 'Medium',
+                severity: mem?.severity || tc.severity || 'Major',
+                preconditions: mem?.preconditions || tc.preconditions || [],
+                testData: mem?.testData || raw.testData || '',
+                steps: mem?.steps || tc.steps || [],
+                expectedResult: mem?.expected || mem?.expectedResult || tc.expectedResult || '',
+                expected: mem?.expected || mem?.expectedResult || tc.expectedResult || '',
+                rationale: mem?.rationale || raw.rationale || raw.reason || `Verifies ${reqIds[0] || 'requirement'} specification.`,
+                requirementId: reqIds[0] || null,
+                requirement_ids: reqIds,
+                approval_status,
+                approved_by: mem?.approved_by || raw.approved_by || null,
+                approved_at: mem?.approved_at || raw.approved_at || null,
+                approved_version: mem?.approved_version || raw.approved_version || null,
+                rejected_reason: mem?.rejected_reason || raw.rejected_reason || null,
+                stale_reason: mem?.stale_reason || raw.stale_reason || null,
+                version: mem?.version || raw.version || 1,
+                tags: mem?.tags || raw.tags || [],
+                created_at: mem?.created_at || tc.createdAt,
+                updated_at: mem?.updated_at || tc.updatedAt
+            };
+            if (!mem) {
+                supabaseService.inMemoryTestCases.set(caseObj.id, caseObj);
+            }
+            return caseObj;
+        });
+
+        // Authoritative metrics from shared metrics service
+        const metrics = await qualityMetricsService.getQualityMetrics({
+            suiteId,
+            userId: session.userId || userId
+        });
+
+        // Build requirement-grouped view and coverage report
+        const reqsSorted = [...reqs].sort((a, b) => String(a.key).localeCompare(String(b.key), undefined, { numeric: true }));
+        const caseById = new Map(cases.map(c => [String(c.id), c]));
+        const linkedCaseIdSet = new Set();
+        const uncovered = [];
+        const uncoveredCriteria = [];
+
+        const groupedByRequirement = reqsSorted.map(r => {
+            const directLinks = Array.from(supabaseService.inMemoryRequirementTestCases.values())
+                .filter(rtc => (rtc.requirement_id === r.id || rtc.requirement_id === r.key) && String(rtc.suite_id) === String(suiteId));
+            const directIds = new Set(directLinks.map(l => String(l.case_id)));
+
+            const matchedCases = cases.filter(c => {
+                if (directIds.has(String(c.id))) return true;
+                return (c.requirement_ids || []).includes(r.key) || (c.requirement_ids || []).includes(r.id) || c.requirementId === r.key;
+            });
+
+            matchedCases.forEach(c => linkedCaseIdSet.add(String(c.id)));
+
+            if (matchedCases.length === 0) {
+                const entry = {
+                    id: r.id,
+                    key: r.key,
+                    title: r.title,
+                    source: r.source,
+                    source_quote: r.source_quote || '',
+                    isAcceptanceCriterion: Boolean(r.isAcceptanceCriterion)
+                };
+                uncovered.push(entry);
+                if (r.isAcceptanceCriterion) uncoveredCriteria.push(entry);
+            }
+
+            return {
+                requirement: {
+                    id: r.id,
+                    key: r.key,
+                    title: r.title,
+                    description: r.description,
+                    source: r.source,
+                    source_quote: r.source_quote || '',
+                    priority: r.priority,
+                    isAcceptanceCriterion: Boolean(r.isAcceptanceCriterion)
+                },
+                linkedCount: matchedCases.length,
+                approvedCount: matchedCases.filter(c => c.approval_status === 'approved').length,
+                cases: matchedCases
+            };
+        });
+
+        const unlinkedCases = cases.filter(c => !linkedCaseIdSet.has(String(c.id)));
+        const linkedRequirements = reqsSorted.length - uncovered.length;
+        const linkedPct = reqsSorted.length > 0 ? Math.round((linkedRequirements / reqsSorted.length) * 100) : 0;
+
+        const coverageReport = {
+            totalRequirements: reqsSorted.length,
+            linkedRequirements,
+            uncoveredCount: uncovered.length,
+            linkedPct,
+            uncovered,
+            uncoveredCriteria
+        };
+
+        const pendingVal = metrics.pendingCount ?? cases.filter(c => c.approval_status === 'pending').length;
+        const rejectedVal = metrics.rejectedCount ?? cases.filter(c => c.approval_status === 'rejected').length;
+        const canonicalCounts = {
+            total: metrics.cases,
+            totalCount: metrics.cases,
+            pending: pendingVal,
+            pendingCount: pendingVal,
+            approved: metrics.approvedCount,
+            approvedCount: metrics.approvedCount,
+            rejected: rejectedVal,
+            rejectedCount: rejectedVal,
+            linked: linkedRequirements,
+            linkedCount: linkedRequirements,
+            uncovered: uncovered.length,
+            uncoveredCount: uncovered.length,
+            linkedPct,
+            approvalPct: metrics.approvalPct,
+            verifiedRequirements: metrics.verifiedRequirements,
+            verifiedPct: metrics.verifiedPct,
+            byType: metrics.byType,
+            byPriority: metrics.byPriority,
+            requirementsBySource: metrics.requirementsBySource
+        };
+
+        return {
+            success: true,
+            data: {
+                suite: {
+                    id: session.id || session._id,
+                    title: session.title,
+                    status: session.status,
+                    context: session.context,
+                    depth: session.depth,
+                    requirement: session.requirement,
+                    currentVersion: session.currentVersion || 1,
+                    createdAt: session.createdAt,
+                    updatedAt: session.updatedAt,
+                    accessRole: access.role,
+                    depthReport: sdata?.depthReport || null,
+                    droppedCases: sdata?.droppedCases || { count: 0, byType: {} }
+                },
+                cases,
+                requirements: reqsSorted.map(r => ({
+                    id: r.id,
+                    key: r.key,
+                    title: r.title,
+                    description: r.description,
+                    source: r.source,
+                    source_quote: r.source_quote || '',
+                    priority: r.priority,
+                    isAcceptanceCriterion: Boolean(r.isAcceptanceCriterion)
+                })),
+                groupedByRequirement,
+                unlinkedCases,
+                coverageReport,
+                metrics: canonicalCounts
+            }
         };
     }
 }

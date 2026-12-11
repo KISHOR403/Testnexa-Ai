@@ -24,8 +24,8 @@ CREATE TABLE IF NOT EXISTS public.users (
     password_changed_at TIMESTAMPTZ,
     reset_password_token TEXT,
     reset_password_expire TIMESTAMPTZ,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 -- Ensure optional columns exist if table was previously created with minimal columns
@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS public.workspace_sessions (
     user_id TEXT REFERENCES public.users(id) ON DELETE CASCADE,
     generation_id TEXT,
     title TEXT DEFAULT 'Untitled Session',
-    status TEXT DEFAULT 'Draft',
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
     app_type TEXT DEFAULT 'web',
     context TEXT DEFAULT 'web',
     depth TEXT DEFAULT 'Standard',
@@ -71,8 +71,8 @@ CREATE TABLE IF NOT EXISTS public.workspace_sessions (
     current_version INTEGER DEFAULT 1,
     model TEXT DEFAULT '',
     processing_time TEXT DEFAULT '',
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_workspace_sessions_user_id ON public.workspace_sessions(user_id);
@@ -138,8 +138,8 @@ CREATE TABLE IF NOT EXISTS public.workspaces (
     owner_id TEXT REFERENCES public.users(id) ON DELETE CASCADE,
     default_environment_id TEXT,
     version INTEGER DEFAULT 1,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_workspaces_owner_id ON public.workspaces(owner_id);
@@ -154,8 +154,8 @@ CREATE TABLE IF NOT EXISTS public.workspace_members (
     user_id TEXT NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
     role TEXT NOT NULL DEFAULT 'member', -- 'owner', 'admin', 'member', 'viewer'
     status TEXT NOT NULL DEFAULT 'active',
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     CONSTRAINT uq_workspace_member UNIQUE (workspace_id, user_id)
 );
 
@@ -172,8 +172,8 @@ CREATE TABLE IF NOT EXISTS public.workspace_environments (
     slug TEXT NOT NULL,
     base_url TEXT DEFAULT '',
     is_active BOOLEAN DEFAULT true,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     CONSTRAINT uq_workspace_env_slug UNIQUE (workspace_id, slug)
 );
 
@@ -223,8 +223,8 @@ CREATE TABLE IF NOT EXISTS public.suite_shares (
     role TEXT NOT NULL DEFAULT 'reviewer', -- 'viewer', 'reviewer', 'editor'
     status TEXT NOT NULL DEFAULT 'active', -- 'active', 'revoked'
     is_public BOOLEAN DEFAULT true,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_suite_shares_suite_id ON public.suite_shares(suite_id);
@@ -301,8 +301,8 @@ CREATE TABLE IF NOT EXISTS public.support_tickets (
     assigned_to TEXT REFERENCES public.users(id) ON DELETE SET NULL,
     internal_notes JSONB DEFAULT '[]'::jsonb,
     ip_address TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON public.support_tickets(status);
@@ -336,8 +336,8 @@ CREATE TABLE IF NOT EXISTS public.test_runs (
     }'::jsonb,
     started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_test_runs_ws ON public.test_runs(workspace_id);
@@ -365,8 +365,8 @@ CREATE TABLE IF NOT EXISTS public.test_run_cases (
     executed_by TEXT,                              -- User ID or 'automation_worker'
     executor_type TEXT DEFAULT 'manual',           -- 'manual', 'automated'
     executed_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     CONSTRAINT uq_test_run_case UNIQUE (run_id, test_case_id)
 );
 
@@ -444,8 +444,8 @@ CREATE TABLE IF NOT EXISTS public.automation_jobs (
     queued_at TIMESTAMPTZ DEFAULT NOW(),
     started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_automation_jobs_run ON public.automation_jobs(run_id);

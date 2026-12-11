@@ -126,26 +126,36 @@ const TestSuiteDetailPage = () => {
     const [exportIncludePending, setExportIncludePending] = useState(false);
     const [isExporting, setIsExporting] = useState(false);
     const [suiteRequirements, setSuiteRequirements] = useState([]);
+    const [reviewData, setReviewData] = useState(null);
     const moreMenuRef = useRef(null);
     const { showToast } = useToast?.() || { showToast: null };
 
-    // Load canonical suite requirements
+    // Load canonical suite review payload (requirements, cases, coverageReport, metrics)
     useEffect(() => {
         if (!id) return;
         let isCurrent = true;
-        const fetchReqs = async () => {
+        const fetchReview = async () => {
             try {
-                const res = await caseReviewService.getSuiteRequirements(id);
-                if (isCurrent && res) {
-                    setSuiteRequirements(Array.isArray(res.data) ? res.data : (res.requirements || []));
+                const res = await caseReviewService.getSuiteReview(id, shareToken).catch(() => null);
+                const payload = res?.data || res;
+                if (isCurrent && payload && (Array.isArray(payload.requirements) || payload.metrics)) {
+                    setReviewData(payload);
+                    if (Array.isArray(payload.requirements)) {
+                        setSuiteRequirements(payload.requirements);
+                    }
+                    return;
+                }
+                const reqRes = await caseReviewService.getSuiteRequirements(id);
+                if (isCurrent && reqRes) {
+                    setSuiteRequirements(Array.isArray(reqRes.data) ? reqRes.data : (reqRes.requirements || []));
                 }
             } catch (err) {
                 // Ignore fallback to local
             }
         };
-        fetchReqs();
+        fetchReview();
         return () => { isCurrent = false; };
-    }, [id, retryTrigger]);
+    }, [id, shareToken, retryTrigger]);
 
     useEffect(() => {
         const handleOutsideClick = (e) => {
@@ -262,28 +272,31 @@ const TestSuiteDetailPage = () => {
         return null;
     }, [id, location.state, history, shareToken]);
 
-    // 2. Fetch session / suite details from backend
+    // 2. Fetch session / suite details from backend (never skip refresh when localSuite lacks server metadata)
     useEffect(() => {
         if (localSuite) {
             setIsLoading(false);
             setLoadError(null);
-            return;
         }
 
         if (!id) {
-            setIsLoading(false);
-            setLoadError({
-                message: 'No test suite identifier provided',
-                code: 'INVALID_ID',
-                status: 400
-            });
+            if (!localSuite) {
+                setIsLoading(false);
+                setLoadError({
+                    message: 'No test suite identifier provided',
+                    code: 'INVALID_ID',
+                    status: 400
+                });
+            }
             return;
         }
 
         let isCurrent = true;
 
         const fetchDetails = async () => {
-            setIsLoading(true);
+            if (!localSuite) {
+                setIsLoading(true);
+            }
             setLoadError(null);
 
             try {
@@ -317,7 +330,7 @@ const TestSuiteDetailPage = () => {
                 if (res?.success && res?.data) {
                     setRemoteSession(res.data);
                     setLoadError(null);
-                } else {
+                } else if (!localSuite) {
                     setLoadError({
                         message: res?.message || 'Test suite not found or access denied',
                         code: res?.code || (res?.status === 401 ? 'AUTHENTICATION_REQUIRED' : res?.status === 403 ? 'ACCESS_DENIED' : 'SUITE_NOT_FOUND'),
@@ -326,7 +339,7 @@ const TestSuiteDetailPage = () => {
                 }
             } catch (err) {
                 console.error('Failed to load test suite details:', err);
-                if (isCurrent) {
+                if (isCurrent && !localSuite) {
                     setLoadError({
                         message: err.message || 'Unable to load test suite details',
                         code: err.code || (err.status === 401 ? 'AUTHENTICATION_REQUIRED' : err.status === 403 ? 'ACCESS_DENIED' : 'UNKNOWN_ERROR'),
@@ -429,11 +442,40 @@ const TestSuiteDetailPage = () => {
         return caseCandidates.filter(testCase => !text || `${testCase.testCaseId} ${testCase.title} ${testCase.sourceSuiteName} ${testCase.type}`.toLowerCase().includes(text));
     }, [caseCandidates, caseMappingSearch]);
 
-    // Single source of truth metrics for all counts across the page
+    // Single source of truth metrics for all counts across the page (aligned with GET /api/v1/suites/:id/review)
     const metrics = useMemo(() => {
         const sourceMap = new Map(caseSourceSessions.map(s => [String(s.id || s._id), s]));
-        return computeCanonicalSuiteMetrics(suiteData || remoteSession, suiteRuns, sourceMap);
-    }, [suiteData, remoteSession, suiteRuns, caseSourceSessions]);
+        const base = computeCanonicalSuiteMetrics(suiteData || remoteSession, suiteRuns, sourceMap);
+        const srv = reviewData?.metrics;
+        const cov = reviewData?.coverageReport;
+        if (!srv) {
+            return {
+                ...base,
+                pendingCases: (base.tests || []).filter(tc => {
+                    const appr = String(tc.approval_status || tc.approvalStatus || tc.status || '').toLowerCase();
+                    return appr !== 'approved' && appr !== 'rejected';
+                }).length,
+                rejectedCases: (base.tests || []).filter(tc => String(tc.approval_status || tc.approvalStatus || tc.status || '').toLowerCase() === 'rejected').length,
+                uncoveredCount: cov?.uncoveredCount ?? 0,
+                uncovered: Array.isArray(cov?.uncovered) ? cov.uncovered : []
+            };
+        }
+
+        const reviewTests = Array.isArray(reviewData.cases) && reviewData.cases.length > 0 ? reviewData.cases : base.tests;
+        return {
+            ...base,
+            tests: reviewTests,
+            totalCases: srv.totalCount ?? srv.total ?? base.totalCases,
+            approvedCases: srv.approvedCount ?? srv.approved ?? base.approvedCases,
+            pendingCases: srv.pendingCount ?? 0,
+            rejectedCases: srv.rejectedCount ?? 0,
+            coverage: cov?.linkedPct ?? srv.linkedPct ?? base.coverage,
+            highPriorityCases: srv.byPriority?.High ?? base.highPriorityCases,
+            linkedRequirementsCount: cov?.linkedRequirementsCount ?? srv.linkedCount ?? base.linkedRequirementsCount,
+            uncoveredCount: cov?.uncoveredCount ?? srv.uncoveredCount ?? 0,
+            uncovered: Array.isArray(cov?.uncovered) ? cov.uncovered : (Array.isArray(srv.uncovered) ? srv.uncovered : [])
+        };
+    }, [suiteData, remoteSession, suiteRuns, caseSourceSessions, reviewData]);
 
     const pendingCases = useMemo(() => {
         return (metrics.tests || []).filter(tc => {
@@ -443,15 +485,24 @@ const TestSuiteDetailPage = () => {
     }, [metrics.tests]);
 
     const formattedDate = useMemo(() => {
-        const rawDate = remoteSession?.updatedAt || remoteSession?.updated_at || remoteSession?.createdAt || remoteSession?.created_at;
-        if (!rawDate) return 'Sep 13, 2026';
+        const rawDate =
+            remoteSession?.updatedAt ||
+            remoteSession?.updated_at ||
+            remoteSession?.createdAt ||
+            remoteSession?.created_at ||
+            localSuite?.updatedAt ||
+            localSuite?.updated_at ||
+            localSuite?.createdAt ||
+            localSuite?.created_at;
+        if (!rawDate) return '—';
         try {
             const d = new Date(rawDate);
+            if (Number.isNaN(d.getTime())) return '—';
             return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
         } catch {
-            return 'Sep 13, 2026';
+            return '—';
         }
-    }, [remoteSession]);
+    }, [remoteSession, localSuite]);
 
     const saveCaseMappings = async () => {
         const candidatesByKey = new Map(caseCandidates.map(candidate => [candidate.key, candidate]));
@@ -1102,7 +1153,11 @@ const TestSuiteDetailPage = () => {
                 <div className="tsd-stat-col">
                     <span className="tsd-stat-val">{metrics.coverage}%</span>
                     <span className="tsd-stat-label">linked</span>
-                    <span className="tsd-stat-sub">0% verified (needs test execution, soon)</span>
+                    <span className="tsd-stat-sub">
+                        {metrics.uncoveredCount > 0
+                            ? `${metrics.uncoveredCount} uncovered requirement(s)`
+                            : '0% verified (needs test execution, soon)'}
+                    </span>
                 </div>
                 <div className="tsd-stat-col">
                     <span className="tsd-stat-val">{metrics.highPriorityCases}</span>

@@ -156,7 +156,6 @@ const listTestCases = async (req, res) => {
             total: allCases.length,
             ready: allCases.filter(c => c.lifecycle === 'ready').length,
             needsReview: allCases.filter(c => c.lifecycle === 'needs-review').length,
-            draft: allCases.filter(c => c.lifecycle === 'draft').length,
             archived: allCases.filter(c => c.lifecycle === 'archived').length,
             notExecuted: allCases.filter(c => c.executionStatus === 'not_executed').length,
             passed: allCases.filter(c => c.executionStatus === 'passed').length,
@@ -185,8 +184,6 @@ const listTestCases = async (req, res) => {
                 filtered = filtered.filter(c => c.lifecycle === 'ready');
             } else if (filterStatus === 'needs-review' || filterStatus === 'needs_review') {
                 filtered = filtered.filter(c => c.lifecycle === 'needs-review');
-            } else if (filterStatus === 'draft') {
-                filtered = filtered.filter(c => c.lifecycle === 'draft');
             } else if (filterStatus === 'archived') {
                 filtered = filtered.filter(c => c.lifecycle === 'archived');
             }

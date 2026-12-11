@@ -244,21 +244,25 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
         sessions = (result.sessions || []).filter(isEligibleGeneratedSuite);
     }
 
-    if (sessions.length === 0) {
+        if (sessions.length === 0) {
         return {
             suiteId: targetSuiteId,
             cases: 0,
             requirements: 0,
             approvedCount: 0,
+            pendingCount: 0,
+            rejectedCount: 0,
             notApprovedCount: 0,
             approvalPct: 0,
             linkedRequirements: 0,
+            uncoveredCount: 0,
+            uncovered: [],
             linkedPct: 0,
             verifiedRequirements: 0,
             verifiedPct: 0,
             byType: { functional: 0, negative: 0, edge: 0, non_functional: 0, security: 0, api: 0 },
             byPriority: { high: 0, medium: 0, low: 0, unset: 0 },
-            requirementsBySource: { extracted: 0, derived: 0, manual: 0 },
+            requirementsBySource: { extracted: 0, inferred: 0, derived: 0, manual: 0 },
             gaps: [],
             rulesChecked: [
                 'single_test_requirement',
@@ -317,6 +321,7 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
                     priority: r.priority || 'Medium',
                     source: r.source || 'extracted',
                     source_quote: r.source_quote || '',
+                    isAcceptanceCriterion: Boolean(r.isAcceptanceCriterion),
                     explicitCaseRefs: []
                 }));
             }
@@ -335,14 +340,20 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
             const linked = suiteCases.filter(tc => {
                 const cid = String(tc.id);
                 if (directCaseIds.has(cid)) return true;
-                const reqRef = String(tc.requirementId || tc.reqId || (tc.raw && (tc.raw.requirementId || tc.raw.reqId)) || '');
-                return reqRef === r.id || reqRef === r.key || r.explicitCaseRefs.includes(cid);
+                const refs = Array.isArray(tc.requirement_ids) && tc.requirement_ids.length > 0
+                    ? tc.requirement_ids
+                    : (Array.isArray(tc.raw?.requirement_ids) && tc.raw.requirement_ids.length > 0
+                        ? tc.raw.requirement_ids
+                        : [tc.requirementId || tc.reqId || (tc.raw && (tc.raw.requirementId || tc.raw.reqId))].filter(Boolean));
+                return refs.includes(r.id) || refs.includes(r.key) || r.explicitCaseRefs.includes(cid);
             });
             reqLinkMap.set(r.id, linked);
             if (r.key && r.key !== r.id) reqLinkMap.set(r.key, linked);
         });
 
         const suiteApproved = suiteCases.filter(tc => tc.approval_status === 'approved').length;
+        const suitePending = suiteCases.filter(tc => tc.approval_status === 'pending').length;
+        const suiteRejected = suiteCases.filter(tc => tc.approval_status === 'rejected').length;
         const suiteLinked = suiteReqs.filter(r => (reqLinkMap.get(r.id) || []).length > 0).length;
 
         // Count gaps for this suite
@@ -384,6 +395,8 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
     // 4. Aggregate Global Metrics
     const totalCases = allCases.length;
     const totalApproved = allCases.filter(tc => tc.approval_status === 'approved').length;
+    const totalPending = allCases.filter(tc => tc.approval_status === 'pending').length;
+    const totalRejected = allCases.filter(tc => tc.approval_status === 'rejected').length;
     const totalNotApproved = totalCases - totalApproved;
     const approvalPct = totalCases > 0 ? Math.round((totalApproved / totalCases) * 100) : 0;
 
@@ -413,7 +426,8 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
     const allReqs = Array.from(combinedReqsMap.values());
     const totalReqs = allReqs.length;
 
-    const linkedReqs = allReqs.filter(r => r.linkedCases.length > 0).length;
+    const uncoveredReqs = allReqs.filter(r => r.linkedCases.length === 0);
+    const linkedReqs = allReqs.length - uncoveredReqs.length;
     const linkedPct = totalReqs > 0 ? Math.round((linkedReqs / totalReqs) * 100) : 0;
 
     // Verified requirements: always 0 when FEATURE_TEST_RUNS is disabled
@@ -456,11 +470,14 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
     // Requirement Provenance Breakdown
     const requirementsBySource = {
         extracted: 0,
+        inferred: 0,
         derived: 0,
         manual: 0
     };
     allReqs.forEach(r => {
-        const src = r.source === 'extracted' ? 'extracted' : (r.source === 'manual' ? 'manual' : 'derived');
+        const src = r.source === 'extracted' ? 'extracted'
+            : (r.source === 'inferred' ? 'inferred'
+                : (r.source === 'manual' ? 'manual' : 'derived'));
         requirementsBySource[src] += 1;
     });
 
@@ -598,9 +615,20 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
         cases: totalCases,
         requirements: totalReqs,
         approvedCount: totalApproved,
+        pendingCount: totalPending,
+        rejectedCount: totalRejected,
         notApprovedCount: totalNotApproved,
         approvalPct,
         linkedRequirements: linkedReqs,
+        uncoveredCount: uncoveredReqs.length,
+        uncovered: uncoveredReqs.map(r => ({
+            id: r.id,
+            key: r.key,
+            title: r.title,
+            source: r.source,
+            source_quote: r.source_quote || '',
+            isAcceptanceCriterion: Boolean(r.isAcceptanceCriterion)
+        })),
         linkedPct,
         verifiedRequirements: verifiedReqs,
         verifiedPct,

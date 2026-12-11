@@ -1,34 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, RefreshCw, XCircle } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import TestSignalIndicator from './TestSignalIndicator';
 
 /**
- * Meaningful generation workflow stages as defined by TestNexa AI specifications.
+ * Real SSE-backed generation workflow stages.
  */
 const DEFAULT_STAGES = [
-    { id: 'req', label: 'Analyzing requirements', tag: '01' },
-    { id: 'scenarios', label: 'Identifying test scenarios', tag: '02' },
-    { id: 'edge', label: 'Evaluating edge cases', tag: '03' },
-    { id: 'coverage', label: 'Mapping requirement coverage', tag: '04' },
-    { id: 'suite', label: 'Preparing the test suite', tag: '05' }
+    { id: 'analyzing', label: 'Analyzing requirements & criteria', tag: '01' },
+    { id: 'scenarios', label: 'Generating test scenarios', tag: '02' },
+    { id: 'edge_cases', label: 'Evaluating edge & boundary cases', tag: '03' },
+    { id: 'mapping', label: 'Mapping requirement coverage', tag: '04' },
+    { id: 'repair', label: 'Running coverage & depth guard', tag: '05' },
+    { id: 'saving', label: 'Saving suite in single transaction', tag: '06' }
 ];
 
-/**
- * AiGenerationLoader
- * 
- * Experience C: AI Test Generation Loading Experience
- * 
- * Designed specifically for the AI test generation workflow.
- * Features the signature "Test Signal" motif, honest indeterminate status
- * when streaming events are unconfirmed, optional verified stage updates,
- * real specification telemetry, clean cancellation, error states, and retry logic.
- */
 export const AiGenerationLoader = ({
     requirement = '',
     title = '',
     settings = {},
-    activeStageIndex = null, // null if indeterminate / no backend confirmation
-    confirmedStages = [],    // array of stage IDs confirmed completed by backend
+    activeStage = null,
+    confirmedStages = [],
+    stageDetails = {},
     error = null,
     onRetry = null,
     onCancel = null,
@@ -36,7 +28,6 @@ export const AiGenerationLoader = ({
 }) => {
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
-    // Track elapsed time for honest user feedback
     useEffect(() => {
         if (error) return;
         const interval = setInterval(() => {
@@ -50,10 +41,8 @@ export const AiGenerationLoader = ({
     const depthLevel = settings.level || 'Standard';
     const charCount = requirement ? requirement.trim().length : 0;
 
-    // Has backend confirmed stages? If not, we remain strictly honest and indeterminate.
-    const hasConfirmedStages = Array.isArray(confirmedStages) && confirmedStages.length > 0;
+    const activeIdx = activeStage ? DEFAULT_STAGES.findIndex(s => s.id === activeStage) : -1;
 
-    // ─── ERROR STATE WITH RETRY ───
     if (error) {
         return (
             <div
@@ -64,32 +53,20 @@ export const AiGenerationLoader = ({
                 <div className="tn-ai-gen-error-header">
                     <AlertTriangle className="tn-ai-gen-error-icon" />
                     <div className="tn-ai-gen-error-content">
-                        <h3 className="tn-ai-gen-error-title">
-                            Test Suite Generation Interrupted
-                        </h3>
-                        <p className="tn-ai-gen-error-msg">
-                            {error}
-                        </p>
+                        <h3 className="tn-ai-gen-error-title">Test Suite Generation Interrupted</h3>
+                        <p className="tn-ai-gen-error-msg">{error}</p>
                     </div>
                 </div>
 
                 <div className="tn-ai-gen-error-actions">
                     {onRetry && (
-                        <button
-                            type="button"
-                            onClick={onRetry}
-                            className="tn-ai-gen-btn-retry"
-                        >
+                        <button type="button" onClick={onRetry} className="tn-ai-gen-btn-retry">
                             <RefreshCw size={14} />
                             <span>Retry Generation</span>
                         </button>
                     )}
                     {onCancel && (
-                        <button
-                            type="button"
-                            onClick={onCancel}
-                            className="tn-ai-gen-btn-dismiss"
-                        >
+                        <button type="button" onClick={onCancel} className="tn-ai-gen-btn-dismiss">
                             Dismiss
                         </button>
                     )}
@@ -105,7 +82,6 @@ export const AiGenerationLoader = ({
             aria-live="polite"
             aria-busy="true"
         >
-            {/* Header: Test Signal Motif + Context */}
             <div className="tn-ai-gen-header">
                 <TestSignalIndicator
                     size="md"
@@ -117,24 +93,21 @@ export const AiGenerationLoader = ({
                     <div className="tn-ai-gen-badge-row">
                         <span className="tn-ai-gen-pill tn-ai-gen-pill--active">
                             <span className="tn-ai-gen-pill__pulse" />
-                            <span>AI SYNTHESIS ACTIVE</span>
+                            <span>LIVE SSE STREAM</span>
                         </span>
                         <span className="tn-ai-gen-pill">
-                            <span>VERIFICATION PROTOCOL</span>
+                            <span>SINGLE TRANSACTION</span>
                         </span>
                     </div>
 
-                    <h3 className="tn-ai-gen-title">
-                        Synthesizing QA Test Suite
-                    </h3>
+                    <h3 className="tn-ai-gen-title">Synthesizing QA Test Suite</h3>
 
                     <p className="tn-ai-gen-description">
-                        Analyzing specification for <strong>{displayTitle}</strong>. Synthesizing functional flows, boundary assertions, negative scenarios, and requirement traceability.
+                        Processing specification for <strong>{displayTitle}</strong>. Real-time stage telemetry updates as each phase completes.
                     </p>
                 </div>
             </div>
 
-            {/* Active Context Specifications Bar */}
             <div className="tn-ai-gen-specs">
                 <div className="tn-ai-gen-spec-item">
                     <span className="tn-ai-gen-spec-label">Target:</span>
@@ -157,63 +130,55 @@ export const AiGenerationLoader = ({
                 </div>
             </div>
 
-            {/* Real-Time Continuous Signal Sweep */}
             <div className="tn-ai-gen-sweep" aria-hidden="true">
                 <div className="tn-ai-gen-sweep-bar" />
             </div>
 
-            {/* Meaningful Verification Stages */}
             <div className="tn-ai-gen-stages">
                 <div className="tn-ai-gen-stages-title-row">
                     <span>Verification Sequence</span>
-                    <span>
-                        {hasConfirmedStages
-                            ? `${confirmedStages.length}/${DEFAULT_STAGES.length} Verified`
-                            : 'In Progress'}
-                    </span>
+                    <span>{confirmedStages.length}/{DEFAULT_STAGES.length} Complete</span>
                 </div>
 
                 {DEFAULT_STAGES.map((stage, idx) => {
-                    const isConfirmed = confirmedStages.includes(stage.id) || (activeStageIndex !== null && idx < activeStageIndex);
-                    const isActive = activeStageIndex === idx || (activeStageIndex === null && !hasConfirmedStages);
+                    const isCompleted = confirmedStages.includes(stage.id);
+                    const isActive = !isCompleted && (activeStage === stage.id || (activeIdx === -1 && idx === 0));
+                    const detail = stageDetails[stage.id];
+                    const countLabel = detail?.counts
+                        ? Object.entries(detail.counts)
+                            .filter(([, v]) => v !== undefined && v !== null)
+                            .slice(0, 2)
+                            .map(([k, v]) => `${k}: ${v}`)
+                            .join(', ')
+                        : '';
 
                     return (
                         <div
                             key={stage.id}
-                            className={`tn-ai-gen-stage-item ${isConfirmed ? 'is-completed' : isActive ? 'is-active' : ''}`}
+                            className={`tn-ai-gen-stage-item ${isCompleted ? 'is-completed' : isActive ? 'is-active' : ''}`}
                         >
-                            <span className="tn-ai-gen-stage-indicator">
-                                {stage.tag}
-                            </span>
+                            <span className="tn-ai-gen-stage-indicator">{stage.tag}</span>
                             <span className="tn-ai-gen-stage-name">
                                 {stage.label}
+                                {countLabel ? ` (${countLabel})` : ''}
                             </span>
                             <span className="tn-ai-gen-stage-status">
-                                {isConfirmed
-                                    ? 'Verified'
-                                    : isActive
-                                        ? (activeStageIndex !== null ? 'In Progress' : 'Active')
-                                        : 'Pending'}
+                                {isCompleted ? 'Done' : isActive ? 'In Progress' : 'Pending'}
                             </span>
                         </div>
                     );
                 })}
             </div>
 
-            {/* Footer with Cancellation & Integrity Guarantee */}
             <div className="tn-ai-gen-footer">
                 <div className="tn-ai-gen-footer-meta">
                     <span>Gemini QA Reasoning Core</span>
                     <span>•</span>
-                    <span>Zero fabricated test metrics</span>
+                    <span>90s timeout &amp; abort enabled</span>
                 </div>
 
                 {onCancel && (
-                    <button
-                        type="button"
-                        onClick={onCancel}
-                        className="tn-ai-gen-btn-cancel"
-                    >
+                    <button type="button" onClick={onCancel} className="tn-ai-gen-btn-cancel">
                         Cancel Request
                     </button>
                 )}

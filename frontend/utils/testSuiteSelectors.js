@@ -271,8 +271,6 @@ export const normalizeSuite = (record, runs = [], recordsById = new Map()) => {
     let resolvedStatus = 'Active';
     if (isArchived) {
         resolvedStatus = 'Archived';
-    } else if (rawStatus.toLowerCase() === 'draft') {
-        resolvedStatus = 'Draft';
     } else if (rawStatus.toLowerCase() === 'failed') {
         resolvedStatus = 'Failed';
     }
@@ -325,7 +323,6 @@ export const computeSuiteMetrics = (suites = []) => {
     const validSuites = suites.filter(s => (s.totalCases || s.tests?.length || 0) > 0);
     const totalSuites = validSuites.length;
     const activeSuites = validSuites.filter(s => s.status === 'Active' && !s.archived).length;
-    const draftSuites = validSuites.filter(s => s.status === 'Draft').length;
     const archivedSuites = validSuites.filter(s => s.archived || s.status === 'Archived').length;
     const totalCases = validSuites.reduce((sum, s) => sum + s.totalCases, 0);
     const approvedCases = validSuites.reduce((sum, s) => sum + s.approvedCases, 0);
@@ -334,7 +331,6 @@ export const computeSuiteMetrics = (suites = []) => {
     return {
         all: totalSuites,
         active: activeSuites,
-        draft: draftSuites,
         archived: archivedSuites,
         cases: totalCases,
         approved: approvedCases,
@@ -368,8 +364,6 @@ export const filterAndSortSuites = (
         // Status filter
         if (statusFilter === 'active') {
             if (suite.status !== 'Active' || suite.archived) return false;
-        } else if (statusFilter === 'draft') {
-            if (suite.status !== 'Draft') return false;
         } else if (statusFilter === 'archived') {
             if (!suite.archived && suite.status !== 'Archived') return false;
         } else if (statusFilter === 'withCases') {
@@ -506,7 +500,7 @@ export const computeCanonicalSuiteMetrics = (suiteOrRecord, runs = [], recordsBy
 
     const linkedRequirements = Array.from(linkedReqIdSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     const linkedRequirementsCount = linkedRequirements.length;
-    const coverage = requirementsCount > 0 ? Math.round((linkedRequirementsCount / requirementsCount) * 100) : (totalCases > 0 ? 100 : 0);
+    const coverage = requirementsCount > 0 ? Math.round((linkedRequirementsCount / requirementsCount) * 100) : 0;
 
     const suiteRuns = Array.isArray(runs) ? runs.filter(r => String(r.suiteId || r.suite_id || '') === suiteId) : [];
 

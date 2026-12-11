@@ -302,17 +302,8 @@ class ConfidenceScorer {
         categories.forEach(category => {
             if (testCases[category] && Array.isArray(testCases[category])) {
                 testCases[category] = testCases[category].map(tc => {
-                    let priority = tc.priority;
-
-                    // Downgrade priority if ambiguity is high and test is not critical
-                    if (ambiguityScore > 0.6 && priority === 'High' && !tc.is_security_critical) {
-                        priority = 'Medium';
-                        tc.priority_note = 'Downgraded due to requirement ambiguity';
-                    }
-
                     return {
                         ...tc,
-                        priority,
                         confidence: Math.round(adjustedConfidence * 100),
                         requires_clarification: ambiguityScore > 0.7
                     };

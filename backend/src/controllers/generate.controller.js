@@ -11,10 +11,18 @@ const usageMeteringService = require('../services/usageMetering.service');
 const { invalidateIntelligenceCache } = require('../services/intelligence.service');
 const riskService = require('../services/risk.service');
 const { calculateRiskScore, RISK_CATEGORIES } = require('../services/riskScoring');
+const { resolveDepthConfig, getPublicDepthConfig } = require('../../config/depth');
+const {
+    deriveSuiteSlug,
+    compileRequirementsAndCriteria,
+    normalizeAndValidateSteps
+} = require('../services/generationContract.service');
+
+const GENERATION_TIMEOUT_MS = parseInt(process.env.GENERATION_TIMEOUT_MS, 10) || 90000;
 
 // Idempotency tracking for duplicate/double-click generation requests
-const idempotencyInFlight = new Map(); // key -> Promise<{ statusCode, body }>
-const idempotencyCompleted = new Map(); // key -> { timestamp, statusCode, body }
+const idempotencyInFlight = new Map(); // scopedKey -> Promise<{ statusCode, body }>
+const idempotencyCompleted = new Map(); // scopedKey -> { timestamp, statusCode, body }
 
 setInterval(() => {
     const now = Date.now();
@@ -26,76 +34,229 @@ setInterval(() => {
 }, 60 * 1000).unref();
 
 /**
- * Enhanced Test Case Generation Controller
- * Uses two-step orchestration for improved accuracy
- * Permanently persists generation history and workspace session to Supabase
+ * GET /api/v1/config/depth
+ * Exports canonical depth configuration and canonical test types to the frontend.
+ */
+const getDepthConfig = (req, res) => {
+    return res.json({
+        success: true,
+        data: getPublicDepthConfig()
+    });
+};
+
+/**
+ * Helper: build canonical response payload from an existing persisted session (for DB-level idempotency replay)
+ */
+function buildPayloadFromExistingSession(existing) {
+    const suiteData = existing.suiteData || existing.suite_data || {};
+    const suiteId = existing.id || existing._id;
+    return {
+        success: true,
+        suiteId,
+        sessionId: suiteId,
+        testSuiteId: suiteId,
+        generationId: existing.generationId || '',
+        idempotentReplay: true,
+        data: {
+            ...suiteData,
+            suiteId,
+            sessionId: suiteId,
+            generationId: existing.generationId || ''
+        },
+        meta: {
+            testSuiteId: suiteId,
+            suiteId,
+            generationId: existing.generationId || '',
+            status: 'completed',
+            createdAt: existing.createdAt,
+            updatedAt: existing.updatedAt
+        }
+    };
+}
+
+/**
+ * Enhanced Test Case Generation Controller (JSON & SSE streaming)
+ * POST /api/v1/ai/generate-suite (and /api/v1/generate, /api/v1/generations)
+ * Creates suite, requirements, cases (pending), case_versions (v1), links, and events in ONE transaction.
  */
 const generateTestCases = async (req, res) => {
     const startTime = Date.now();
     let quotaReservation = null;
     let targetOrgId = null;
 
-    const idempotencyKey = req.headers['idempotency-key'] || req.headers['x-idempotency-key'] || req.body?.idempotencyKey;
-    if (idempotencyKey) {
-        const cached = idempotencyCompleted.get(idempotencyKey);
-        if (cached) {
-            logger.info(`Returning cached idempotent generation result for key: ${idempotencyKey}`);
-            return res.status(cached.statusCode).json(cached.body);
+    const wantsStream = Boolean(
+        req.headers?.accept?.includes('text/event-stream') ||
+        req.query?.stream === 'true' ||
+        req.body?.stream === true
+    );
+
+    const targetUserId = req.user ? (req.user._id || req.user.id) : null;
+    const rawIdempotencyKey = req.headers?.['idempotency-key'] || req.headers?.['x-idempotency-key'] || req.body?.idempotencyKey;
+    const scopedIdempotencyKey = rawIdempotencyKey ? `${targetUserId || 'anon'}:${rawIdempotencyKey}` : null;
+
+    let sseInitialized = false;
+    const initSse = () => {
+        if (!wantsStream || sseInitialized || typeof res.write !== 'function') return;
+        sseInitialized = true;
+        if (typeof res.setHeader === 'function') {
+            res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, no-transform');
+            res.setHeader('Connection', 'keep-alive');
+            res.setHeader('X-Accel-Buffering', 'no');
         }
-        const inFlight = idempotencyInFlight.get(idempotencyKey);
-        if (inFlight) {
-            logger.info(`Awaiting concurrent in-flight generation for key: ${idempotencyKey}`);
-            try {
-                const result = await inFlight;
-                return res.status(result.statusCode).json(result.body);
-            } catch (err) {
-                return res.status(500).json({ success: false, error: err.message });
+        if (typeof res.flushHeaders === 'function') {
+            res.flushHeaders();
+        }
+    };
+
+    const sendSseEvent = (eventName, payload) => {
+        if (!wantsStream || !sseInitialized || typeof res.write !== 'function' || res.writableEnded) return;
+        res.write(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    const sendFinal = (statusCode, body) => {
+        if (wantsStream && typeof res.write === 'function') {
+            initSse();
+            if (statusCode >= 400) {
+                sendSseEvent('error', {
+                    stage: 'error',
+                    timestamp: new Date().toISOString(),
+                    statusCode,
+                    ...body
+                });
+            } else {
+                sendSseEvent('done', {
+                    stage: 'done',
+                    timestamp: new Date().toISOString(),
+                    counts: {
+                        total: body.data?.summary?.total || 0,
+                        requirements: body.data?.requirements?.length || 0,
+                        linked: body.coverageReport?.linkedRequirements || 0,
+                        uncovered: body.coverageReport?.uncoveredCount || 0
+                    },
+                    ...body
+                });
             }
+            if (typeof res.end === 'function' && !res.writableEnded) res.end();
+            return;
         }
+        return res.status(statusCode).json(body);
+    };
+
+    if (!req.user) {
+        return sendFinal(401, {
+            success: false,
+            code: 'UNAUTHORIZED',
+            message: 'Authentication required. Please sign in to generate test suites.'
+        });
     }
 
-    let resolveInFlight, rejectInFlight;
-    if (idempotencyKey) {
+    // Idempotency checks (synchronous in-flight registration prevents concurrent race conditions)
+    let resolveInFlight;
+    let rejectInFlight;
+    if (scopedIdempotencyKey) {
+        const cached = idempotencyCompleted.get(scopedIdempotencyKey);
+        if (cached) {
+            logger.info('Returning cached idempotent generation result', { userId: targetUserId });
+            return sendFinal(cached.statusCode, { ...cached.body, idempotentReplay: true });
+        }
+        const inFlight = idempotencyInFlight.get(scopedIdempotencyKey);
+        if (inFlight) {
+            logger.info('Awaiting concurrent in-flight generation', { userId: targetUserId });
+            try {
+                const result = await inFlight;
+                return sendFinal(result.statusCode, { ...result.body, idempotentReplay: true });
+            } catch (err) {
+                return sendFinal(err.statusCode || 500, { success: false, error: err.message });
+            }
+        }
         const inFlightPromise = new Promise((resolve, reject) => {
             resolveInFlight = resolve;
             rejectInFlight = reject;
         });
-        idempotencyInFlight.set(idempotencyKey, inFlightPromise);
+        // Prevent unhandled rejection when no concurrent caller awaits
+        inFlightPromise.catch(() => {});
+        idempotencyInFlight.set(scopedIdempotencyKey, inFlightPromise);
+
+        const existingDb = await supabaseService.findSessionByIdempotencyKey(rawIdempotencyKey, targetUserId);
+        if (existingDb) {
+            const replayPayload = buildPayloadFromExistingSession(existingDb);
+            idempotencyCompleted.set(scopedIdempotencyKey, {
+                timestamp: Date.now(),
+                statusCode: 200,
+                body: replayPayload
+            });
+            idempotencyInFlight.delete(scopedIdempotencyKey);
+            resolveInFlight?.({ statusCode: 200, body: replayPayload });
+            return sendFinal(200, replayPayload);
+        }
     }
+
+    // Abort & 90s timeout handling
+    const abortController = new AbortController();
+    let clientDisconnected = false;
+    const onClose = () => {
+        if (!res.writableEnded) {
+            clientDisconnected = true;
+            abortController.abort(new Error('Client disconnected'));
+        }
+    };
+    if (typeof req.on === 'function') {
+        req.on('close', onClose);
+    }
+    const timeoutId = setTimeout(() => {
+        abortController.abort(new Error('Generation timed out after 90 seconds'));
+    }, GENERATION_TIMEOUT_MS);
+    if (typeof timeoutId.unref === 'function') timeoutId.unref();
 
     try {
         const aiConfig = require('../config/ai.config');
 
-        logger.info('Received test generation request', {
-            body: req.body,
-            runtimeProvider: aiConfig.provider
-        });
-
         // Step 1: Validate Request
         const validatedData = validateGenerateRequest(req.body);
-        const { requirement, appType, detailLevel, testFocus } = validatedData;
+        const {
+            requirement,
+            appType,
+            detailLevel,
+            testFocus,
+            acceptanceCriteria,
+            additionalContext,
+            selectedCategories,
+            acceptedInferredIds,
+            title: requestedTitle,
+            userPersona
+        } = validatedData;
 
-        // Step 1.2: Enforce Backend Authentication & Workspace Access
-        if (!req.user) {
-            return res.status(401).json({
-                success: false,
-                message: 'Authentication required. Please sign in to generate test suites.'
-            });
-        }
-
-        const targetUserId = req.user._id || req.user.id;
+        // Safe logging: IDs and counts ONLY, never requirement text or output
+        logger.info('Received suite generation request', {
+            userId: targetUserId,
+            workspaceId: req.body?.workspaceId || null,
+            appType,
+            detailLevel,
+            selectedCategoriesCount: Array.isArray(selectedCategories) ? selectedCategories.length : 0,
+            acceptedInferredCount: Array.isArray(acceptedInferredIds) ? acceptedInferredIds.length : 0,
+            requirementLength: requirement.length,
+            runtimeProvider: aiConfig.provider,
+            stream: wantsStream
+        });
 
         if (req.body.workspaceId) {
             const hasAccess = await supabaseService.verifyUserWorkspaceAccess(req.body.workspaceId, targetUserId);
             if (!hasAccess) {
-                return res.status(403).json({
+                const forbiddenPayload = {
                     success: false,
+                    code: 'FORBIDDEN',
                     message: 'Forbidden: You do not have permission to generate test suites in the specified workspace.'
-                });
+                };
+                if (scopedIdempotencyKey) {
+                    idempotencyInFlight.delete(scopedIdempotencyKey);
+                    resolveInFlight?.({ statusCode: 403, body: forbiddenPayload });
+                }
+                return sendFinal(403, forbiddenPayload);
             }
         }
 
-        // Step 1.5: Enforce Subscription Plan Generation Quota for Authenticated Users
+        // Step 1.5: Enforce Quota
         targetOrgId = await usageMeteringService.resolveOrgForRequest(req, targetUserId);
         if (targetOrgId) {
             try {
@@ -109,12 +270,17 @@ const generateTestCases = async (req, res) => {
                 });
             } catch (qErr) {
                 if (qErr.code === 'QUOTA_EXCEEDED') {
-                    return res.status(403).json({
+                    const qPayload = {
                         success: false,
                         code: 'QUOTA_EXCEEDED',
                         message: qErr.message,
                         data: qErr.data
-                    });
+                    };
+                    if (scopedIdempotencyKey) {
+                        idempotencyInFlight.delete(scopedIdempotencyKey);
+                        resolveInFlight?.({ statusCode: 403, body: qPayload });
+                    }
+                    return sendFinal(403, qPayload);
                 }
                 throw qErr;
             }
@@ -124,47 +290,47 @@ const generateTestCases = async (req, res) => {
                 if (primaryWs) {
                     const billing = await supabaseService.getWorkspaceBilling(primaryWs.id, targetUserId);
                     if (billing && billing.quota && billing.usedGenerations >= billing.quota) {
-                        return res.status(429).json({
+                        const qPayload = {
                             success: false,
                             code: 'GENERATION_QUOTA_EXCEEDED',
-                            message: `Monthly generation quota reached (${billing.usedGenerations}/${billing.quota} suites on ${billing.plan.toUpperCase()} tier). Upgrade in Billing & Usage to unlock additional capacity.`,
-                            data: {
-                                plan: billing.plan,
-                                quota: billing.quota,
-                                used: billing.usedGenerations
-                            }
-                        });
+                            message: `Monthly generation quota reached (${billing.usedGenerations}/${billing.quota} suites on ${billing.plan.toUpperCase()} tier).`,
+                            data: { plan: billing.plan, quota: billing.quota, used: billing.usedGenerations }
+                        };
+                        if (scopedIdempotencyKey) {
+                            idempotencyInFlight.delete(scopedIdempotencyKey);
+                            resolveInFlight?.({ statusCode: 429, body: qPayload });
+                        }
+                        return sendFinal(429, qPayload);
                     }
                 }
             } catch (quotaErr) {
-                logger.warn('Quota verification check notice:', quotaErr.message);
+                logger.warn('Quota verification check notice', { message: quotaErr.message });
             }
         }
 
-        // Step 2: Use Two-Step Orchestration for Enhanced Accuracy
-        logger.info('Starting two-step orchestration', {
-            testFocus: testFocus || 'mixed',
-            appType,
-            detailLevel
-        });
+        if (wantsStream) {
+            initSse();
+        }
 
+        // Step 2: Orchestrate generation with real SSE stage callbacks & abort signal
         const result = await orchestrator.generateTestCases(requirement, {
             appType,
             detailLevel,
-            testFocus: testFocus || 'mixed'
+            testFocus: testFocus || 'mixed',
+            userPersona,
+            title: requestedTitle,
+            acceptanceCriteria: acceptanceCriteria || '',
+            additionalContext: additionalContext || '',
+            selectedCategories,
+            acceptedInferredIds: acceptedInferredIds || [],
+            signal: abortController.signal,
+            onStage: (evt) => {
+                sendSseEvent('stage', evt);
+            }
         });
 
         const processingTime = `${((Date.now() - startTime) / 1000).toFixed(2)}s`;
 
-        logger.info('Generation completed successfully', {
-            functionalCount: result.functional?.length || 0,
-            negativeCount: result.negative?.length || 0,
-            edgeCount: result.edge?.length || 0,
-            apiCount: result.apiChecklist?.length || 0,
-            processingTime
-        });
-
-        // Step 3: Validate generated test cases count (must have >= 1 valid case)
         const functionalCases = result.functional || [];
         const negativeCases = result.negative || [];
         const edgeCases = result.edge || [];
@@ -172,11 +338,29 @@ const generateTestCases = async (req, res) => {
         const apiChecklistCases = result.apiChecklist || [];
         const securityCases = result.security || [];
 
-        const totalValidCases = functionalCases.length + negativeCases.length + edgeCases.length +
-            nonFunctionalCases.length + apiChecklistCases.length + securityCases.length;
+        const allGeneratedCases = [
+            ...functionalCases,
+            ...negativeCases,
+            ...edgeCases,
+            ...securityCases,
+            ...apiChecklistCases,
+            ...nonFunctionalCases
+        ];
 
+        const totalValidCases = allGeneratedCases.length;
+
+        logger.info('Generation orchestration completed', {
+            userId: targetUserId,
+            totalValidCases,
+            requirementsCount: result.requirements?.length || 0,
+            uncoveredCount: result.coverageReport?.uncoveredCount || 0,
+            droppedCount: result.droppedCases?.count || 0,
+            processingTime
+        });
+
+        // Step 3: Zero valid cases -> 422 and NOTHING persisted
         if (totalValidCases === 0) {
-            logger.warn('AI generation produced zero valid test cases - rejecting creation');
+            logger.warn('AI generation produced zero valid test cases; rejecting creation', { userId: targetUserId });
             if (quotaReservation) {
                 usageMeteringService.releaseReservation(quotaReservation.id);
                 quotaReservation = null;
@@ -184,299 +368,205 @@ const generateTestCases = async (req, res) => {
             const zeroResponse = {
                 success: false,
                 code: 'ZERO_TEST_CASES',
-                error: 'No valid test cases could be generated from the provided requirement. Please provide more detailed specifications with clear acceptance criteria.'
+                error: 'No valid test cases could be generated from the provided requirement and selected types.',
+                droppedCases: result.droppedCases || { count: 0, byType: {} }
             };
-            if (idempotencyKey) {
-                idempotencyCompleted.set(idempotencyKey, {
+            if (scopedIdempotencyKey) {
+                idempotencyCompleted.set(scopedIdempotencyKey, {
                     timestamp: Date.now(),
                     statusCode: 422,
                     body: zeroResponse
                 });
-                idempotencyInFlight.delete(idempotencyKey);
-                if (resolveInFlight) resolveInFlight({ statusCode: 422, body: zeroResponse });
+                idempotencyInFlight.delete(scopedIdempotencyKey);
+                resolveInFlight?.({ statusCode: 422, body: zeroResponse });
             }
-            return res.status(422).json(zeroResponse);
+            return sendFinal(422, zeroResponse);
         }
 
-        // Step 4: Build Final Response
-        const response = {
-            success: true,
-            data: {
-                feature: result.understanding.feature,
-                requirements: result.requirements || [],
+        // Step 4: Prepare single-transaction persistence payload
+        const generationId = 'gen_' + crypto.randomUUID().replace(/-/g, '');
+        const depthConfig = resolveDepthConfig(detailLevel);
+        const suiteTitle = requestedTitle?.trim() || result.understanding?.feature || requirement.split(/[.!?\n]/)[0].trim().slice(0, 60) || 'Generated Suite';
 
-                // Test cases
-                functional: result.functional,
-                negative: result.negative,
-                edge: result.edge,
-                security: result.security || [],
-                apiChecklist: result.apiChecklist,
-                nonFunctional: result.nonFunctional,
-
-                // Quality metrics
-                quality: result.quality,
-
-                // Assumptions and clarifications
-                assumptions: result.assumptions,
-                assumptionSummary: result.assumptionSummary,
-                questions: result.questions,
-
-                // Understanding and context
-                understanding: result.understanding,
-                domainContext: result.domainContext,
-
-                // Coverage analysis
-                coverageGaps: result.coverageGaps,
-                warnings: result.warnings,
-                recommendations: result.recommendations,
-
-                // Summary
-                summary: {
-                    total: result.metadata.totalTestCases,
-                    functional: result.functional.length,
-                    negative: result.negative.length,
-                    edge: result.edge.length,
-                    security: result.security?.length || 0,
-                    nonFunctional: result.nonFunctional.length,
-                    apiChecklist: result.apiChecklist.length
-                }
-            },
-            metadata: {
-                generatedAt: result.metadata.generatedAt,
-                model: process.env.GEMINI_MODEL || 'gemini-1.5-flash',
-                processingTime,
-                version: result.metadata.version,
-                generationMethod: result.metadata.generationMethod
-            }
+        const highPriorityCount = allGeneratedCases.filter(c => String(c.priority || '').toLowerCase() === 'high').length;
+        const summaryData = {
+            total: totalValidCases,
+            functional: functionalCases.length,
+            negative: negativeCases.length,
+            edge: edgeCases.length,
+            security: securityCases.length,
+            nonFunctional: nonFunctionalCases.length,
+            apiChecklist: apiChecklistCases.length,
+            highPriority: highPriorityCount
         };
 
-        // Step 4: Persist test generation history and workspace session in Supabase
-        let savedSessionId = null;
-        const generationId = 'gen_' + crypto.randomUUID().replace(/-/g, '');
+        const qualityData = {
+            confidenceLevel: result.quality?.confidenceLevel || '',
+            ambiguityScore: result.quality?.ambiguityScore || '',
+            coverageConfidence: result.quality?.coverageConfidence || 0
+        };
 
-        if (targetUserId && supabaseService.isAvailable) {
-            try {
-                const sessionId = req.body.sessionId;
+        const suiteDataToSave = {
+            feature: result.understanding?.feature || suiteTitle,
+            testSuiteName: suiteTitle,
+            requirements: result.requirements || [],
+            inferredProposals: result.inferredProposals || [],
+            acceptedInferredIds: result.acceptedInferredIds || [],
+            coverageReport: result.coverageReport,
+            depthReport: result.depthReport,
+            droppedCases: result.droppedCases,
+            selectedTypes: result.selectedTypes,
+            functional: functionalCases,
+            negative: negativeCases,
+            edge: edgeCases,
+            security: securityCases,
+            apiChecklist: apiChecklistCases,
+            nonFunctional: nonFunctionalCases,
+            quality: result.quality,
+            assumptions: result.assumptions || [],
+            assumptionSummary: result.assumptionSummary,
+            questions: result.questions || [],
+            understanding: result.understanding,
+            domainContext: result.domainContext,
+            coverageGaps: result.coverageGaps || [],
+            warnings: result.warnings || [],
+            recommendations: result.recommendations || [],
+            summary: summaryData
+        };
 
-                const functionalCases = result.functional || [];
-                const negativeCases = result.negative || [];
-                const edgeCases = result.edge || [];
-                const nonFunctionalCases = result.nonFunctional || [];
-                const apiChecklistCases = result.apiChecklist || [];
-
-                const highPriorityCount = [
-                    ...functionalCases,
-                    ...negativeCases,
-                    ...edgeCases,
-                    ...nonFunctionalCases
-                ].filter(c => c.priority === 'High' || c.severity === 'Critical' || c.type === 'Security').length;
-
-                const summaryData = {
-                    total: result.metadata.totalTestCases || (functionalCases.length + negativeCases.length + edgeCases.length + nonFunctionalCases.length),
-                    functional: functionalCases.length,
-                    negative: negativeCases.length,
-                    edge: edgeCases.length,
-                    nonFunctional: nonFunctionalCases.length,
-                    apiChecklist: apiChecklistCases.length,
-                    highPriority: highPriorityCount
-                };
-
-                const qualityData = {
-                    confidenceLevel: result.quality.confidenceLevel || '',
-                    ambiguityScore: result.quality.ambiguityScore || '',
-                    coverageConfidence: result.quality.coverageConfidence || 85
-                };
-
-                // Update existing session if sessionId was provided
-                if (sessionId) {
-                    try {
-                        const existing = await supabaseService.getSession(sessionId, targetUserId);
-                        if (existing) {
-                            const newVersion = (existing.currentVersion || 1) + 1;
-                            const versions = [...(existing.versions || []), {
-                                versionNumber: existing.currentVersion || 1,
-                                suiteData: existing.suiteData,
-                                summary: existing.summary,
-                                createdAt: new Date().toISOString()
-                            }];
-                            const messages = [...(existing.messages || []), {
-                                role: 'assistant',
-                                content: `Generated ${summaryData.total} test cases for "${result.understanding.feature}".`,
-                                timestamp: new Date().toISOString()
-                            }];
-                            const updated = await supabaseService.updateSession(sessionId, targetUserId, {
-                                suiteData: response.data,
-                                summary: summaryData,
-                                quality: qualityData,
-                                status: 'active',
-                                currentVersion: newVersion,
-                                versions,
-                                messages
-                            });
-                            savedSessionId = updated.id;
-                        }
-                    } catch (supErr) {
-                        logger.warn('Supabase update existing session note:', supErr.message);
-                    }
-                }
-
-                // Create new session if none existed or updated (strictly atomic in 1 transaction with status 'active')
-                if (!savedSessionId) {
-                    const title = result.understanding.feature || requirement.split(/[.!?\n]/)[0].trim().slice(0, 50) || 'Generated Suite';
-
-                    // Strict rule: Newly generated cases start as 'pending'
-                    const suiteDataToSave = response.data ? JSON.parse(JSON.stringify(response.data)) : {};
-                    const caseCategories = ['testCases', 'functional', 'negative', 'edge', 'nonFunctional', 'apiChecklist', 'api', 'tests'];
-                    const generatedCaseIds = [];
-                    caseCategories.forEach(cat => {
-                        if (Array.isArray(suiteDataToSave[cat])) {
-                            suiteDataToSave[cat].forEach(tc => {
-                                tc.approval_status = 'pending';
-                                tc.is_approved = false;
-                                tc.approved_at = null;
-                                tc.approved_by = null;
-                                if (tc.id) generatedCaseIds.push(tc.id);
-                            });
-                        }
-                    });
-
-                    const newSession = await supabaseService.createSession({
-                        userId: targetUserId,
-                        title,
-                        status: 'active',
-                        requirement,
-                        context: appType || 'web',
-                        depth: detailLevel === 'basic' ? 'Essential' : detailLevel === 'detailed' ? 'Comprehensive' : 'Standard',
-                        messages: [
-                            { role: 'user', content: requirement, timestamp: new Date().toISOString() },
-                            { role: 'assistant', content: `Generated ${summaryData.total} test cases for "${title}".`, timestamp: new Date().toISOString() }
-                        ],
-                        suiteData: suiteDataToSave,
-                        currentVersion: 1,
-                        summary: summaryData,
-                        quality: qualityData,
-                        generationId
-                    });
-                    savedSessionId = newSession.id;
-
-                    // Centralized Event Tracking: Record suite_created and case_generated
-                    await supabaseService.recordCaseEvent({
-                        userId: targetUserId,
-                        suiteId: savedSessionId,
-                        type: 'suite_created',
-                        source: 'live',
-                        metadata: { title }
-                    }).catch(err => logger.warn('Failed recording suite_created event:', err.message));
-
-                    for (const cid of generatedCaseIds) {
-                        await supabaseService.recordCaseEvent({
-                            userId: targetUserId,
-                            suiteId: savedSessionId,
-                            caseId: cid,
-                            type: 'case_generated',
-                            source: 'live'
-                        }).catch(() => {});
-                    }
-
-                    // Phase 2: Atomic Risk Vectors Persistence (Generated & Derived)
-                    try {
-                        const rawThreats = Array.isArray(result.threats) ? result.threats : [];
-                        if (rawThreats.length > 0) {
-                            for (const th of rawThreats) {
-                                if (!th || !th.title || !th.threat) continue;
-                                const category = RISK_CATEGORIES.includes(String(th.category).toLowerCase())
-                                    ? String(th.category).toLowerCase()
-                                    : 'other';
-                                const scoreInfo = calculateRiskScore(th.likelihood || 3, th.impact || 3);
-                                const riskRec = await supabaseService.upsertRisk({
-                                    userId: targetUserId,
-                                    suiteId: savedSessionId,
-                                    title: String(th.title).trim(),
-                                    threat: String(th.threat).trim(),
-                                    category,
-                                    likelihood: scoreInfo.likelihood,
-                                    impact: scoreInfo.impact,
-                                    score: scoreInfo.score,
-                                    severity: scoreInfo.severity,
-                                    status: 'open',
-                                    source: 'generated'
-                                });
-
-                                await supabaseService.recordRiskEvent({
-                                    riskId: riskRec.id,
-                                    userId: targetUserId,
-                                    type: 'risk_created',
-                                    fromValue: null,
-                                    toValue: 'open'
-                                });
-
-                                if (Array.isArray(th.linkedCaseIds) && th.linkedCaseIds.length > 0) {
-                                    const validLinks = th.linkedCaseIds.filter(cid => generatedCaseIds.includes(String(cid)));
-                                    if (validLinks.length > 0) {
-                                        await supabaseService.linkRiskTestCases(riskRec.id, validLinks.map(cid => ({
-                                            testCaseId: String(cid),
-                                            rationale: th.rationale || null
-                                        })));
-                                    }
-                                }
-                            }
-                        } else {
-                            // Fallback to deterministic derived risk generation for the new suite
-                            await riskService.backfillDerivedRisks({ userId: targetUserId, confirm: true }).catch(() => {});
-                        }
-                    } catch (riskErr) {
-                        logger.warn('Failed saving generated risks for suite:', riskErr.message);
-                    }
-
-                    invalidateIntelligenceCache(targetUserId);
-                }
-
-                // Save test history record
-                await supabaseService.saveTestHistory({
-                    userId: targetUserId,
-                    generationId,
-                    sessionId: savedSessionId,
-                    requirement,
-                    appType,
-                    detailLevel,
-                    testFocus: testFocus || 'mixed',
-                    feature: result.understanding.feature || '',
-                    summary: summaryData,
-                    quality: qualityData,
-                    data: result,
-                    processingTime,
-                    model: process.env.GEMINI_MODEL || 'gemini-1.5-flash'
-                }).catch(e => logger.warn('Supabase saveTestHistory error:', e.message));
-
-                // Increment user total tests generated
-                try {
-                    const sbUser = await supabaseService.findUserById(targetUserId);
-                    if (sbUser) {
-                        await supabaseService.updateUser(targetUserId, {
-                            total_tests_generated: (sbUser.total_tests_generated || 0) + summaryData.total
-                        });
-                    }
-                } catch (uErr) {}
-
-                // Record generation telemetry event for admin pipeline monitoring
-                const adminService = require('../services/admin.service');
-                adminService.recordGenerationEvent({
-                    requestId: generationId,
-                    userId: targetUserId,
-                    workspaceId: req.body.workspaceId || null,
-                    status: 'success',
-                    durationMs: Date.now() - startTime,
-                    appType,
-                    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-                    testsGenerated: summaryData.total
+        // Build explicit requirement_test_cases link records
+        const links = [];
+        for (const tc of allGeneratedCases) {
+            const reqKeys = Array.isArray(tc.requirement_ids) && tc.requirement_ids.length > 0
+                ? tc.requirement_ids
+                : (tc.requirementId ? [tc.requirementId] : []);
+            for (const rKey of reqKeys) {
+                links.push({
+                    requirementKey: rKey,
+                    caseId: tc.id,
+                    rationale: tc.rationale || 'Verifies requirement specification'
                 });
-
-            } catch (err) {
-                logger.error('Failed to save generation to Supabase:', err);
             }
         }
 
-        // Commit usage allowance for successful generation
+        sendSseEvent('stage', {
+            stage: 'saving',
+            timestamp: new Date().toISOString(),
+            counts: {
+                requirements: (result.requirements || []).length,
+                cases: totalValidCases,
+                links: links.length
+            }
+        });
+
+        // Single-transaction suite + requirements + cases + versions + links + events
+        const createdSession = await supabaseService.createGeneratedSuiteAtomic({
+            userId: targetUserId,
+            workspaceId: req.body.workspaceId || null,
+            title: suiteTitle,
+            requirement,
+            context: appType || 'web',
+            depth: depthConfig.id,
+            messages: [
+                { role: 'user', content: requirement, timestamp: new Date().toISOString() },
+                { role: 'assistant', content: `Generated ${totalValidCases} test cases for "${suiteTitle}".`, timestamp: new Date().toISOString() }
+            ],
+            suiteData: suiteDataToSave,
+            summary: summaryData,
+            quality: qualityData,
+            generationId,
+            idempotencyKey: rawIdempotencyKey || null,
+            requirements: result.requirements || [],
+            cases: allGeneratedCases,
+            links
+        });
+
+        const savedSessionId = createdSession.id;
+
+        // Best-effort derived risks & telemetry (non-blocking)
+        const generatedCaseIds = allGeneratedCases.map(c => c.id);
+        try {
+            const rawThreats = Array.isArray(result.threats) ? result.threats : [];
+            if (rawThreats.length > 0) {
+                for (const th of rawThreats) {
+                    if (!th || !th.title || !th.threat) continue;
+                    const category = RISK_CATEGORIES.includes(String(th.category).toLowerCase())
+                        ? String(th.category).toLowerCase()
+                        : 'other';
+                    const scoreInfo = calculateRiskScore(th.likelihood || 3, th.impact || 3);
+                    const riskRec = await supabaseService.upsertRisk({
+                        userId: targetUserId,
+                        suiteId: savedSessionId,
+                        title: String(th.title).trim(),
+                        threat: String(th.threat).trim(),
+                        category,
+                        likelihood: scoreInfo.likelihood,
+                        impact: scoreInfo.impact,
+                        score: scoreInfo.score,
+                        severity: scoreInfo.severity,
+                        status: 'open',
+                        source: 'generated'
+                    });
+                    if (Array.isArray(th.linkedCaseIds) && th.linkedCaseIds.length > 0) {
+                        const validLinks = th.linkedCaseIds.filter(cid => generatedCaseIds.includes(String(cid)));
+                        if (validLinks.length > 0) {
+                            await supabaseService.linkRiskTestCases(riskRec.id, validLinks.map(cid => ({
+                                testCaseId: String(cid),
+                                rationale: th.rationale || null
+                            })));
+                        }
+                    }
+                }
+            } else {
+                await riskService.backfillDerivedRisks({ userId: targetUserId, confirm: true }).catch(() => {});
+            }
+        } catch (riskErr) {
+            logger.warn('Non-fatal risk persistence notice', { suiteId: savedSessionId });
+        }
+
+        invalidateIntelligenceCache(targetUserId);
+
+        if (supabaseService.isAvailable) {
+            await supabaseService.saveTestHistory({
+                userId: targetUserId,
+                generationId,
+                sessionId: savedSessionId,
+                requirement,
+                appType,
+                detailLevel: depthConfig.detailLevel,
+                testFocus: testFocus || 'mixed',
+                feature: suiteTitle,
+                summary: summaryData,
+                quality: qualityData,
+                data: suiteDataToSave,
+                processingTime,
+                model: process.env.GEMINI_MODEL || 'gemini-2.5-flash'
+            }).catch(e => logger.warn('saveTestHistory notice', { message: e.message }));
+
+            try {
+                const sbUser = await supabaseService.findUserById(targetUserId);
+                if (sbUser) {
+                    await supabaseService.updateUser(targetUserId, {
+                        total_tests_generated: (sbUser.total_tests_generated || 0) + totalValidCases
+                    });
+                }
+            } catch (uErr) {}
+        }
+
+        try {
+            const adminService = require('../services/admin.service');
+            adminService.recordGenerationEvent({
+                requestId: generationId,
+                userId: targetUserId,
+                workspaceId: req.body.workspaceId || null,
+                status: 'success',
+                durationMs: Date.now() - startTime,
+                appType,
+                model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+                testsGenerated: totalValidCases
+            });
+        } catch (telemetryErr) {}
+
         if (quotaReservation) {
             await usageMeteringService.commitUsage({
                 reservationId: quotaReservation.id,
@@ -488,77 +578,113 @@ const generateTestCases = async (req, res) => {
                 quantity: 1,
                 operationId: generationId,
                 source: 'Web App',
-                metadata: {
-                    appType,
-                    totalTests: result?.functional?.length || 0
-                }
-            }).catch(e => logger.warn('Failed to commit generation usage:', e.message));
+                metadata: { appType, totalTests: totalValidCases }
+            }).catch(() => {});
             quotaReservation = null;
         }
 
-        // Return generated data with saved sessionId and generationId
         const successPayload = {
-            ...response,
+            success: true,
+            suiteId: savedSessionId,
             sessionId: savedSessionId,
             testSuiteId: savedSessionId,
             generationId,
+            coverageReport: result.coverageReport,
+            depthReport: result.depthReport,
+            droppedCases: result.droppedCases,
+            selectedTypes: result.selectedTypes,
             data: {
-                ...response.data,
+                ...suiteDataToSave,
+                suiteId: savedSessionId,
                 sessionId: savedSessionId,
                 generationId
             },
+            metadata: {
+                generatedAt: result.metadata?.generatedAt || createdSession.createdAt,
+                createdAt: createdSession.createdAt,
+                updatedAt: createdSession.updatedAt,
+                model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+                processingTime,
+                version: '2.0',
+                generationMethod: 'single_transaction_contract'
+            },
             meta: {
-                ...response.metadata,
+                suiteId: savedSessionId,
                 testSuiteId: savedSessionId,
                 generationId,
-                status: 'completed'
+                status: 'completed',
+                createdAt: createdSession.createdAt,
+                updatedAt: createdSession.updatedAt
             }
         };
 
-        if (idempotencyKey) {
-            idempotencyCompleted.set(idempotencyKey, {
+        if (scopedIdempotencyKey) {
+            idempotencyCompleted.set(scopedIdempotencyKey, {
                 timestamp: Date.now(),
                 statusCode: 200,
                 body: successPayload
             });
-            idempotencyInFlight.delete(idempotencyKey);
-            if (resolveInFlight) resolveInFlight({ statusCode: 200, body: successPayload });
+            idempotencyInFlight.delete(scopedIdempotencyKey);
+            resolveInFlight?.({ statusCode: 200, body: successPayload });
         }
 
-        return res.status(200).json(successPayload);
-
+        return sendFinal(200, successPayload);
     } catch (error) {
         if (quotaReservation) {
             usageMeteringService.releaseReservation(quotaReservation.id);
             quotaReservation = null;
         }
 
-        if (idempotencyKey) {
-            idempotencyInFlight.delete(idempotencyKey);
-            if (rejectInFlight) rejectInFlight(error);
+        if (scopedIdempotencyKey) {
+            idempotencyInFlight.delete(scopedIdempotencyKey);
+            rejectInFlight?.(error);
         }
 
-        logger.error('Error in enhanced test generation', error);
+        const isAbort = error.name === 'AbortError' || clientDisconnected || abortController.signal.aborted;
+        const statusCode = isAbort
+            ? (String(abortController.signal.reason?.message || '').includes('timed out') ? 504 : 499)
+            : (error.statusCode || 500);
 
-        // Record failed generation telemetry event
+        logger.error('Suite generation failed', {
+            userId: targetUserId,
+            statusCode,
+            code: error.code || error.name || 'GENERATION_ERROR',
+            aborted: isAbort
+        });
+
         try {
             const adminService = require('../services/admin.service');
             adminService.recordGenerationEvent({
                 requestId: `gen_fail_${Date.now()}`,
-                userId: req.user ? (req.user._id || req.user.id) : 'anonymous',
+                userId: targetUserId || 'anonymous',
                 workspaceId: req.body?.workspaceId || null,
                 status: 'failed',
                 durationMs: Date.now() - startTime,
                 appType: req.body?.appType || 'web',
                 model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
                 errorCategory: error.code || error.name || 'AI_GENERATION_ERROR',
-                errorMessage: error.message || 'Generation pipeline failed'
+                errorMessage: isAbort ? 'Generation aborted or timed out' : (error.message || 'Generation pipeline failed')
             });
         } catch (telemetryErr) {}
 
         const errorResponse = formatErrorResponse(error);
-        const statusCode = error.statusCode || 500;
-        res.status(statusCode).json(errorResponse);
+        if (isAbort) {
+            errorResponse.code = statusCode === 504 ? 'GENERATION_TIMEOUT' : 'GENERATION_ABORTED';
+            errorResponse.error = statusCode === 504
+                ? 'Generation timed out after 90 seconds.'
+                : 'Generation was cancelled.';
+        }
+
+        if (!clientDisconnected) {
+            return sendFinal(statusCode, errorResponse);
+        }
+    } finally {
+        clearTimeout(timeoutId);
+        if (typeof req.off === 'function') {
+            req.off('close', onClose);
+        } else if (typeof req.removeListener === 'function') {
+            req.removeListener('close', onClose);
+        }
     }
 };
 
@@ -572,8 +698,8 @@ const getTestHistory = async (req, res) => {
         }
 
         const userId = req.user._id || req.user.id;
-        const page = parseInt(req.query.page) || 1;
-        const limit = Math.min(parseInt(req.query.limit) || 20, 50);
+        const page = parseInt(req.query.page, 10) || 1;
+        const limit = Math.min(parseInt(req.query.limit, 10) || 20, 50);
 
         const result = await supabaseService.getTestHistory(userId, { page, limit });
         return res.json({
@@ -587,7 +713,7 @@ const getTestHistory = async (req, res) => {
             }
         });
     } catch (error) {
-        logger.error('Error fetching test history', error);
+        logger.error('Error fetching test history', { message: error.message });
         res.status(500).json({ success: false, message: error.message });
     }
 };
@@ -605,7 +731,6 @@ const getGenerationStatus = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Generation ID is required' });
         }
 
-        // 1. Check test_history in Supabase
         const history = await supabaseService.findHistoryByGenerationId(generationId, userId);
         if (history) {
             return res.json({
@@ -625,7 +750,6 @@ const getGenerationStatus = async (req, res) => {
             });
         }
 
-        // 2. Check workspace_sessions in Supabase by generation_id
         const sessionByGen = await supabaseService.findSessionByGenerationId(generationId, userId);
         if (sessionByGen) {
             return res.json({
@@ -643,7 +767,6 @@ const getGenerationStatus = async (req, res) => {
             });
         }
 
-        // 3. Check workspace_sessions in Supabase directly by session id
         const directSession = await supabaseService.getSession(generationId, userId);
         if (directSession) {
             return res.json({
@@ -663,18 +786,26 @@ const getGenerationStatus = async (req, res) => {
 
         return res.status(404).json({ success: false, message: 'Generation not found' });
     } catch (error) {
-        logger.error('Error fetching generation status', error);
+        logger.error('Error fetching generation status', { message: error.message });
         res.status(500).json({ success: false, message: error.message });
     }
 };
 
 /**
- * Analyze a software requirement: extract behavior, rules, ambiguities, and coverage scope
- * POST /api/v1/generate/analyze
+ * Analyze a software requirement: extract grounded requirements, flag inferred proposals,
+ * parse acceptance criteria, and read depth estimates from shared backend/config/depth.js.
+ * POST /api/v1/generate/analyze (stateless — writes zero DB rows)
  */
 const analyzeRequirement = async (req, res) => {
     try {
-        const { requirement, appType = 'web', detailLevel = 'medium', acceptanceCriteria = '', additionalContext = '' } = req.body;
+        const {
+            requirement,
+            title = '',
+            appType = 'web',
+            detailLevel = 'medium',
+            acceptanceCriteria = '',
+            additionalContext = ''
+        } = req.body;
 
         if (!requirement || requirement.trim().length < 15) {
             return res.status(400).json({
@@ -683,7 +814,6 @@ const analyzeRequirement = async (req, res) => {
             });
         }
 
-        // Full merged text for deep grounded inspection
         let fullText = requirement.trim();
         if (acceptanceCriteria && acceptanceCriteria.trim()) {
             fullText += `\n\nAcceptance Criteria:\n${acceptanceCriteria.trim()}`;
@@ -696,41 +826,64 @@ const analyzeRequirement = async (req, res) => {
         try {
             understanding = await orchestrator.understandRequirement(fullText, { appType, detailLevel });
         } catch (e) {
-            logger.warn('AI understandRequirement notice:', e.message);
+            logger.warn('AI understandRequirement notice', { message: e.message });
             understanding = {
-                feature: requirement.split(/[.!?\n]/)[0].trim().slice(0, 50) || 'Analyzed Feature',
-                business_rules: [
-                    'System must validate user inputs against expected schema, formatting, and bounds',
-                    'System must transition to verified success state upon valid submission',
-                    'System must safely reject unauthorized, empty, or malicious payloads with clear feedback'
-                ],
+                feature: title.trim() || requirement.split(/[.!?\n]/)[0].trim().slice(0, 50) || 'Analyzed Feature',
+                extracted_requirements: [],
+                inferred_requirements: [],
+                business_rules: [],
                 inputs: [],
                 outputs: [],
-                risk_areas: ['input_validation', 'error_handling', 'security_boundaries'],
+                risk_areas: ['input_validation', 'error_handling'],
                 non_functional_signals: {
                     security_sensitive: /auth|password|token|pay|credit|secret/i.test(fullText),
                     performance_critical: /fast|latency|realtime|high volume|load/i.test(fullText),
                     user_facing: true
                 },
-                ambiguities: [
-                    'Error messaging codes and exact HTTP status return values are not explicitly defined in the requirement',
-                    'Timeout, rate limiting thresholds, and concurrent session limits are unspecified'
-                ],
-                missing_information: [
-                    'Field-level character limits and character set restrictions',
-                    'Failure recovery, rollback, and retry rules on downstream network drops'
-                ]
+                ambiguities: [],
+                missing_information: []
             };
         }
 
+        const suiteSlug = deriveSuiteSlug(title || understanding.feature || requirement, 'SUITE');
+        const aiCombined = [
+            ...(Array.isArray(understanding.extracted_requirements) ? understanding.extracted_requirements : []),
+            ...(Array.isArray(understanding.inferred_requirements) ? understanding.inferred_requirements : []),
+            ...(Array.isArray(understanding.inferred_proposals)
+                ? understanding.inferred_proposals.map(p => (typeof p === 'object' ? { ...p, source: 'inferred' } : { title: String(p), description: String(p), source: 'inferred' }))
+                : []),
+            ...(Array.isArray(understanding.business_rules)
+                ? understanding.business_rules.filter(r => r && typeof r === 'object')
+                : [])
+        ];
+
+        const compiled = compileRequirementsAndCriteria({
+            requirement,
+            acceptanceCriteria,
+            additionalContext,
+            aiRequirements: aiCombined,
+            suiteSlug,
+            acceptedInferredIds: []
+        });
+
+        const depthConfig = resolveDepthConfig(detailLevel);
         const ambiguityScore = ambiguityAnalyzer.calculateAmbiguityScore(understanding);
         const detectedDomains = domainDetector.detect(understanding);
+
+        const businessRules = compiled.extractedRequirements.map(r => r.description);
 
         res.json({
             success: true,
             data: {
-                feature: understanding.feature || 'Feature Analysis',
-                businessRules: understanding.business_rules || understanding.rules || [],
+                feature: understanding.feature || title || 'Feature Analysis',
+                suiteSlug,
+                requirements: [
+                    ...compiled.extractedRequirements,
+                    ...compiled.inferredProposals
+                ],
+                extractedRequirements: compiled.extractedRequirements,
+                inferredProposals: compiled.inferredProposals,
+                businessRules: businessRules.length > 0 ? businessRules : (understanding.business_rules || []),
                 inputs: understanding.inputs || [],
                 outputs: understanding.outputs || [],
                 riskAreas: understanding.risk_areas || [],
@@ -744,12 +897,18 @@ const analyzeRequirement = async (req, res) => {
                     hasNegative: true,
                     hasEdge: true,
                     hasSecurity: Boolean(understanding.non_functional_signals?.security_sensitive || /auth|token|pay|perm/i.test(fullText)),
-                    estimatedCases: detailLevel === 'detailed' ? 16 : detailLevel === 'basic' ? 6 : 10
+                    depthTier: depthConfig.id,
+                    minCases: depthConfig.minCases,
+                    maxCases: depthConfig.maxCases,
+                    estimatedCases: depthConfig.estimatedCases,
+                    estCountLabel: depthConfig.estCountLabel,
+                    estimatedRuntimeSeconds: depthConfig.estimatedRuntimeSeconds,
+                    estTimeLabel: depthConfig.estTimeLabel
                 }
             }
         });
     } catch (err) {
-        logger.error('Error in analyzeRequirement:', err);
+        logger.error('Error in analyzeRequirement', { message: err.message });
         res.status(500).json({ success: false, message: err.message });
     }
 };
@@ -760,7 +919,7 @@ const analyzeRequirement = async (req, res) => {
  */
 const regenerateSingleTestCase = async (req, res) => {
     try {
-        const { requirement, testCase, category = 'functional', feedback = '', appType = 'web' } = req.body;
+        const { requirement, testCase, feedback = '' } = req.body;
         if (!testCase) {
             return res.status(400).json({ success: false, message: 'Existing testCase object is required' });
         }
@@ -773,18 +932,19 @@ Specific User Feedback: ${feedback || 'Improve edge cases and step specificity.'
 
 Return ONLY valid JSON matching this exact structure:
 {
-  "id": "${testCase.id || 'TC_GEN_001'}",
+  "id": "${testCase.id || 'TC_FUNC_001'}",
   "title": "Clear, imperative test title",
   "type": "${testCase.type || 'Functional'}",
   "priority": "${testCase.priority || 'High'}",
   "severity": "${testCase.severity || 'Major'}",
-  "preconditions": ["Precondition 1", "Precondition 2"],
+  "preconditions": ["Precondition 1"],
   "steps": [
-    {"action": "Specific action with test data", "expected": "Specific assertion or verified outcome"}
+    {"action": "Specific action", "expected": "Specific assertion", "data": "<valid_input>"}
   ],
   "expectedResult": "Overall expected acceptance outcome",
-  "requirementId": "${testCase.requirementId || 'REQ-001'}",
-  "testData": "Valid test values or payloads"
+  "requirementId": "${testCase.requirementId || 'REQ_SUITE_001'}",
+  "rationale": "Short justification (<= 300 chars)",
+  "testData": "Placeholders only (<valid_email>, <valid_password>)"
 }`;
 
         let regeneratedCase;
@@ -792,27 +952,28 @@ Return ONLY valid JSON matching this exact structure:
             const aiRes = await callAI(prompt, { temperature: 0.2, maxTokens: 2048 });
             regeneratedCase = orchestrator.parseAIResponse(aiRes);
         } catch (e) {
-            logger.warn('AI single test case regeneration notice:', e.message);
+            logger.warn('AI single test case regeneration notice', { message: e.message });
             regeneratedCase = {
                 ...testCase,
                 title: `${testCase.title} (Refined)`,
-                steps: Array.isArray(testCase.steps) && testCase.steps.length > 0
-                    ? testCase.steps.map(s => typeof s === 'object' ? { ...s, expected: s.expected || 'Verified successfully' } : { action: String(s), expected: 'Verified successfully' })
-                    : [{ action: 'Perform verified user action', expected: 'System responds with expected behavior' }]
+                steps: normalizeAndValidateSteps(testCase)
             };
         }
+
+        regeneratedCase.steps = normalizeAndValidateSteps(regeneratedCase);
 
         res.json({
             success: true,
             data: regeneratedCase
         });
     } catch (err) {
-        logger.error('Error in regenerateSingleTestCase:', err);
+        logger.error('Error in regenerateSingleTestCase', { message: err.message });
         res.status(500).json({ success: false, message: err.message });
     }
 };
 
 module.exports = {
+    getDepthConfig,
     generateTestCases,
     getTestHistory,
     getGenerationStatus,

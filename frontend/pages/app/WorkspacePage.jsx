@@ -1,22 +1,68 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useNavigate, useParams, NavLink } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
     ChevronDown, Trash2, Clipboard, Globe, Smartphone,
     Server, Check, AlertTriangle, ArrowRight,
     Layers, Shield, GitBranch, RefreshCw, FileText, CheckCircle2,
     SlidersHorizontal, Sparkles, XCircle, Edit3, ArrowLeft,
     CheckSquare, Square, AlertCircle, Upload, FileCode,
-    Clock, Save, CornerDownLeft, Info, X
+    CornerDownLeft, Info, X
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import { useHistory } from '../../hooks/useHistory';
 import { apiService } from '../../services/apiService';
 import { sessionService } from '../../services/sessionService';
-import { InlineTestSignal, AiGenerationLoader } from '../../components/loading';
+import { caseReviewService } from '../../services/caseReviewService';
+import { AiGenerationLoader } from '../../components/loading';
 import QaCopilotDrawer from '../../components/copilot/QaCopilotDrawer';
 import '../../styles/app/WorkspacePage.css';
 import '../../styles/app/WorkspacePage.session.css';
+
+const DEPTH_TIERS_FALLBACK = [
+    {
+        id: 'Essential',
+        label: 'Essential',
+        description: 'Core happy-path and critical validation scenarios',
+        estCountLabel: '~6–8 tests',
+        estTimeLabel: '~15s run',
+        minCases: 6,
+        maxCases: 8,
+        defaultCategories: ['functional', 'negative'],
+        isRecommended: false
+    },
+    {
+        id: 'Standard',
+        label: 'Standard',
+        description: 'Functional, negative, and edge case coverage',
+        estCountLabel: '~18–24 tests',
+        estTimeLabel: '~45s run',
+        minCases: 18,
+        maxCases: 24,
+        defaultCategories: ['functional', 'negative', 'edge'],
+        isRecommended: true
+    },
+    {
+        id: 'Comprehensive',
+        label: 'Comprehensive',
+        description: 'Deep functional, edge, security vectors, and boundary stress',
+        estCountLabel: '~40–55 tests',
+        estTimeLabel: '~2m run',
+        minCases: 40,
+        maxCases: 55,
+        defaultCategories: ['functional', 'negative', 'edge', 'non_functional', 'security', 'api'],
+        isRecommended: false
+    }
+];
+
+const CANONICAL_CATEGORY_OPTIONS = [
+    { key: 'functional', label: 'Functional' },
+    { key: 'negative', label: 'Negative' },
+    { key: 'edge', label: 'Edge cases' },
+    { key: 'non_functional', label: 'Non-functional' },
+    { key: 'security', label: 'Security' },
+    { key: 'api', label: 'API' }
+];
 
 const QUICK_EXAMPLES = [
     {
@@ -72,28 +118,11 @@ const VAGUE_WORDS = [
     { word: 'flexible', hint: 'Enumerate supported input variations and parameters' }
 ];
 
-const formatTimeAgo = (dateInput) => {
-    if (!dateInput) return 'Recently';
-    const d = new Date(dateInput);
-    if (isNaN(d.getTime())) return 'Recently';
-    const now = new Date();
-    const diffSec = Math.floor((now - d) / 1000);
-    if (diffSec < 60) return 'Just now';
-    const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60) return `${diffMin}m ago`;
-    const diffHour = Math.floor(diffMin / 60);
-    if (diffHour < 24) return `${diffHour}h ago`;
-    const diffDay = Math.floor(diffHour / 24);
-    if (diffDay === 1) return 'Yesterday';
-    if (diffDay < 7) return `${diffDay}d ago`;
-    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-};
-
 const WorkspacePage = () => {
     const { sessionId: routeSessionId } = useParams();
     const navigate = useNavigate();
     const { isAuthenticated, canGenerateAsGuest, incrementGuestUsage } = useAuth();
-    const { history, saveToHistory, loadHistory: refreshSidebarHistory } = useHistory();
+    const { loadHistory: refreshSidebarHistory } = useHistory();
 
     // ─── 4-STAGE PIPELINE STATE ───
     // 'requirement' | 'analyze' | 'generating' | 'review'
@@ -125,44 +154,47 @@ const WorkspacePage = () => {
         language: globalSettings?.language || 'english'
     }));
 
-    // Test Suite Includes (selectable categories) initialized from global user preferences
+    // Shared Coverage Depth Tiers loaded from GET /api/v1/config/depth
+    const [depthTiers, setDepthTiers] = useState(DEPTH_TIERS_FALLBACK);
+
+    // Test Suite Includes (canonical 6 test types)
     const [selectedCategories, setSelectedCategories] = useState(() => ({
         functional: globalSettings?.defaultTestTypes?.functional ?? true,
         negative: globalSettings?.defaultTestTypes?.negative ?? true,
         edge: globalSettings?.defaultTestTypes?.edge ?? true,
-        validation: true,
+        non_functional: false,
         security: globalSettings?.defaultTestTypes?.security ?? false,
-        traceability: true
+        api: false
     }));
 
     // Track whether categories were manually customized vs preset default
     const [isCategoriesCustomized, setIsCategoriesCustomized] = useState(false);
 
-    // Session & Persistence State
+    // Suite & Persistence State (nothing stored in DB until generation succeeds)
     const [currentSessionId, setCurrentSessionId] = useState(routeSessionId || null);
-    const [sessionStatus, setSessionStatus] = useState('Draft');
+    const [sessionStatus, setSessionStatus] = useState(null);
     const [currentVersion, setCurrentVersion] = useState(1);
     const [suiteData, setSuiteData] = useState(null);
     const [isLoadingSession, setIsLoadingSession] = useState(!!routeSessionId);
 
-    // Autosave tracking ('empty' | 'saving' | 'saved' | 'failed')
-    const [saveStatus, setSaveStatus] = useState('empty');
-    const [lastSavedTime, setLastSavedTime] = useState(null);
-    const [saveLabel, setSaveLabel] = useState('Not saved yet');
-    const [hasDraftRestored, setHasDraftRestored] = useState(false);
-
-    // Stage 2: Requirement Analysis State
+    // Stage 2: Requirement Analysis & Opt-in Inferred Proposals
     const [analysisData, setAnalysisData] = useState(null);
+    const [acceptedInferredIds, setAcceptedInferredIds] = useState([]);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-    // Stage 4: Test Case Review State
+    // Stage 3: Live SSE Generation Progress
+    const [activeGenStage, setActiveGenStage] = useState('analyzing');
+    const [confirmedGenStages, setConfirmedGenStages] = useState([]);
+    const [genStageDetails, setGenStageDetails] = useState({});
+
+    // Stage 4: Single Review Data Source State
+    const [reviewData, setReviewData] = useState(null);
     const [reviewedCases, setReviewedCases] = useState([]);
     const [caseReviewStatus, setCaseReviewStatus] = useState({});
     const [editingCaseId, setEditingCaseId] = useState(null);
     const [editForm, setEditForm] = useState({ title: '', expectedResult: '', steps: [] });
     const [activeReviewFilter, setActiveReviewFilter] = useState('all');
     const [regeneratingCaseId, setRegeneratingCaseId] = useState(null);
-    const [isFinalizingSuite, setIsFinalizingSuite] = useState(false);
 
     // Generation loading & error states
     const [isGenerating, setIsGenerating] = useState(false);
@@ -174,9 +206,18 @@ const WorkspacePage = () => {
     const textareaRef = useRef(null);
     const fileInputRef = useRef(null);
     const abortControllerRef = useRef(null);
-    const isInitialMount = useRef(true);
-    const lastSavedData = useRef({ title: '', requirement: '', settings: '' });
-    const maxLength = 3000;
+    const maxLength = 4000;
+
+    // Load shared coverage depth tiers from backend config endpoint
+    useEffect(() => {
+        let mounted = true;
+        apiService.getDepthConfig().then(res => {
+            if (mounted && res?.success && Array.isArray(res.data?.tiers) && res.data.tiers.length > 0) {
+                setDepthTiers(res.data.tiers);
+            }
+        }).catch(() => {});
+        return () => { mounted = false; };
+    }, []);
 
     // Teardown abort controller
     useEffect(() => {
@@ -188,48 +229,17 @@ const WorkspacePage = () => {
         };
     }, []);
 
-    // Warn on unsaved changes before leaving
+    // Warn before leaving during active generation
     useEffect(() => {
         const handleBeforeUnload = (e) => {
-            if (requirement.trim().length > 15 && saveStatus === 'saving') {
+            if (isGenerating) {
                 e.preventDefault();
                 e.returnValue = '';
             }
         };
         window.addEventListener('beforeunload', handleBeforeUnload);
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-    }, [requirement, saveStatus]);
-
-    // Live "Saved Xs ago" updater
-    useEffect(() => {
-        if (!requirement.trim()) {
-            setSaveLabel('Not saved yet');
-            setSaveStatus('empty');
-            return;
-        }
-
-        if (saveStatus === 'saving') {
-            setSaveLabel('Saving…');
-            return;
-        }
-
-        if (!lastSavedTime) return;
-
-        const updateLabel = () => {
-            const now = new Date();
-            const sec = Math.floor((now - lastSavedTime) / 1000);
-            if (sec < 5) setSaveLabel('Saved just now');
-            else if (sec < 60) setSaveLabel(`Saved ${sec}s ago`);
-            else {
-                const min = Math.floor(sec / 60);
-                setSaveLabel(`Saved ${min}m ago`);
-            }
-        };
-
-        updateLabel();
-        const interval = setInterval(updateLabel, 5000);
-        return () => clearInterval(interval);
-    }, [lastSavedTime, saveStatus, requirement]);
+    }, [isGenerating]);
 
     // Auto-derive Requirement ID if not manually edited
     useEffect(() => {
@@ -237,46 +247,28 @@ const WorkspacePage = () => {
             if (requirementTitle.trim()) {
                 const clean = requirementTitle.trim().replace(/[^a-zA-Z0-9\s]/g, '');
                 const words = clean.split(/\s+/).filter(Boolean).slice(0, 2);
-                const prefix = words.map(w => w.slice(0, 4).toUpperCase()).join('-');
-                setRequirementId(`REQ-${prefix || 'SPEC'}-001`);
+                const prefix = words.map(w => w.slice(0, 4).toUpperCase()).join('_');
+                setRequirementId(`REQ_${prefix || 'SUITE'}_001`);
             } else if (requirement.trim().length >= 15) {
-                setRequirementId('REQ-SPEC-001');
+                setRequirementId('REQ_SUITE_001');
             }
         }
     }, [requirementTitle, requirement, isIdAutoGenerated]);
 
-    // Auto-update coverage depth & categories alignment
+    // Auto-update coverage depth & categories alignment from shared depth config
     const handleCoverageDepthChange = (depth) => {
         setSettings(prev => ({ ...prev, level: depth }));
         setIsCategoriesCustomized(false);
-        if (depth === 'Essential') {
-            setSelectedCategories({
-                functional: true,
-                negative: false,
-                edge: false,
-                validation: true,
-                security: false,
-                traceability: true
-            });
-        } else if (depth === 'Standard') {
-            setSelectedCategories({
-                functional: true,
-                negative: true,
-                edge: true,
-                validation: true,
-                security: false,
-                traceability: true
-            });
-        } else if (depth === 'Comprehensive') {
-            setSelectedCategories({
-                functional: true,
-                negative: true,
-                edge: true,
-                validation: true,
-                security: true,
-                traceability: true
-            });
-        }
+        const tier = depthTiers.find(t => t.id === depth);
+        const defaults = new Set(tier?.defaultCategories || ['functional', 'negative', 'edge']);
+        setSelectedCategories({
+            functional: defaults.has('functional'),
+            negative: defaults.has('negative'),
+            edge: defaults.has('edge'),
+            non_functional: defaults.has('non_functional'),
+            security: defaults.has('security'),
+            api: defaults.has('api')
+        });
     };
 
     // Toggle individual category
@@ -288,45 +280,52 @@ const WorkspacePage = () => {
         });
     };
 
-    // Load existing session or restore pre-auth draft
+    const hydrateReviewFromServer = useCallback(async (targetSuiteId, fallbackPayload = null) => {
+        if (!targetSuiteId) return;
+        try {
+            const reviewRes = await caseReviewService.getSuiteReview(targetSuiteId);
+            const payload = reviewRes?.data || reviewRes;
+            if (payload && Array.isArray(payload.cases)) {
+                setReviewData(payload);
+                setReviewedCases(payload.cases);
+                const statusMap = {};
+                payload.cases.forEach(c => {
+                    const appr = String(c.approval_status || c.approvalStatus || 'pending').toLowerCase();
+                    statusMap[c.id] = appr === 'approved' ? 'approved' : appr === 'rejected' ? 'rejected' : 'pending';
+                });
+                setCaseReviewStatus(statusMap);
+                return payload;
+            }
+        } catch {
+            // Fall back to generation response only if review fetch fails
+        }
+        if (fallbackPayload) {
+            const fallbackCases = [
+                ...(fallbackPayload.testCases || []),
+                ...(fallbackPayload.functional || []),
+                ...(fallbackPayload.negative || []),
+                ...(fallbackPayload.edge || []),
+                ...(fallbackPayload.nonFunctional || []),
+                ...(fallbackPayload.security || []),
+                ...(fallbackPayload.apiChecklist || fallbackPayload.api || [])
+            ];
+            const deduped = Array.from(new Map(fallbackCases.map(c => [c.id, c])).values());
+            setReviewedCases(deduped);
+            const statusMap = {};
+            deduped.forEach(c => { statusMap[c.id] = 'pending'; });
+            setCaseReviewStatus(statusMap);
+        }
+        return null;
+    }, []);
+
+    // Load existing committed suite by routeSessionId (never restore drafts)
     useEffect(() => {
         if (!routeSessionId) {
             setCurrentSessionId(null);
-            setSessionStatus('Draft');
+            setSessionStatus(null);
             setSuiteData(null);
+            setReviewData(null);
             setIsLoadingSession(false);
-
-            // Check localStorage for offline draft
-            try {
-                const localDraft = localStorage.getItem('testnexa_workspace_draft');
-                if (localDraft) {
-                    const parsed = JSON.parse(localDraft);
-                    if (parsed.requirement && parsed.requirement.trim()) {
-                        setRequirement(parsed.requirement || '');
-                        setRequirementTitle(parsed.title || '');
-                        setRequirementId(parsed.reqId || '');
-                        setIsIdAutoGenerated(false);
-                        if (parsed.acceptanceCriteria) {
-                            setAcceptanceCriteria(parsed.acceptanceCriteria);
-                            setShowCriteriaField(true);
-                        }
-                        if (parsed.additionalContext) {
-                            setAdditionalContext(parsed.additionalContext);
-                            setShowContextField(true);
-                        }
-                        if (parsed.settings) {
-                            setSettings(parsed.settings);
-                        }
-                        if (parsed.selectedCategories) {
-                            setSelectedCategories(parsed.selectedCategories);
-                        }
-                        setHasDraftRestored(true);
-                        setSaveStatus('saved');
-                        setLastSavedTime(new Date(parsed.savedAt || Date.now()));
-                    }
-                }
-            } catch (e) {}
-
             return;
         }
 
@@ -337,9 +336,10 @@ const WorkspacePage = () => {
                 const res = await sessionService.get(routeSessionId);
                 if (res.success && res.data) {
                     const session = res.data;
-                    setCurrentSessionId(session._id);
+                    const resolvedId = session.id || session._id || routeSessionId;
+                    setCurrentSessionId(resolvedId);
                     setRequirementTitle(session.title === 'Untitled Session' ? '' : (session.title || ''));
-                    setSessionStatus(session.status || 'Draft');
+                    setSessionStatus(session.status || 'active');
                     setCurrentVersion(session.currentVersion || 1);
                     setRequirement(session.requirement || '');
                     setSettings({
@@ -349,31 +349,14 @@ const WorkspacePage = () => {
                     });
                     setSuiteData(session.suiteData || null);
 
-                    const isGenerated = session.status === 'Generated' || session.status === 'NeedsReview' || session.status === 'Approved' || (session.summary && session.summary.total > 0) || !!session.suiteData;
                     const isExplicitEdit = new URLSearchParams(window.location.search).get('edit') === 'true';
-
-                    if (isGenerated && !isExplicitEdit) {
-                        const rawCases = [
-                            ...(session.suiteData?.functional || []),
-                            ...(session.suiteData?.negative || []),
-                            ...(session.suiteData?.edge || []),
-                            ...(session.suiteData?.security || []),
-                            ...(session.suiteData?.apiChecklist || session.suiteData?.api || [])
-                        ];
-                        setReviewedCases(rawCases);
+                    if (!isExplicitEdit) {
+                        await hydrateReviewFromServer(resolvedId, session.suiteData);
                         setWorkflowStage('review');
                     }
-
-                    lastSavedData.current = {
-                        title: session.title || '',
-                        requirement: session.requirement || '',
-                        settings: JSON.stringify({ type: session.context || 'web', level: session.depth || 'Standard' })
-                    };
-                    setSaveStatus('saved');
-                    setLastSavedTime(new Date(session.updatedAt || Date.now()));
                 }
             } catch (err) {
-                console.error('Failed to load session:', err);
+                console.error('Failed to load test suite:', err);
                 setError('Could not load test suite. It may have been deleted.');
             } finally {
                 setIsLoadingSession(false);
@@ -381,88 +364,12 @@ const WorkspacePage = () => {
         };
 
         fetchSession();
-    }, [routeSessionId, navigate]);
-
-    // Debounced Auto-Save Draft
-    useEffect(() => {
-        if (isInitialMount.current) {
-            isInitialMount.current = false;
-            return;
-        }
-
-        if (workflowStage !== 'requirement') return;
-
-        if (!requirement.trim() && !requirementTitle.trim()) {
-            setSaveStatus('empty');
-            return;
-        }
-
-        // Cache in localStorage for immediate offline recovery
-        try {
-            localStorage.setItem('testnexa_workspace_draft', JSON.stringify({
-                title: requirementTitle,
-                reqId: requirementId,
-                requirement,
-                acceptanceCriteria,
-                additionalContext,
-                settings,
-                selectedCategories,
-                savedAt: new Date().toISOString()
-            }));
-        } catch (e) {}
-
-        // Stateless client-side auto-save: persist draft strictly to localStorage (never backend database)
-        if (isLoadingSession || isGenerating) return;
-
-        const currentSettingsStr = JSON.stringify({ type: settings.type, level: settings.level });
-        if (
-            requirement === lastSavedData.current.requirement &&
-            requirementTitle === lastSavedData.current.title &&
-            currentSettingsStr === lastSavedData.current.settings
-        ) {
-            return;
-        }
-
-        const timer = setTimeout(() => {
-            try {
-                lastSavedData.current = { title: requirementTitle, requirement, settings: currentSettingsStr };
-                setSaveStatus('saved');
-                setLastSavedTime(new Date());
-            } catch (saveErr) {
-                console.warn('Local draft cache error:', saveErr);
-                setSaveStatus('failed');
-            }
-        }, 1000);
-
-        return () => clearTimeout(timer);
-    }, [requirementTitle, requirementId, requirement, acceptanceCriteria, additionalContext, settings, selectedCategories, isLoadingSession, isGenerating, workflowStage]);
-
-    // Manual Save Draft Action: strictly local-only persistence
-    const handleManualSaveDraft = () => {
-        if (!requirement.trim()) return;
-        setSaveStatus('saving');
-        try {
-            localStorage.setItem('testnexa_workspace_draft', JSON.stringify({
-                title: requirementTitle,
-                reqId: requirementId,
-                requirement,
-                acceptanceCriteria,
-                additionalContext,
-                settings,
-                selectedCategories,
-                savedAt: new Date().toISOString()
-            }));
-            setSaveStatus('saved');
-            setLastSavedTime(new Date());
-        } catch (e) {
-            setSaveStatus('failed');
-        }
-    };
+    }, [routeSessionId, hydrateReviewFromServer]);
 
     // Quick Examples Selection
     const handleSelectExample = (example) => {
         setRequirementTitle(example.title);
-        setRequirementId(example.reqId || 'REQ-AUTH-001');
+        setRequirementId((example.reqId || 'REQ_AUTH_001').replace(/-/g, '_'));
         setIsIdAutoGenerated(false);
         setRequirement(example.description);
         if (example.acceptanceCriteria) {
@@ -474,24 +381,6 @@ const WorkspacePage = () => {
             setShowContextField(true);
         }
         if (textareaRef.current) textareaRef.current.focus();
-    };
-
-    // Discard / Reset Draft
-    const handleDiscardDraft = () => {
-        try {
-            localStorage.removeItem('testnexa_workspace_draft');
-        } catch (e) {}
-        setRequirement('');
-        setRequirementTitle('');
-        setRequirementId('');
-        setIsIdAutoGenerated(true);
-        setAcceptanceCriteria('');
-        setAdditionalContext('');
-        setShowCriteriaField(false);
-        setShowContextField(false);
-        setHasDraftRestored(false);
-        setSaveStatus('empty');
-        setSaveLabel('Not saved yet');
     };
 
     // Paste from clipboard
@@ -560,6 +449,7 @@ const WorkspacePage = () => {
 
             if (res.success && res.data) {
                 setAnalysisData(res.data);
+                setAcceptedInferredIds([]);
                 if (!requirementTitle && res.data.feature) {
                     setRequirementTitle(res.data.feature);
                 }
@@ -574,7 +464,7 @@ const WorkspacePage = () => {
         }
     }, [requirement, acceptanceCriteria, additionalContext, settings, requirementTitle]);
 
-    // ─── STAGE 3: GENERATE TEST SUITE ───
+    // ─── STAGE 3: GENERATE TEST SUITE (SINGLE TRANSACTION + SSE PROGRESS) ───
     const handleGenerate = async () => {
         if (!requirement.trim() || isGenerating || requirement.trim().length < 15) return;
 
@@ -586,10 +476,15 @@ const WorkspacePage = () => {
             incrementGuestUsage();
         }
 
+        setActiveGenStage('analyzing');
+        setConfirmedGenStages([]);
+        setGenStageDetails({});
         setWorkflowStage('generating');
         setIsGenerating(true);
         setError(null);
         abortControllerRef.current = new AbortController();
+
+        const stageOrder = ['analyzing', 'scenarios', 'edge_cases', 'mapping', 'repair', 'saving'];
 
         try {
             const resolvedTitle = requirementTitle.trim() ||
@@ -602,46 +497,35 @@ const WorkspacePage = () => {
             const genIdempotencyKey = `gen_idem_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
             const result = await apiService.generateTestSuite(requirement, {
                 idempotencyKey: genIdempotencyKey,
+                title: resolvedTitle,
                 ...settings,
                 requirementId: requirementId || undefined,
                 acceptanceCriteria: acceptanceCriteria || undefined,
                 additionalContext: additionalContext || undefined,
                 selectedCategories: enabledCategoriesList,
-                sessionId: currentSessionId,
-                signal: abortControllerRef.current.signal
+                acceptedInferredIds,
+                signal: abortControllerRef.current.signal,
+                onStage: (evt) => {
+                    if (!evt?.stage) return;
+                    const idx = stageOrder.indexOf(evt.stage);
+                    if (idx >= 0) {
+                        setActiveGenStage(evt.stage);
+                        setConfirmedGenStages(stageOrder.slice(0, idx));
+                    }
+                    setGenStageDetails(prev => ({ ...prev, [evt.stage]: evt }));
+                }
             });
 
             const targetSuiteId = result.testSuiteId || result.sessionId || currentSessionId;
-
-            await saveToHistory(result, requirement, settings, targetSuiteId, resolvedTitle);
-            await refreshSidebarHistory();
-
+            if (targetSuiteId) {
+                setCurrentSessionId(targetSuiteId);
+            }
+            setSessionStatus('active');
             setSuiteData(result);
-            setSessionStatus('NeedsReview');
+            setConfirmedGenStages(stageOrder);
 
-            const allCases = [
-                ...(result.functional || []),
-                ...(result.negative || []),
-                ...(result.edge || []),
-                ...(result.security || []),
-                ...(result.apiChecklist || result.api || [])
-            ];
-
-            const filteredCases = allCases.filter(c => {
-                const cat = (c.type || '').toLowerCase();
-                if (cat.includes('neg') && !selectedCategories.negative) return false;
-                if (cat.includes('edge') && !selectedCategories.edge) return false;
-                if (cat.includes('sec') && !selectedCategories.security) return false;
-                return true;
-            });
-
-            setReviewedCases(filteredCases);
-
-            const initialReviewStatus = {};
-            filteredCases.forEach(c => {
-                initialReviewStatus[c.id] = 'unreviewed';
-            });
-            setCaseReviewStatus(initialReviewStatus);
+            await hydrateReviewFromServer(targetSuiteId, result);
+            refreshSidebarHistory().catch(() => {});
 
             setIsGenerating(false);
             setWorkflowStage('review');
@@ -700,18 +584,59 @@ const WorkspacePage = () => {
     }, [workflowStage, requirement, isAnalyzing, handleAnalyze]);
 
     // ─── STAGE 4: REVIEW ACTIONS ───
-    const handleCaseStatusToggle = (caseId, status) => {
+    const handleCaseStatusToggle = async (caseId, targetAction) => {
+        const current = caseReviewStatus[caseId] || 'pending';
+        const tc = reviewedCases.find(c => c.id === caseId);
+        const version = tc?.version ?? 1;
+        const isToggleReset = (current === 'approved' && targetAction === 'approved') || (current === 'rejected' && targetAction === 'rejected');
+
+        // Optimistic update
         setCaseReviewStatus(prev => ({
             ...prev,
-            [caseId]: prev[caseId] === status ? 'unreviewed' : status
+            [caseId]: isToggleReset ? 'pending' : targetAction
         }));
+
+        if (!currentSessionId) return;
+        try {
+            if (isToggleReset) {
+                await caseReviewService.resetApproval(caseId, version);
+            } else if (targetAction === 'approved') {
+                await caseReviewService.approveCase(caseId, version);
+            } else if (targetAction === 'rejected') {
+                const reason = window.prompt('Reason for rejecting this test case (5–500 characters):', 'Scenario does not match requirement criteria.');
+                if (!reason || reason.trim().length < 5) {
+                    setCaseReviewStatus(prev => ({ ...prev, [caseId]: current }));
+                    return;
+                }
+                await caseReviewService.rejectCase(caseId, version, reason);
+            }
+            await hydrateReviewFromServer(currentSessionId);
+        } catch (err) {
+            setCaseReviewStatus(prev => ({ ...prev, [caseId]: current }));
+            setError(err.message || 'Failed to update case approval status.');
+        }
     };
 
-    const handleApproveAll = () => {
-        const next = {};
-        reviewedCases.forEach(c => {
-            next[c.id] = 'approved';
-        });
+    const handleApproveAll = async () => {
+        const pendingIds = reviewedCases
+            .filter(c => (caseReviewStatus[c.id] || 'pending') === 'pending')
+            .map(c => c.id);
+        if (pendingIds.length === 0) return;
+
+        if (currentSessionId) {
+            try {
+                await caseReviewService.approveRemaining(currentSessionId, {
+                    caseIds: pendingIds,
+                    expectedCount: pendingIds.length
+                });
+                await hydrateReviewFromServer(currentSessionId);
+                return;
+            } catch (err) {
+                setError(err.message || 'Failed to approve remaining test cases.');
+            }
+        }
+        const next = { ...caseReviewStatus };
+        pendingIds.forEach(cid => { next[cid] = 'approved'; });
         setCaseReviewStatus(next);
     };
 
@@ -724,7 +649,8 @@ const WorkspacePage = () => {
         });
     };
 
-    const handleSaveEditCase = (caseId) => {
+    const handleSaveEditCase = async (caseId) => {
+        const tc = reviewedCases.find(c => c.id === caseId);
         setReviewedCases(prev => prev.map(c => {
             if (c.id === caseId) {
                 return {
@@ -737,6 +663,19 @@ const WorkspacePage = () => {
             return c;
         }));
         setEditingCaseId(null);
+
+        if (currentSessionId) {
+            try {
+                await caseReviewService.updateCase(caseId, {
+                    title: editForm.title,
+                    expectedResult: editForm.expectedResult,
+                    steps: editForm.steps
+                }, { version: tc?.version ?? 1 });
+                await hydrateReviewFromServer(currentSessionId);
+            } catch (err) {
+                setError(err.message || 'Failed to save test case edits.');
+            }
+        }
     };
 
     const handleRegenerateCase = async (tc) => {
@@ -752,53 +691,19 @@ const WorkspacePage = () => {
             if (res.success && res.data) {
                 const updated = res.data;
                 setReviewedCases(prev => prev.map(c => c.id === tc.id ? { ...c, ...updated } : c));
-                setCaseReviewStatus(prev => ({ ...prev, [tc.id]: 'unreviewed' }));
+                setCaseReviewStatus(prev => ({ ...prev, [tc.id]: 'pending' }));
             }
         } catch (err) {
-            alert(`Failed to regenerate case: ${err.message}`);
+            setError(`Failed to regenerate case: ${err.message}`);
         } finally {
             setRegeneratingCaseId(null);
         }
     };
 
-    const handleFinalizeSuite = async () => {
-        setIsFinalizingSuite(true);
-        try {
-            const approvedList = reviewedCases.filter(c => caseReviewStatus[c.id] !== 'rejected');
-            const targetSuiteId = suiteData?.testSuiteId || suiteData?.sessionId || currentSessionId;
-
-            if (currentSessionId) {
-                await sessionService.update(currentSessionId, {
-                    status: 'Approved',
-                    suiteData: {
-                        ...suiteData,
-                        functional: approvedList.filter(c => (c.type || '').toLowerCase().includes('func')),
-                        negative: approvedList.filter(c => (c.type || '').toLowerCase().includes('neg')),
-                        edge: approvedList.filter(c => (c.type || '').toLowerCase().includes('edge')),
-                        security: approvedList.filter(c => (c.type || '').toLowerCase().includes('sec')),
-                        summary: {
-                            ...suiteData?.summary,
-                            total: approvedList.length
-                        }
-                    }
-                });
-            }
-
-            try { localStorage.removeItem('testnexa_workspace_draft'); } catch (e) {}
-
-            navigate(`/app/test-suites/${targetSuiteId}`, {
-                state: {
-                    suite: suiteData,
-                    prompt: requirement,
-                    settings,
-                    sessionId: targetSuiteId
-                }
-            });
-        } catch (err) {
-            alert(`Failed to finalize test suite: ${err.message}`);
-        } finally {
-            setIsFinalizingSuite(false);
-        }
+    const handleOpenTestSuite = () => {
+        const targetSuiteId = suiteData?.testSuiteId || suiteData?.sessionId || currentSessionId;
+        if (!targetSuiteId) return;
+        navigate(`/app/test-suites/${targetSuiteId}`);
     };
 
     // Live Ambiguity Detection in Description
@@ -835,58 +740,46 @@ const WorkspacePage = () => {
         return Object.values(selectedCategories).filter(Boolean).length;
     }, [selectedCategories]);
 
-    // Filtered review cases
+    // Filtered review cases (respects all canonical types)
     const displayedReviewCases = useMemo(() => {
         if (activeReviewFilter === 'all') return reviewedCases;
         if (activeReviewFilter === 'approved') return reviewedCases.filter(c => caseReviewStatus[c.id] === 'approved');
         if (activeReviewFilter === 'rejected') return reviewedCases.filter(c => caseReviewStatus[c.id] === 'rejected');
-        if (activeReviewFilter === 'unreviewed') return reviewedCases.filter(c => caseReviewStatus[c.id] === 'unreviewed' || !caseReviewStatus[c.id]);
-        return reviewedCases.filter(c => (c.type || '').toLowerCase().includes(activeReviewFilter.toLowerCase()));
+        if (activeReviewFilter === 'pending') return reviewedCases.filter(c => caseReviewStatus[c.id] === 'pending' || !caseReviewStatus[c.id]);
+        return reviewedCases.filter(c => String(c.type || '').toLowerCase().replace(/[\s-]+/g, '_').includes(activeReviewFilter.toLowerCase()));
     }, [reviewedCases, activeReviewFilter, caseReviewStatus]);
 
     const reviewMetrics = useMemo(() => {
+        const srv = reviewData?.metrics;
+        if (srv) {
+            return {
+                total: srv.totalCount ?? srv.total ?? reviewedCases.length,
+                approved: srv.approvedCount ?? srv.approved ?? 0,
+                rejected: srv.rejectedCount ?? srv.rejected ?? 0,
+                pending: srv.pendingCount ?? srv.pending ?? 0,
+                linkedPct: srv.linkedPct ?? 0,
+                uncoveredCount: srv.uncoveredCount ?? srv.uncovered ?? 0
+            };
+        }
         const total = reviewedCases.length;
         const approved = reviewedCases.filter(c => caseReviewStatus[c.id] === 'approved').length;
         const rejected = reviewedCases.filter(c => caseReviewStatus[c.id] === 'rejected').length;
-        const unreviewed = total - (approved + rejected);
-        return { total, approved, rejected, unreviewed };
-    }, [reviewedCases, caseReviewStatus]);
-
-    // De-duplicated recent items
-    const uniqueWorkspaceHistory = useMemo(() => {
-        const seen = new Set();
-        const list = [];
-        (history || []).forEach(item => {
-            const key = (item.title || item.feature || '').trim().toLowerCase() || item.sessionId || item.id;
-            if (key && !seen.has(key)) {
-                seen.add(key);
-                list.push(item);
-            }
-        });
-        return list;
-    }, [history]);
+        const pending = total - (approved + rejected);
+        return { total, approved, rejected, pending, linkedPct: 0, uncoveredCount: 0 };
+    }, [reviewedCases, caseReviewStatus, reviewData]);
 
     return (
         <div className="app-workspace-container">
-            {/* ─── 1. PAGE HEADER (TITLE + DRAFT LEFT, AUTOSAVE STATUS RIGHT) ─── */}
+            {/* ─── 1. PAGE HEADER ─── */}
             <header className="app-workspace-header">
                 <div className="app-workspace-header__title-row">
                     <h1 className="app-workspace-header__title">Create a test suite</h1>
-                    <span className="app-workspace-status-tag draft">Draft</span>
+                    {sessionStatus && (
+                        <span className="app-workspace-status-tag">{sessionStatus === 'active' ? 'Saved' : sessionStatus}</span>
+                    )}
                     {currentVersion > 1 && (
                         <span className="app-workspace-version-tag">v{currentVersion}</span>
                     )}
-                </div>
-
-                {/* Autosave Status Pill */}
-                <div className="app-workspace-header__status">
-                    <div className={`app-workspace-saved-pill ${saveStatus}`}>
-                        {saveStatus === 'saving' && <InlineTestSignal size={12} />}
-                        {saveStatus === 'saved' && <Check size={13} strokeWidth={2.5} />}
-                        {saveStatus === 'failed' && <AlertCircle size={13} />}
-                        {saveStatus === 'empty' && <Clock size={13} />}
-                        <span>{saveLabel}</span>
-                    </div>
                 </div>
             </header>
 
@@ -998,30 +891,18 @@ const WorkspacePage = () => {
                 </div>
             )}
 
-            {/* Restored Draft Alert Banner (Strict B&W) */}
-            {hasDraftRestored && workflowStage === 'requirement' && (
-                <div className="app-workspace-restored-banner" role="status">
-                    <div className="app-workspace-restored-content">
-                        <Sparkles size={15} color="#FFFFFF" />
-                        <span>Restored previous draft from this browser session.</span>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={handleDiscardDraft}
-                        className="app-workspace-btn-discard-draft"
-                    >
-                        Discard draft
-                    </button>
-                </div>
-            )}
-
-            {/* ─── STAGE 3: ASYNCHRONOUS GENERATION EXPERIENCE ─── */}
+            {/* ─── STAGE 3: REAL SSE GENERATION EXPERIENCE ─── */}
             {workflowStage === 'generating' && (
                 <div style={{ margin: '1.5rem 0' }}>
                     <AiGenerationLoader
                         requirement={requirement}
                         title={requirementTitle}
                         settings={settings}
+                        activeStage={activeGenStage}
+                        confirmedStages={confirmedGenStages}
+                        stageDetails={genStageDetails}
+                        error={error}
+                        onRetry={handleGenerate}
                         onCancel={handleCancelGenerate}
                     />
                 </div>
@@ -1045,22 +926,70 @@ const WorkspacePage = () => {
                     </div>
 
                     <div className="app-workspace-analysis-grid">
-                        {/* Extracted Business Rules */}
+                        {/* Extracted Requirements & Direct Source Quotes */}
                         <div className="app-workspace-analysis-card">
                             <span className="app-workspace-analysis-card-title">
-                                <Check size={14} color="#FFFFFF" /> Extracted business rules ({analysisData.businessRules?.length || 0})
+                                <Check size={14} color="#FFFFFF" /> Extracted requirements ({analysisData.extractedRequirements?.length || analysisData.businessRules?.length || 0})
                             </span>
                             <ul className="app-workspace-analysis-list">
-                                {(analysisData.businessRules || []).map((rule, idx) => (
-                                    <li key={idx}>{rule}</li>
-                                ))}
+                                {Array.isArray(analysisData.extractedRequirements) && analysisData.extractedRequirements.length > 0
+                                    ? analysisData.extractedRequirements.map((item, idx) => (
+                                        <li key={item.id || idx}>
+                                            <strong>{item.reqKey || item.title}:</strong> {item.description || item.title}
+                                            {item.sourceQuote && (
+                                                <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)', marginTop: '2px' }}>
+                                                    Quote: &ldquo;{item.sourceQuote}&rdquo;
+                                                </div>
+                                            )}
+                                        </li>
+                                    ))
+                                    : (analysisData.businessRules || []).map((rule, idx) => (
+                                        <li key={idx}>{rule}</li>
+                                    ))}
                             </ul>
+                        </div>
+
+                        {/* Opt-in Inferred Proposals */}
+                        <div className="app-workspace-analysis-card">
+                            <span className="app-workspace-analysis-card-title">
+                                <Info size={14} color="#FFFFFF" /> Suggested inferred requirements (opt-in: {acceptedInferredIds.length}/{analysisData.inferredProposals?.length || 0})
+                            </span>
+                            {Array.isArray(analysisData.inferredProposals) && analysisData.inferredProposals.length > 0 ? (
+                                <ul className="app-workspace-analysis-list" style={{ listStyle: 'none', paddingLeft: 0 }}>
+                                    {analysisData.inferredProposals.map((prop) => {
+                                        const pid = prop.id || prop.reqKey || prop.title;
+                                        const isChecked = acceptedInferredIds.includes(pid);
+                                        return (
+                                            <li key={pid} style={{ marginBottom: '8px' }}>
+                                                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer' }}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isChecked}
+                                                        onChange={() => {
+                                                            setAcceptedInferredIds(prev =>
+                                                                prev.includes(pid) ? prev.filter(x => x !== pid) : [...prev, pid]
+                                                            );
+                                                        }}
+                                                    />
+                                                    <span>
+                                                        <strong>Inferred:</strong> {prop.title || prop.description}
+                                                    </span>
+                                                </label>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            ) : (
+                                <p style={{ fontSize: '0.8rem', color: 'rgba(255, 255, 255, 0.72)', margin: 0 }}>
+                                    No unstated inferred requirements proposed.
+                                </p>
+                            )}
                         </div>
 
                         {/* Ambiguities & Missing Info */}
                         <div className="app-workspace-analysis-card">
                             <span className="app-workspace-analysis-card-title">
-                                <AlertTriangle size={14} color="#FFFFFF" /> Ambiguities & unstated conditions ({analysisData.ambiguities?.length || 0})
+                                <AlertTriangle size={14} color="#FFFFFF" /> Ambiguities &amp; unstated conditions ({analysisData.ambiguities?.length || 0})
                             </span>
                             {analysisData.ambiguities?.length > 0 ? (
                                 <ul className="app-workspace-analysis-list">
@@ -1070,31 +999,22 @@ const WorkspacePage = () => {
                                 </ul>
                             ) : (
                                 <p style={{ fontSize: '0.8rem', color: 'rgba(255, 255, 255, 0.72)', margin: 0 }}>
-                                    ✓ No critical ambiguities detected. Requirement has clear acceptance boundaries.
+                                    No critical ambiguities detected.
                                 </p>
                             )}
                         </div>
 
-                        {/* Grounded Assumptions */}
-                        <div className="app-workspace-analysis-card">
-                            <span className="app-workspace-analysis-card-title">
-                                <FileText size={14} color="#FFFFFF" /> Grounded assumptions
-                            </span>
-                            <ul className="app-workspace-analysis-list">
-                                {(analysisData.missingInformation || []).map((item, idx) => (
-                                    <li key={idx}><strong>Assumption:</strong> {item}</li>
-                                ))}
-                            </ul>
-                        </div>
-
-                        {/* Planned Scope */}
+                        {/* Planned Scope (from shared depth config) */}
                         <div className="app-workspace-analysis-card">
                             <span className="app-workspace-analysis-card-title">
                                 <Layers size={14} color="#FFFFFF" /> Target suite scope
                             </span>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.82rem', color: 'rgba(255, 255, 255, 0.72)' }}>
                                 <div>Platform: <strong style={{ color: '#FFFFFF', textTransform: 'capitalize' }}>{settings.type}</strong></div>
-                                <div>Depth tier: <strong style={{ color: '#FFFFFF' }}>{settings.level}</strong> (~{analysisData.scopeSummary?.estimatedCases || 18} test cases)</div>
+                                <div>
+                                    Depth tier: <strong style={{ color: '#FFFFFF' }}>{settings.level}</strong>{' '}
+                                    ({analysisData.scopeSummary?.estCountLabel || depthTiers.find(t => t.id === settings.level)?.estCountLabel || '~18–24 tests'})
+                                </div>
                                 <div>Active categories: <strong style={{ color: '#FFFFFF' }}>{Object.keys(selectedCategories).filter(k => selectedCategories[k]).join(', ')}</strong></div>
                             </div>
                         </div>
@@ -1142,20 +1062,33 @@ const WorkspacePage = () => {
                             <span className="app-workspace-review-stat-pill">Total: <strong>{reviewMetrics.total}</strong></span>
                             <span className="app-workspace-review-stat-pill">Approved: <strong>{reviewMetrics.approved}</strong></span>
                             <span className="app-workspace-review-stat-pill">Rejected: <strong>{reviewMetrics.rejected}</strong></span>
-                            <span className="app-workspace-review-stat-pill">Unreviewed: <strong>{reviewMetrics.unreviewed}</strong></span>
+                            <span className="app-workspace-review-stat-pill">Pending: <strong>{reviewMetrics.pending}</strong></span>
+                            <span className="app-workspace-review-stat-pill">Linked: <strong>{reviewMetrics.linkedPct}%</strong></span>
                         </div>
                     </div>
 
-                    {/* Filter Tabs */}
+                    {Array.isArray(reviewData?.coverageReport?.uncovered) && reviewData.coverageReport.uncovered.length > 0 && (
+                        <div className="app-workspace-error-banner" role="alert" style={{ marginBottom: '12px' }}>
+                            <AlertTriangle size={16} />
+                            <span>
+                                <strong>{reviewData.coverageReport.uncovered.length} requirement(s) / acceptance criteria have no linked test cases:</strong>{' '}
+                                {reviewData.coverageReport.uncovered.map(u => `${u.reqKey} (${u.title})`).join(', ')}
+                            </span>
+                        </div>
+                    )}
+
+                    {/* Filter Tabs (all canonical types) */}
                     <div className="app-workspace-review-filters">
                         {[
                             { id: 'all', label: `All (${reviewedCases.length})` },
                             { id: 'functional', label: 'Functional' },
                             { id: 'negative', label: 'Negative' },
                             { id: 'edge', label: 'Edge cases' },
+                            { id: 'non_functional', label: 'Non-functional' },
                             { id: 'security', label: 'Security' },
+                            { id: 'api', label: 'API' },
                             { id: 'approved', label: `Approved (${reviewMetrics.approved})` },
-                            { id: 'unreviewed', label: `Unreviewed (${reviewMetrics.unreviewed})` },
+                            { id: 'pending', label: `Pending (${reviewMetrics.pending})` },
                             { id: 'rejected', label: `Rejected (${reviewMetrics.rejected})` }
                         ].map(tab => (
                             <button
@@ -1173,7 +1106,7 @@ const WorkspacePage = () => {
                                 type="button"
                                 className="app-workspace-btn-action"
                                 onClick={handleApproveAll}
-                                title="Mark all unreviewed test cases as approved"
+                                title="Mark all pending test cases as approved"
                             >
                                 <Check size={13} color="#FFFFFF" />
                                 <span>Approve all</span>
@@ -1294,6 +1227,9 @@ const WorkspacePage = () => {
                                                     <div key={sIdx} className="app-workspace-case-step-row">
                                                         <span className="app-workspace-step-idx">{sIdx + 1}.</span>
                                                         <span>{typeof st === 'object' ? (st.action || st.step || '') : String(st)}</span>
+                                                        {typeof st === 'object' && st.data && (
+                                                            <span className="app-workspace-step-expected">Data: <code>{typeof st.data === 'string' ? st.data : JSON.stringify(st.data)}</code></span>
+                                                        )}
                                                         {typeof st === 'object' && st.expected && (
                                                             <span className="app-workspace-step-expected">↳ {st.expected}</span>
                                                         )}
@@ -1305,6 +1241,11 @@ const WorkspacePage = () => {
                                         <div className="app-workspace-case-expected-footer">
                                             <strong>Expected:</strong> {tc.expectedResult || 'Expected acceptance behavior confirmed.'}
                                         </div>
+                                        {tc.rationale && (
+                                            <div className="app-workspace-case-expected-footer" style={{ marginTop: '4px', opacity: 0.85 }}>
+                                                <strong>Rationale:</strong> {tc.rationale}
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             );
@@ -1337,10 +1278,10 @@ const WorkspacePage = () => {
                                 type="button"
                                 className="app-workspace-primary-btn"
                                 style={{ width: 'auto', padding: '0.65rem 1.5rem' }}
-                                onClick={handleFinalizeSuite}
-                                disabled={isFinalizingSuite}
+                                onClick={handleOpenTestSuite}
+                                disabled={!currentSessionId && !suiteData?.testSuiteId}
                             >
-                                <span>{isFinalizingSuite ? 'Creating test suite…' : 'Save & finalize test suite →'}</span>
+                                <span>Open test suite →</span>
                             </button>
                         </div>
                     </div>
@@ -1663,36 +1604,13 @@ const WorkspacePage = () => {
                                 </div>
                             </div>
 
-                            {/* Coverage Depth Cards (Shows Estimated Test Count & Time) */}
+                            {/* Coverage Depth Cards (Loaded from GET /api/v1/config/depth) */}
                             <div className="app-workspace-field">
                                 <div className="app-workspace-field-row">
                                     <label className="app-workspace-field-label">Coverage depth</label>
                                 </div>
                                 <div className="app-workspace-depth-list" role="radiogroup" aria-label="Coverage depth">
-                                    {[
-                                        {
-                                            id: 'Essential',
-                                            label: 'Essential',
-                                            sub: 'Core happy-path and critical validation scenarios',
-                                            estCount: '~6–8 tests',
-                                            estTime: '~15s run'
-                                        },
-                                        {
-                                            id: 'Standard',
-                                            label: 'Standard',
-                                            sub: 'Functional, negative, and edge case coverage',
-                                            estCount: '~18–24 tests',
-                                            estTime: '~45s run',
-                                            isRecommended: true
-                                        },
-                                        {
-                                            id: 'Comprehensive',
-                                            label: 'Comprehensive',
-                                            sub: 'Deep functional, edge, security vectors, and boundary stress',
-                                            estCount: '~40–55 tests',
-                                            estTime: '~2m run'
-                                        }
-                                    ].map(({ id, label, sub, estCount, estTime, isRecommended }) => {
+                                    {depthTiers.map(({ id, label, description, estCountLabel, estTimeLabel, isRecommended }) => {
                                         const isSelected = settings.level === id;
                                         return (
                                             <button
@@ -1716,11 +1634,11 @@ const WorkspacePage = () => {
                                                         <span className="app-workspace-recommended-badge">RECOMMENDED</span>
                                                     )}
                                                 </div>
-                                                <span className="app-workspace-depth-sub">{sub}</span>
+                                                <span className="app-workspace-depth-sub">{description}</span>
                                                 <div className="app-workspace-depth-meta">
-                                                    <span>{estCount}</span>
+                                                    <span>{estCountLabel}</span>
                                                     <span>•</span>
-                                                    <span>{estTime}</span>
+                                                    <span>{estTimeLabel}</span>
                                                 </div>
                                             </button>
                                         );
@@ -1728,7 +1646,7 @@ const WorkspacePage = () => {
                                 </div>
                             </div>
 
-                            {/* Test Suite Includes (With Live Counter & Customized Note) */}
+                            {/* Test Suite Includes (Canonical 6 Test Types) */}
                             <div className="app-workspace-deliverables-compact">
                                 <div className="app-workspace-deliverables-header">
                                     <span className="app-workspace-deliverables-compact-label">Test suite includes</span>
@@ -1745,14 +1663,7 @@ const WorkspacePage = () => {
                                 )}
 
                                 <div className="app-workspace-categories-grid">
-                                    {[
-                                        { key: 'functional', label: 'Functional' },
-                                        { key: 'negative', label: 'Negative' },
-                                        { key: 'edge', label: 'Edge cases' },
-                                        { key: 'validation', label: 'Validation' },
-                                        { key: 'security', label: 'Security vectors' },
-                                        { key: 'traceability', label: 'Traceability' }
-                                    ].map(({ key, label }) => {
+                                    {CANONICAL_CATEGORY_OPTIONS.map(({ key, label }) => {
                                         const isChecked = Boolean(selectedCategories[key]);
                                         return (
                                             <button
@@ -1796,16 +1707,6 @@ const WorkspacePage = () => {
                                 )}
                             </button>
 
-                            <button
-                                type="button"
-                                className="app-workspace-btn-secondary"
-                                onClick={handleManualSaveDraft}
-                                disabled={!requirement.trim()}
-                            >
-                                <Save size={13} />
-                                <span>Save draft</span>
-                            </button>
-
                             {/* Disabled State Reason Text */}
                             {disabledReason && (
                                 <span className="app-workspace-disabled-reason" role="status">
@@ -1827,97 +1728,6 @@ const WorkspacePage = () => {
                         </div>
                     </div>
                 </div>
-            )}
-
-            {/* ─── 5. RECENT WORK SECTION (WITH STATUS CHIPS & DE-DUPLICATION) ─── */}
-            {workflowStage === 'requirement' && !isGenerating && (
-                <section className="app-workspace-recent-section" aria-labelledby="recent-work-heading">
-                    <div className="app-workspace-recent-header">
-                        <span id="recent-work-heading" className="app-workspace-recent-label">Recent work</span>
-                        {uniqueWorkspaceHistory.length > 0 && (
-                            <NavLink to="/app/history" className="app-workspace-recent-link">
-                                View all history →
-                            </NavLink>
-                        )}
-                    </div>
-
-                    {uniqueWorkspaceHistory.length === 0 ? (
-                        <div className="app-workspace-recent-empty">
-                            No previous test suites yet. Formulate your specification above to generate your first suite.
-                        </div>
-                    ) : (
-                        <div className="app-workspace-recent-grid">
-                            {uniqueWorkspaceHistory.slice(0, 4).map((item) => {
-                                const testCount = item.totalCases || (item.suite ? (
-                                    (item.suite.functional?.length || 0) +
-                                    (item.suite.negative?.length || 0) +
-                                    (item.suite.edge?.length || 0) +
-                                    (item.suite.security?.length || 0) +
-                                    (item.suite.nonFunctional?.length || 0)
-                                ) : (item.summary?.total || 0));
-
-                                const coverage = item.quality?.coverageConfidence
-                                    ? `${item.quality.coverageConfidence}% coverage`
-                                    : item.summary?.requirementCoverage || (testCount > 0 ? 'Verified lineage' : 'Lineage pending');
-
-                                const reqCode = `REQ-${(item.sessionId || item.id || '001').slice(-3).toUpperCase()}`;
-                                const platformLabel = (item.context || item.settings?.type || 'web').toUpperCase();
-                                const isDraft = item.status === 'Draft' || !item.suite;
-                                const isFailed = item.status === 'Failed';
-
-                                return (
-                                    <NavLink
-                                        key={item.sessionId || item.id}
-                                        to={isDraft ? `/app/workspace/${item.sessionId || item.id}` : `/app/test-suites/${item.sessionId || item.id}`}
-                                        className="app-workspace-recent-card"
-                                    >
-                                        {/* Line 1: Title */}
-                                        <div className="app-workspace-recent-card-row1">
-                                            <span className="app-workspace-recent-card-title" title={item.title || item.feature || 'Untitled Suite'}>
-                                                {item.title || item.feature || 'Untitled Suite'}
-                                            </span>
-                                        </div>
-
-                                        {/* Line 2: Badges */}
-                                        <div className="app-workspace-recent-card-row2">
-                                            <span className="app-workspace-recent-tag">{platformLabel}</span>
-                                            <span className="app-workspace-recent-tag">{reqCode}</span>
-                                            {isFailed ? (
-                                                <span className="app-workspace-status-pill is-failed">
-                                                    <X size={10} strokeWidth={2.5} /> Failed
-                                                </span>
-                                            ) : isDraft ? (
-                                                <span className="app-workspace-status-pill is-draft">
-                                                    Draft
-                                                </span>
-                                            ) : (
-                                                <span className="app-workspace-status-pill is-complete">
-                                                    <Check size={10} strokeWidth={2.5} /> Complete
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        {/* Line 3: Fixed 3-column row with small labels above values */}
-                                        <div className="app-workspace-recent-stats-row">
-                                            <div className="app-workspace-recent-stat-col">
-                                                <span className="app-workspace-recent-stat-label">TEST CASES</span>
-                                                <span className="app-workspace-recent-stat-val">{testCount}</span>
-                                            </div>
-                                            <div className="app-workspace-recent-stat-col">
-                                                <span className="app-workspace-recent-stat-label">COVERAGE</span>
-                                                <span className="app-workspace-recent-stat-val">{coverage}</span>
-                                            </div>
-                                            <div className="app-workspace-recent-stat-col">
-                                                <span className="app-workspace-recent-stat-label">UPDATED</span>
-                                                <span className="app-workspace-recent-stat-val">{formatTimeAgo(item.date || item.updatedAt)}</span>
-                                            </div>
-                                        </div>
-                                    </NavLink>
-                                );
-                            })}
-                        </div>
-                    )}
-                </section>
             )}
 
             {/* ─── 6. CONTEXTUAL FLOATING QA COPILOT ─── */}

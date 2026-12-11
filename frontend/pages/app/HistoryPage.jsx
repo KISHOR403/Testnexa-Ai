@@ -70,7 +70,7 @@ const HistoryPage = () => {
 
     // Filters & Sorting
     const [search, setSearch] = useState('');
-    const [statusFilter, setStatusFilter] = useState('active'); // 'active' (Draft + Generated), 'all', 'Draft', 'Generated', 'Archived'
+    const [statusFilter, setStatusFilter] = useState('active'); // 'active', 'all', 'Generated', 'Archived'
     const [contextFilter, setContextFilter] = useState('all');
     const [sortBy, setSortBy] = useState('updatedAt');
 
@@ -90,7 +90,7 @@ const HistoryPage = () => {
                 limit: 100,
                 sort: sortBy
             };
-            if (statusFilter === 'Draft' || statusFilter === 'Generated' || statusFilter === 'Archived') {
+            if (statusFilter === 'Generated' || statusFilter === 'Archived') {
                 query.status = statusFilter;
             } else if (statusFilter === 'all') {
                 query.status = 'all';
@@ -257,13 +257,6 @@ const HistoryPage = () => {
                     </button>
                     <button
                         type="button"
-                        className={`tn-history-tab ${statusFilter === 'Draft' ? 'active' : ''}`}
-                        onClick={() => setStatusFilter('Draft')}
-                    >
-                        Drafts
-                    </button>
-                    <button
-                        type="button"
                         className={`tn-history-tab ${statusFilter === 'Archived' ? 'active' : ''}`}
                         onClick={() => setStatusFilter('Archived')}
                     >
@@ -412,8 +405,8 @@ const HistoryPage = () => {
                                         </div>
 
                                         <div className="tn-history-card-badges">
-                                            <span className={`tn-history-status-pill ${session.status?.toLowerCase()}`}>
-                                                {session.status || 'Draft'}
+                                            <span className={`tn-history-status-pill ${(session.status || 'active').toLowerCase()}`}>
+                                                {session.status || 'Active'}
                                             </span>
                                             <span className="tn-history-context-pill">
                                                 {session.context?.toUpperCase() || 'WEB'}
@@ -425,7 +418,7 @@ const HistoryPage = () => {
                                     <p className="tn-history-card-requirement">
                                         {session.requirement
                                             ? session.requirement
-                                            : <span className="tn-history-empty-req">No requirement entered yet (Draft)</span>}
+                                            : <span className="tn-history-empty-req">No requirement summary recorded</span>}
                                     </p>
 
                                     {/* Metrics / Metadata Row */}

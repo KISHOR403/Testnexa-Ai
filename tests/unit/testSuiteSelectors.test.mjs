@@ -97,12 +97,12 @@ describe('Test Suite Selector Utilities & Consistency', () => {
     const normalizedSuites = mockRawRecords.map(r => normalizeSuite(r, mockRuns));
 
     describe('computeSuiteMetrics agreement with rows', () => {
-        it('calculates metrics from a single source of truth that match suite rows', () => {
+        it('calculates metrics from a single source of truth that match suite rows (no Draft status)', () => {
             const metrics = computeSuiteMetrics(normalizedSuites);
 
             assert.equal(metrics.all, 4, 'Total suites should equal 4');
-            assert.equal(metrics.active, 2, 'Active suites should equal 2 (excluding draft and archived)');
-            assert.equal(metrics.draft, 1, 'Draft suites should equal 1');
+            assert.equal(metrics.active, 3, 'All non-archived suites normalize to Active (no Draft suites)');
+            assert.equal(metrics.draft, undefined, 'Draft bucket must not exist');
             assert.equal(metrics.archived, 1, 'Archived suites should equal 1');
             assert.equal(metrics.cases, 7, 'Total test cases across all suites should equal 7 (3+2+1+1)');
             assert.equal(metrics.approved, 4, 'Approved cases across all suites should equal 4');
@@ -113,7 +113,7 @@ describe('Test Suite Selector Utilities & Consistency', () => {
     describe('filterAndSortSuites', () => {
         it('filters by status correctly and agrees with metrics', () => {
             const activeOnly = filterAndSortSuites(normalizedSuites, { statusFilter: 'active' });
-            assert.equal(activeOnly.length, 2);
+            assert.equal(activeOnly.length, 3);
             assert.ok(activeOnly.every(s => s.status === 'Active' && !s.archived));
 
             const archivedOnly = filterAndSortSuites(normalizedSuites, { statusFilter: 'archived' });

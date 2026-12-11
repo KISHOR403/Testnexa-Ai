@@ -224,6 +224,21 @@ export const caseReviewService = {
 
 
     /**
+     * Single canonical review data source for Wizard Review & Suite Detail
+     */
+    getSuiteReview: async (suiteId, shareToken = null) => {
+        const query = shareToken ? `?token=${encodeURIComponent(shareToken)}` : '';
+        const extra = shareToken ? { 'X-Share-Token': shareToken } : {};
+        const response = await fetch(`${API_BASE_URL}/suites/${encodeURIComponent(suiteId)}/review${query}`, {
+            method: 'GET',
+            headers: getHeaders(extra),
+            credentials: 'include'
+        });
+        const res = await handleResponse(response);
+        return res.data;
+    },
+
+    /**
      * List suite requirements with canonical counts
      */
     getSuiteRequirements: async (suiteId) => {

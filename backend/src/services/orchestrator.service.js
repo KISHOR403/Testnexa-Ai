@@ -15,6 +15,15 @@ const personaMetadataEnhancer = require('./persona-metadata.service');
 const personaMessagingAdapter = require('./persona-messaging.service');
 const personaSafetyValidator = require('./persona-safety.service');
 const { validateAndRepairTestCase } = require('../utils/testCaseManagement.validation');
+const { resolveDepthConfig, CANONICAL_TEST_TYPES } = require('../../config/depth');
+const {
+    deriveSuiteSlug,
+    normalizeSelectedTypes,
+    filterCasesBySelectedTypes,
+    compileRequirementsAndCriteria,
+    enforceTestCaseContract,
+    evaluateCoverageAndDepth
+} = require('./generationContract.service');
 const logger = require('../utils/logger');
 
 class TwoStepOrchestrator {
@@ -25,40 +34,108 @@ class TwoStepOrchestrator {
      * @returns {Object} Complete test suite with metadata
      */
     async generateTestCases(requirement, config = {}) {
+        const emitStage = async (stage, counts = {}) => {
+            if (typeof config.onStage === 'function') {
+                await config.onStage({
+                    stage,
+                    timestamp: new Date().toISOString(),
+                    counts
+                });
+            }
+        };
+
+        const checkAborted = () => {
+            if (config.signal?.aborted) {
+                const err = new Error(config.signal.reason?.message || 'Generation aborted');
+                err.name = 'AbortError';
+                err.statusCode = 499;
+                throw err;
+            }
+        };
+
         try {
+            checkAborted();
             const persona = config.userPersona || 'default';
-            logger.info('Starting fast single-pass test generation', { persona });
+            const depthConfig = resolveDepthConfig(config.detailLevel || config.depth || 'medium');
+            const allowedTypes = normalizeSelectedTypes(config.selectedCategories, config.testFocus || 'mixed');
+            const suiteSlug = deriveSuiteSlug(config.title || requirement.split(/[.!?\n]/)[0], 'SUITE');
 
-            // FAST PATH: Single combined AI call for understanding + test generation
-            logger.info('Combined phase: Understanding + Generating test cases');
-            const combinedPrompt = this.buildCombinedPrompt(requirement, config);
+            const fullRequirementText = [
+                requirement.trim(),
+                config.acceptanceCriteria ? `\n\nAcceptance Criteria:\n${String(config.acceptanceCriteria).trim()}` : '',
+                config.additionalContext ? `\n\nAdditional Context:\n${String(config.additionalContext).trim()}` : ''
+            ].join('');
 
-            // Adapt prompt for persona
+            // Preliminary requirement + criteria compilation for analyzing stage telemetry
+            const preCompiled = compileRequirementsAndCriteria({
+                requirement,
+                acceptanceCriteria: config.acceptanceCriteria || '',
+                additionalContext: config.additionalContext || '',
+                aiRequirements: config.analyzedRequirements || [],
+                suiteSlug,
+                acceptedInferredIds: config.acceptedInferredIds || []
+            });
+
+            await emitStage('analyzing', {
+                requirements: preCompiled.activeRequirements.length,
+                criteria: preCompiled.activeRequirements.filter(r => r.isAcceptanceCriterion).length,
+                selectedTypes: allowedTypes.length
+            });
+
+            logger.info('Starting generation pipeline', {
+                persona,
+                depth: depthConfig.id,
+                selectedTypesCount: allowedTypes.length
+            });
+
+            await emitStage('scenarios', {
+                requestedMin: depthConfig.minCases,
+                requestedMax: depthConfig.maxCases,
+                target: depthConfig.targetCases
+            });
+
+            const combinedPrompt = this.buildCombinedPrompt(fullRequirementText, {
+                ...config,
+                detailLevel: depthConfig.detailLevel,
+                depthConfig,
+                allowedTypes,
+                suiteSlug,
+                precompiledRequirements: preCompiled.activeRequirements
+            });
+
             const adaptedPrompt = personaPromptAdapter.adaptPrompt(combinedPrompt, persona);
 
             let combinedResult;
             try {
+                checkAborted();
                 const response = await callAI(adaptedPrompt, {
                     temperature: 0.2,
-                    maxTokens: 65536
+                    maxTokens: 65536,
+                    signal: config.signal
                 });
 
                 combinedResult = this.parseAIResponse(response);
             } catch (aiError) {
-                logger.warn('AI call failed, using fallback generation:', aiError.message);
-
-                // Check if it's a rate limit error — re-throw those
+                if (aiError.name === 'AbortError' || config.signal?.aborted) {
+                    throw aiError;
+                }
                 if (aiError.statusCode === 429 || aiError.message.includes('429') || aiError.message.includes('RESOURCE_EXHAUSTED')) {
                     throw aiError;
                 }
-
-                // For other AI errors, generate fallback test cases
-                combinedResult = this.generateFallbackTestCases(requirement, config);
+                logger.warn('AI call failed; generating grounded fallback suite', { statusCode: aiError.statusCode || 500 });
+                combinedResult = this.generateFallbackTestCases(requirement, {
+                    ...config,
+                    allowedTypes,
+                    depthConfig,
+                    activeRequirements: preCompiled.activeRequirements,
+                    suiteSlug
+                });
             }
 
-            // Extract understanding from combined result
+            checkAborted();
+
             const understanding = {
-                feature: combinedResult.feature || 'Unnamed feature',
+                feature: combinedResult.feature || config.title || 'Unnamed feature',
                 business_rules: combinedResult.business_rules || [],
                 rules: combinedResult.business_rules || [],
                 inputs: combinedResult.inputs || [],
@@ -69,54 +146,258 @@ class TwoStepOrchestrator {
                 missing_information: combinedResult.missing_information || []
             };
 
-            // Validate understanding
             const validated = this.validateUnderstanding(understanding);
-
-            // Calculate ambiguity score (local, no AI call)
-            logger.info('Analyzing ambiguity');
             const ambiguityAnalysis = ambiguityAnalyzer.calculateAmbiguityScore(validated);
-
-            // Detect domain (local, no AI call)
-            logger.info('Detecting domain');
             const detectedDomains = domainDetector.detect(validated);
+            const enhancedUnderstanding = domainDetector.applyDomainRules(validated, detectedDomains);
 
-            // Apply domain-specific rules
-            const enhancedUnderstanding = domainDetector.applyDomainRules(
-                validated,
-                detectedDomains
-            );
+            const finalSlug = deriveSuiteSlug(config.title || understanding.feature, suiteSlug);
+            const compiledReqs = compileRequirementsAndCriteria({
+                requirement,
+                acceptanceCriteria: config.acceptanceCriteria || '',
+                additionalContext: config.additionalContext || '',
+                aiRequirements: [
+                    ...(Array.isArray(config.analyzedRequirements) ? config.analyzedRequirements : []),
+                    ...(Array.isArray(combinedResult.requirements) ? combinedResult.requirements : [])
+                ],
+                suiteSlug: finalSlug,
+                acceptedInferredIds: config.acceptedInferredIds || []
+            });
 
-            // Use test cases from the combined result
-            const extractedReqs = combinedResult.requirements && Array.isArray(combinedResult.requirements) && combinedResult.requirements.length > 0
-                ? combinedResult.requirements
-                : this.extractStructuredRequirementsFromInput(requirement);
+            const collectPool = (src) => [
+                ...(Array.isArray(src.functional) ? src.functional.map(c => ({ ...c, _bucket: 'functional' })) : []),
+                ...(Array.isArray(src.negative) ? src.negative.map(c => ({ ...c, _bucket: 'negative' })) : []),
+                ...(Array.isArray(src.edge) ? src.edge.map(c => ({ ...c, _bucket: 'edge' })) : []),
+                ...(Array.isArray(src.security) ? src.security.map(c => ({ ...c, _bucket: 'security' })) : []),
+                ...(Array.isArray(src.apiChecklist) ? src.apiChecklist.map(c => ({ ...c, _bucket: 'api' })) : []),
+                ...(Array.isArray(src.api) ? src.api.map(c => ({ ...c, _bucket: 'api' })) : []),
+                ...(Array.isArray(src.nonFunctional) ? src.nonFunctional.map(c => ({ ...c, _bucket: 'non_functional' })) : []),
+                ...(Array.isArray(src.cases) ? src.cases : []),
+                ...(Array.isArray(src.testCases) ? src.testCases : [])
+            ];
 
-            const testCases = {
+            let rawPool = collectPool(combinedResult);
+            let { kept: filteredPool, droppedCount, droppedByType } = filterCasesBySelectedTypes(rawPool, allowedTypes);
+
+            await emitStage('edge_cases', {
+                rawGenerated: rawPool.length,
+                keptAfterTypeFilter: filteredPool.length,
+                droppedCount
+            });
+
+            // Enforce contract (canonical req IDs, priority/severity, step data placeholders, rationale)
+            const typeCounters = {};
+            const normalizePool = (pool) => {
+                const seenIds = new Set();
+                const normalized = [];
+                for (const rawCase of pool) {
+                    const cType = rawCase.canonicalType || 'functional';
+                    typeCounters[cType] = (typeCounters[cType] || 0) + 1;
+                    const contracted = enforceTestCaseContract(rawCase, {
+                        suiteSlug: finalSlug,
+                        index: typeCounters[cType],
+                        activeRequirements: compiledReqs.activeRequirements,
+                        legacyKeyMap: compiledReqs.legacyKeyMap
+                    });
+                    if (!seenIds.has(contracted.id)) {
+                        seenIds.add(contracted.id);
+                        normalized.push(contracted);
+                    }
+                }
+                return normalized;
+            };
+
+            let enforcedCases = normalizePool(filteredPool);
+            let evalResult = evaluateCoverageAndDepth({
+                cases: enforcedCases,
+                activeRequirements: compiledReqs.activeRequirements,
+                detailLevel: depthConfig.detailLevel
+            });
+
+            await emitStage('mapping', {
+                requirements: compiledReqs.activeRequirements.length,
+                linked: evalResult.coverageReport.linkedRequirements,
+                uncovered: evalResult.coverageReport.uncoveredCount
+            });
+
+            // Coverage Guard + Depth Repair (cap 2 passes total)
+            let repairPassesUsed = 0;
+            let addedByRepair = 0;
+
+            // Pass 1: Coverage repair if any requirements or acceptance criteria are uncovered
+            if (evalResult.coverageReport.uncovered.length > 0 && repairPassesUsed < depthConfig.maxRepairPasses) {
+                checkAborted();
+                repairPassesUsed++;
+                try {
+                    const repairPrompt = this.buildRepairPrompt({
+                        requirement: fullRequirementText,
+                        uncoveredRequirements: evalResult.coverageReport.uncovered,
+                        allowedTypes,
+                        targetAddCount: Math.max(
+                            evalResult.coverageReport.uncovered.length,
+                            Math.max(0, depthConfig.minCases - enforcedCases.length)
+                        ),
+                        existingTitles: enforcedCases.map(c => c.title),
+                        suiteSlug: finalSlug
+                    });
+                    const repairRes = await callAI(repairPrompt, {
+                        temperature: 0.2,
+                        maxTokens: 16384,
+                        signal: config.signal
+                    });
+                    const parsedRepair = this.parseAIResponse(repairRes);
+                    const repairedRaw = collectPool(parsedRepair);
+                    const repairedFilter = filterCasesBySelectedTypes(repairedRaw, allowedTypes);
+                    droppedCount += repairedFilter.droppedCount;
+                    for (const [k, v] of Object.entries(repairedFilter.droppedByType)) {
+                        droppedByType[k] = (droppedByType[k] || 0) + v;
+                    }
+                    const existingIds = new Set(enforcedCases.map(c => c.id));
+                    for (const rc of repairedFilter.kept) {
+                        const cType = rc.canonicalType || 'functional';
+                        typeCounters[cType] = (typeCounters[cType] || 0) + 1;
+                        const contracted = enforceTestCaseContract(rc, {
+                            suiteSlug: finalSlug,
+                            index: typeCounters[cType],
+                            activeRequirements: compiledReqs.activeRequirements,
+                            legacyKeyMap: compiledReqs.legacyKeyMap
+                        });
+                        if (!existingIds.has(contracted.id)) {
+                            existingIds.add(contracted.id);
+                            enforcedCases.push(contracted);
+                            addedByRepair++;
+                        }
+                    }
+                } catch (repairErr) {
+                    if (repairErr.name === 'AbortError' || config.signal?.aborted) {
+                        throw repairErr;
+                    }
+                    logger.warn('Coverage repair pass notice', { message: repairErr.message });
+                }
+
+                evalResult = evaluateCoverageAndDepth({
+                    cases: enforcedCases,
+                    activeRequirements: compiledReqs.activeRequirements,
+                    detailLevel: depthConfig.detailLevel
+                });
+            }
+
+            // Pass 2: Depth repair if still below minimum case count
+            while (
+                enforcedCases.length > 0 &&
+                enforcedCases.length < depthConfig.minCases &&
+                repairPassesUsed < depthConfig.maxRepairPasses
+            ) {
+                checkAborted();
+                repairPassesUsed++;
+                const needed = depthConfig.targetCases - enforcedCases.length;
+                try {
+                    const depthPrompt = this.buildRepairPrompt({
+                        requirement: fullRequirementText,
+                        uncoveredRequirements: evalResult.coverageReport.uncovered.length > 0
+                            ? evalResult.coverageReport.uncovered
+                            : compiledReqs.activeRequirements,
+                        allowedTypes,
+                        targetAddCount: Math.max(1, needed),
+                        existingTitles: enforcedCases.map(c => c.title),
+                        suiteSlug: finalSlug
+                    });
+                    const repairRes = await callAI(depthPrompt, {
+                        temperature: 0.3,
+                        maxTokens: 16384,
+                        signal: config.signal
+                    });
+                    const parsedRepair = this.parseAIResponse(repairRes);
+                    const repairedRaw = collectPool(parsedRepair);
+                    const repairedFilter = filterCasesBySelectedTypes(repairedRaw, allowedTypes);
+                    droppedCount += repairedFilter.droppedCount;
+                    const existingIds = new Set(enforcedCases.map(c => c.id));
+                    for (const rc of repairedFilter.kept) {
+                        const cType = rc.canonicalType || 'functional';
+                        typeCounters[cType] = (typeCounters[cType] || 0) + 1;
+                        const contracted = enforceTestCaseContract(rc, {
+                            suiteSlug: finalSlug,
+                            index: typeCounters[cType],
+                            activeRequirements: compiledReqs.activeRequirements,
+                            legacyKeyMap: compiledReqs.legacyKeyMap
+                        });
+                        if (!existingIds.has(contracted.id)) {
+                            existingIds.add(contracted.id);
+                            enforcedCases.push(contracted);
+                            addedByRepair++;
+                        }
+                    }
+                } catch (depthErr) {
+                    if (depthErr.name === 'AbortError' || config.signal?.aborted) {
+                        throw depthErr;
+                    }
+                    logger.warn('Depth repair pass notice', { message: depthErr.message });
+                    break;
+                }
+
+                evalResult = evaluateCoverageAndDepth({
+                    cases: enforcedCases,
+                    activeRequirements: compiledReqs.activeRequirements,
+                    detailLevel: depthConfig.detailLevel
+                });
+            }
+
+            await emitStage('repair', {
+                repairPasses: repairPassesUsed,
+                added: addedByRepair,
+                uncovered: evalResult.coverageReport.uncoveredCount
+            });
+
+            // Bucket enforced cases strictly by canonicalType
+            const bucketed = {
                 assumptions: combinedResult.assumptions || [],
-                requirements: extractedReqs,
-                functional: combinedResult.functional || [],
-                negative: combinedResult.negative || [],
-                edge: combinedResult.edge || [],
-                apiChecklist: combinedResult.apiChecklist || [],
-                nonFunctional: combinedResult.nonFunctional || [],
+                requirements: compiledReqs.activeRequirements,
+                functional: enforcedCases.filter(c => c.canonicalType === 'functional'),
+                negative: enforcedCases.filter(c => c.canonicalType === 'negative'),
+                edge: enforcedCases.filter(c => c.canonicalType === 'edge'),
+                security: enforcedCases.filter(c => c.canonicalType === 'security'),
+                apiChecklist: enforcedCases.filter(c => c.canonicalType === 'api'),
+                nonFunctional: enforcedCases.filter(c => c.canonicalType === 'non_functional'),
                 questions: combinedResult.questions || []
             };
 
-            // Post-Processing (local, no AI call)
-            logger.info('Post-processing and validation');
+            logger.info('Post-processing and validation', {
+                keptCases: enforcedCases.length,
+                droppedCount,
+                requirementsCount: compiledReqs.activeRequirements.length
+            });
+
             const processed = await this.postProcess(
-                testCases,
+                bucketed,
                 enhancedUnderstanding,
                 ambiguityAnalysis,
                 detectedDomains,
-                config
+                { ...config, allowedTypes }
             );
 
-            logger.info('Test generation completed successfully');
+            processed.requirements = compiledReqs.activeRequirements;
+            processed.inferredProposals = compiledReqs.inferredProposals;
+            processed.acceptedInferredIds = compiledReqs.acceptedInferred.map(r => r.inferredId || r.key);
+            processed.coverageReport = evalResult.coverageReport;
+            processed.depthReport = {
+                ...evalResult.depthReport,
+                repairPassesRun: repairPassesUsed
+            };
+            processed.droppedCases = {
+                count: droppedCount,
+                byType: droppedByType
+            };
+            processed.selectedTypes = allowedTypes;
+
+            logger.info('Test generation completed successfully', {
+                total: processed.metadata.totalTestCases,
+                requirements: processed.requirements.length,
+                uncovered: processed.coverageReport.uncoveredCount
+            });
             return processed;
 
         } catch (error) {
-            logger.error('Error in test generation:', error);
+            logger.error('Error in test generation', { message: error.message, code: error.code });
             throw error;
         }
     }
@@ -129,78 +410,86 @@ class TwoStepOrchestrator {
      */
     buildCombinedPrompt(requirement, config = {}) {
         const testFocus = (config.testFocus || 'mixed').toLowerCase();
-        const detailLevel = (config.detailLevel || 'medium').toLowerCase();
+        const depthConfig = config.depthConfig || resolveDepthConfig(config.detailLevel || 'medium');
+        const detailLevel = depthConfig.detailLevel;
         const appType = (config.appType || 'web').toLowerCase();
+        const allowedTypes = Array.isArray(config.allowedTypes) && config.allowedTypes.length > 0
+            ? config.allowedTypes
+            : CANONICAL_TEST_TYPES;
+        const suiteSlug = config.suiteSlug || 'SUITE';
+        const precompiledRequirements = Array.isArray(config.precompiledRequirements) ? config.precompiledRequirements : [];
 
-        const detailInstructions = {
-            basic: 'Limit to 3-5 high-priority test cases per category. Focus ONLY on the most critical essential paths.',
-            medium: 'Provide a balanced test suite with 5-8 test cases per category, covering typical paths and common edge cases.',
-            detailed: 'Provide an exhaustive test suite with 8-12+ test cases per category, deeply uncovering security, boundaries, and complex interactions.'
+        const typeToArrayKey = {
+            functional: 'functional',
+            negative: 'negative',
+            edge: 'edge',
+            security: 'security',
+            api: 'apiChecklist',
+            non_functional: 'nonFunctional'
         };
 
+        const allowedArrayKeys = allowedTypes.map(t => typeToArrayKey[t]).filter(Boolean);
+        const forbiddenArrayKeys = Object.values(typeToArrayKey).filter(k => !allowedArrayKeys.includes(k));
+
+        const reqListBlock = precompiledRequirements.length > 0
+            ? `\nMANDATORY REQUIREMENTS TO COVER (>= 1 test case for EVERY requirement below, using these exact IDs):\n${precompiledRequirements.map(r => `- ${r.key}: ${r.description}`).join('\n')}\n`
+            : '';
+
         const appTypeInstructions = {
-            web: 'Focus heavily on UI/UX workflows, responsive behaviors, client-side state, and browser-specific validations. MANDATORY: You MUST also generate backend API validation tests in the apiChecklist array.',
-            mobile: 'Focus heavily on mobile gestures, network connectivity changes, device rotation, interruptions, and app lifecycle. MANDATORY: You MUST also generate backend API validation tests in the apiChecklist array.',
-            api: 'Focus entirely on backend logic. Deeply populate the apiChecklist with contract validations, headers, limits, and payload schemas. While focusing on API, you may still include critical functional integration tests in other categories.'
+            web: 'Focus on UI/UX workflows, client-side state, form validations, and user journeys.',
+            mobile: 'Focus on mobile gestures, network connectivity changes, device rotation, and app lifecycle.',
+            api: 'Focus on backend API contract validations, headers, status codes, rate limits, and payload schemas.'
         };
         return `You are a Senior QA Architect and SDET with deep industry experience in testing standards (ISTQB, Agile, BDD).
 Analyze the following requirement and generate comprehensive, industry-standard test cases in a single pass.
 
 Requirement:
 ${requirement}
-
+${reqListBlock}
 CONTEXT RULES:
 Application Type: ${appType} -> ${appTypeInstructions[appType] || appTypeInstructions.web}
-Detail Depth: ${detailLevel} -> ${detailInstructions[detailLevel] || detailInstructions.medium}
+Coverage Depth: ${depthConfig.label} -> Generate between ${depthConfig.minCases} and ${depthConfig.maxCases} total test cases (target ${depthConfig.targetCases} cases).
+Selected Canonical Test Types (STRICT): ${allowedTypes.join(', ')}
+Allowed Output Arrays: ${allowedArrayKeys.join(', ')}
+Forbidden Output Arrays (MUST be empty []): ${forbiddenArrayKeys.length > 0 ? forbiddenArrayKeys.join(', ') : 'none'}
 Test Focus Category: ${testFocus}
 
-STRICT TEST CASE SCHEMA — Every test case object MUST contain exactly these 13 fields (NO additional fields allowed):
+STRICT TEST CASE SCHEMA — Every test case object MUST contain these fields:
 - "id": string (e.g. "TC_FUNC_001")
-- "testScenario": string (high-level functionality being tested, e.g. "User Authentication", "Payment Processing")
-- "module": string (feature module name, e.g. "Login", "Payment")
+- "testScenario": string (high-level functionality being tested)
+- "module": string (feature module name)
 - "title": string (concise test case title, max 80 chars, NO prose)
-- "type": string (MUST be one of: "Functional", "Negative", "Edge Case", "Security", "API", "Non-Functional")
-- "priority": string (MUST be one of: "High", "Medium", "Low")
-- "severity": string (impact if test fails, MUST be one of: "Critical", "Major", "Minor", "Trivial". Standard functional happy paths MUST use "Major" or "Minor"; reserve "Critical" for vulnerabilities or severe data loss)
-- "preconditions": string[] (array of prerequisite conditions, each a short declarative statement)
-- "testData": string (specific input values needed for execution using placeholders, e.g. "Email: <test_user_email>, Password: <valid_password>")
-- "steps": array of objects, each with exactly {"action": string, "expected": string}
-    - "action": what the tester DOES (imperative verb, e.g. "Enter valid email in the email field")
-    - "expected": what the system SHOULD do (e.g. "Email field accepts input without error")
-- "expectedResult": string (final pass/fail verdict for the entire test case)
-- "requirementId": string (traceability ID of the requirement this test verifies, e.g. "REQ_001")
-- "rationale": string (short justification explaining why this test exists and how it verifies the requirement)
+- "type": string (MUST belong to selected types ONLY: ${allowedTypes.join(', ')})
+- "priority": string ("High", "Medium", or "Low" — reflect real risk: security/auth/data-loss = High; boundary/negative = Medium/High; cosmetic = Low)
+- "severity": string ("Critical", "Major", "Minor", or "Trivial")
+- "preconditions": string[] (short declarative statements)
+- "testData": string (placeholders only, e.g. "<valid_email>, <valid_password>, <unique_test_user_email>")
+- "steps": array of objects, each with {"action": string, "expected": string, "data": string}
+    - "action": imperative verb
+    - "expected": verifiable assertion
+    - "data": placeholder token only (e.g. "<valid_email>", "<valid_password>", "<unique_test_user_email>") — NEVER realistic credentials
+- "expectedResult": string (final pass/fail verdict)
+- "requirementId": string (canonical key in format "REQ_${suiteSlug}_001", matching the requirements list)
+- "rationale": string (<= 300 chars explaining why this test exists and which requirement(s) it verifies)
 
 ABSOLUTE CONSTRAINTS ON FIELD VALUES:
 - "id": Prefix MUST strictly match the category: "TC_FUNC_" for Functional, "TC_NEG_" for Negative, "TC_EDGE_" for Edge Case, "TC_SEC_" for Security, "TC_API_" for API, "TC_NF_" for Non-Functional.
-- "title": Must be a concise noun phrase. NO sentences, NO prose, NO "Verify that..." phrasing.
-  ✅ GOOD: "Valid Credit Card Payment"
-  ❌ BAD: "Verify that the user can successfully make a payment using a valid credit card"
-- "steps[].action": Must start with an imperative verb (Enter, Click, Navigate, Submit, Send, Select).
-  NO "Given/When/Then" prefixes. NO prose paragraphs.
-  ✅ GOOD: "Enter '<test_user_email>' in the email field"
-  ❌ BAD: "Given the user is on the login page, when they enter their email..."
-- "steps[].expected": Must be a short, verifiable assertion.
-  ✅ GOOD: "Email field accepts input and shows no validation error"
-  ❌ BAD: "The system should properly validate and accept the email input from the user"
-- "preconditions": Must be an array of short declarative statements. NEVER include realistic passwords or secrets.
-  ✅ GOOD: ["User is logged in with '<valid_password>'", "Cart has at least 1 item"]
-  ❌ BAD: "User is logged in with password 'SecurePass123!'"
-- "expectedResult": One concise sentence with clear pass/fail criteria.
-- ALL string values must be plain text. NO markdown, NO HTML, NO bullet points inside strings.
+- DO NOT generate any test cases in forbidden arrays (${forbiddenArrayKeys.join(', ') || 'none'}). Leave forbidden arrays empty [].
+- NEVER write realistic emails (e.g. user@example.com, alice@gmail.com), realistic passwords (e.g. 'SecurePass123!'), or realistic credit cards. ALWAYS use placeholders: "<valid_email>", "<valid_password>", "<invalid_password>", "<unique_test_user_email>", "<expired_token>", "<mock_credit_card>".
+- Extract requirements ONLY from facts explicitly stated in the user's requirement/criteria (with verbatim "source_quote"). Do NOT invent unstated compliance/GDPR rules as extracted facts; mark unstated proposals as "source": "inferred" with "source_quote": "".
 
-Return ONLY valid JSON with this exact structure:
+Return ONLY valid JSON with this structure:
 {
   "feature": "Brief feature name",
   "requirements": [
     {
-      "id": "REQ_001",
-      "title": "Title of the requirement extracted directly from text",
+      "id": "REQ_${suiteSlug}_001",
+      "title": "Requirement title",
       "description": "Clear statement of what the requirement entails",
-      "source_quote": "Exact sentence or substring from the user's input text",
+      "source_quote": "Exact verbatim substring from user text (empty string if inferred)",
       "priority": "High|Medium|Low",
       "category": "Functional|Security|API",
-      "source": "extracted"
+      "source": "extracted|inferred"
     }
   ],
   "business_rules": ["Rule 1", "Rule 2"],
@@ -208,56 +497,49 @@ Return ONLY valid JSON with this exact structure:
   "outputs": [{"name": "response", "type": "object", "structure": "..."}],
   "risk_areas": ["security", "data_integrity"],
   "non_functional_signals": {
-    "performance_critical": true,
+    "performance_critical": false,
     "security_sensitive": true,
     "user_facing": true
   },
   "ambiguities": ["What happens if X?"],
   "missing_information": ["Error handling not specified"],
   "assumptions": ["Assumed X as Y because Z"],
-  "functional": [
-    {
-      "id": "TC_FUNC_001",
-      "testScenario": "Payment Processing",
-      "module": "Payment",
-      "title": "Valid Credit Card Checkout",
-      "type": "Functional",
-      "priority": "High",
-      "severity": "Major",
-      "preconditions": ["User is logged in", "Cart contains items"],
-      "testData": "Card: <mock_credit_card>, Exp: 12/28, CVV: 123, Amount: $50.00",
-      "steps": [
-        {"action": "Navigate to checkout page", "expected": "Checkout page loads with cart summary"},
-        {"action": "Enter valid credit card details", "expected": "Card fields accept input without error"},
-        {"action": "Click 'Place Order' button", "expected": "Order is submitted and confirmation page appears"}
-      ],
-      "expectedResult": "Order placed successfully with confirmation number displayed",
-      "requirementId": "REQ_001"
-    }
-  ],
-  "negative": [{"id": "TC_NEG_001", "testScenario": "Payment Validation", "module": "Module", "title": "Expired Card Rejection", "type": "Negative", "priority": "High", "severity": "Major", "preconditions": ["User on payment page"], "testData": "Card: <mock_credit_card>, Exp: 01/20 (expired)", "steps": [{"action": "Enter expired card details", "expected": "System displays expiration error message"}], "expectedResult": "Payment rejected with clear error", "requirementId": "REQ_001"}],
-  "edge": [{"id": "TC_EDGE_001", "testScenario": "Order Amount Boundaries", "module": "Module", "title": "Boundary Amount Test", "type": "Edge Case", "priority": "Medium", "severity": "Minor", "preconditions": ["Cart ready"], "testData": "Amount: $0.01 (minimum valid)", "steps": [{"action": "Set order total to $0.01", "expected": "System accepts minimum amount"}], "expectedResult": "Order processes for minimum valid amount", "requirementId": "REQ_001"}],
-  "security": [{"id": "TC_SEC_001", "testScenario": "Authentication & Data Security", "module": "Security", "title": "Auth Token Expiration and Abuse Prevention", "type": "Security", "priority": "High", "severity": "Critical", "preconditions": ["Valid security gateway configured"], "testData": "Expired or tampered token payload", "steps": [{"action": "Attempt sensitive operation with expired or altered token", "expected": "HTTP 401 Unauthorized or HTTP 403 Forbidden is returned"}], "expectedResult": "System blocks unauthorized access and logs security anomaly without data leakage", "requirementId": "REQ_001"}],
-  "apiChecklist": [{"id": "TC_API_001", "testScenario": "Payment API Integration", "module": "Payment API", "title": "POST /api/payment - Valid Card", "type": "API", "priority": "High", "severity": "Critical", "preconditions": ["API server running", "Valid auth token"], "testData": "POST body: {cardNumber: '<mock_credit_card>', amount: 50.00}", "steps": [{"action": "Send POST with valid card payload", "expected": "Response status 200"}, {"action": "Validate response schema", "expected": "Body contains transactionId and status=success"}], "expectedResult": "HTTP 200 with valid transaction object", "requirementId": "REQ_API_001"}],
-  "nonFunctional": [{"id": "TC_NF_001", "testScenario": "Checkout Performance", "module": "Module", "title": "Checkout Page Load Time", "type": "Non-Functional", "priority": "Medium", "severity": "Major", "preconditions": ["Standard network conditions"], "testData": "Items: 10, Network: 4G, Browser: Chrome", "steps": [{"action": "Load checkout page with 10 items", "expected": "Page renders within 2 seconds"}], "expectedResult": "Page load time under 2s at P95", "requirementId": "REQ_NF_001"}],
+  "functional": [],
+  "negative": [],
+  "edge": [],
+  "security": [],
+  "apiChecklist": [],
+  "nonFunctional": [],
   "questions": ["Clarification question 1?"]
 }
 
 CRITICAL RULES:
-1. EVERY test case must match the schema EXACTLY. No extra fields, no missing fields.
-2. "steps" MUST be an array of {"action": string, "expected": string} objects. NOT an array of strings.
-3. "preconditions" MUST be an array of strings. NOT a single string.
-4. NO prose anywhere in test case bodies. Keep all values concise and machine-readable.
-5. "title" must be under 80 characters. NO sentences. Noun phrase only.
-6. For "apiChecklist": include HTTP method, endpoint path, status codes, and response schema validation.
-7. Generate comprehensive coverage across functional, negative, edge, security, API, and non-functional categories.
-8. List ALL assumptions explicitly in the "assumptions" array.
-9. "testScenario" must describe the high-level functionality being tested (e.g. "User Authentication", "Payment Processing").
-10. "testData" must contain specific input values needed for test execution.
-11. "severity" must be one of: "Critical", "Major", "Minor", "Trivial" — based on business impact if the test fails.
-12. CRITICAL SECURITY: NEVER write realistic passwords (e.g. 'SecurePass123!'), realistic credit cards or user credentials. ALWAYS use placeholders: "<valid_password>", "<invalid_password>", "<test_user_email>", "<mock_credit_card>".
-13. ID PREFIX AGREEMENT: TC_FUNC_* MUST have type "Functional", TC_NEG_* MUST have type "Negative", TC_EDGE_* MUST have type "Edge Case", TC_SEC_* MUST have type "Security", TC_API_* MUST have type "API", TC_NF_* MUST have type "Non-Functional".
-14. IMPORTANT: Return ONLY valid JSON. START with '{' and END with '}'. DO NOT use markdown code blocks.`;
+1. Generate between ${depthConfig.minCases} and ${depthConfig.maxCases} total test cases distributed across ONLY the allowed arrays (${allowedArrayKeys.join(', ')}).
+2. Ensure EVERY requirement and acceptance criterion has at least 1 test case with matching "requirementId".
+3. Every step MUST include "data" using placeholders only.
+4. Every test case MUST include "rationale" (<= 300 chars).
+5. IMPORTANT: Return ONLY valid JSON. START with '{' and END with '}'. DO NOT use markdown code blocks.`;
+    }
+
+    buildRepairPrompt({ requirement, uncoveredRequirements = [], allowedTypes = [], targetAddCount = 4, existingTitles = [], suiteSlug = 'SUITE' }) {
+        return `You are a Senior QA Architect. Generate ONLY the missing test cases needed to satisfy coverage and depth requirements.
+
+Requirement Context:
+${requirement}
+
+Target Requirements / Acceptance Criteria Needing Tests:
+${uncoveredRequirements.map(r => `- ${r.key}: ${r.description || r.title}`).join('\n')}
+
+Existing Case Titles (DO NOT duplicate):
+${existingTitles.slice(0, 30).map(t => `- ${t}`).join('\n')}
+
+STRICT CONSTRAINTS:
+- Generate ${targetAddCount} new, distinct test cases.
+- Allowed Canonical Types ONLY: ${allowedTypes.join(', ')}. Do NOT output any other type!
+- Each case MUST link to one of the target requirement keys above via "requirementId".
+- Each step MUST include {"action", "expected", "data"} with placeholder-only data (<valid_email>, <valid_password>, <unique_test_user_email>).
+- Each case MUST include "rationale" (<= 300 chars).
+- Return ONLY valid JSON with arrays matching allowed types ("functional", "negative", "edge", "security", "apiChecklist", "nonFunctional") and no markdown blocks.`;
     }
 
     /**
@@ -292,6 +574,27 @@ ${requirement}
 Extract and return ONLY valid JSON with this exact structure:
 {
   "feature": "Brief feature name",
+  "extracted_requirements": [
+    {
+      "title": "Short requirement title",
+      "description": "Clear factual statement strictly from user text",
+      "source_quote": "Exact verbatim substring from the user requirement or criteria",
+      "priority": "High|Medium|Low",
+      "category": "Functional|Security|API",
+      "source": "extracted"
+    }
+  ],
+  "inferred_requirements": [
+    {
+      "id": "INF_001",
+      "title": "Optional proposed requirement NOT explicitly stated (e.g. GDPR consent, rate limit)",
+      "description": "Why this might be considered",
+      "source_quote": "",
+      "priority": "Medium",
+      "category": "Compliance|Security",
+      "source": "inferred"
+    }
+  ],
   "business_rules": ["Rule 1", "Rule 2"],
   "inputs": [{"name": "field", "type": "string", "constraints": "max 50 chars"}],
   "outputs": [{"name": "response", "type": "object", "structure": "..."}],
@@ -306,10 +609,10 @@ Extract and return ONLY valid JSON with this exact structure:
 }
 
 Rules:
+- "extracted_requirements" MUST contain ONLY facts explicitly stated in the requirement text with an exact "source_quote" from the text.
+- Any compliance, regulatory (e.g. GDPR), or implicit behavior NOT written by the user MUST go in "inferred_requirements" with "source": "inferred" and "source_quote": "" — NEVER present inferred items as extracted facts.
 - If information is unclear, add to "ambiguities"
 - If information is missing, add to "missing_information"
-- Do NOT make assumptions - mark them explicitly
-- Extract only what is stated or clearly implied
 - IMPORTANT: Return ONLY valid JSON. START your response with '{' and END with '}'.
 - DO NOT use markdown code blocks (like \`\`\`json).
 - DO NOT include any preamble, introduction, or concluding text.`;
@@ -444,13 +747,8 @@ CRITICAL FORMATTING INSTRUCTIONS for INDUSTRY STANDARD OUTPUT:
         logger.info('Validating assumptions');
         const withAssumptions = assumptionValidator.validate(testCases, understanding);
 
-        // Step 2: Apply priority overrides
-        logger.info('Applying priority overrides');
-        const withPriorities = priorityEngine.processAllPriorities(
-            withAssumptions,
-            understanding,
-            domains
-        );
+        // Step 2: Preserve deterministic contract priorities (do not squash all cases to Medium)
+        const withPriorities = withAssumptions;
 
         // Step 3: Adjust confidence based on ambiguity
         logger.info('Calculating confidence scores');
@@ -480,28 +778,26 @@ CRITICAL FORMATTING INSTRUCTIONS for INDUSTRY STANDARD OUTPUT:
         if (persona && persona !== 'default') {
             logger.info('Applying persona enhancements', { persona });
 
-            // Add persona-specific metadata
             personaEnhanced = personaMetadataEnhancer.enhanceWithPersonaMetadata(
                 withDomainCoverage,
                 persona,
                 understanding
             );
 
-            // Adapt messaging for persona
             personaEnhanced = personaMessagingAdapter.adaptMessaging(personaEnhanced, persona);
 
-            // Validate safety rules
             const safetyCheck = personaSafetyValidator.validateSafety(personaEnhanced, persona);
             if (!safetyCheck.isValid) {
-                logger.error('Persona safety validation failed', safetyCheck.violations);
-                // Log but continue - safety warnings are informational
+                logger.warn('Persona safety validation notice', { violationsCount: safetyCheck.violations?.length || 0 });
             }
 
-            // Add safety check to metadata
             personaEnhanced.personaSafetyCheck = safetyCheck;
         }
 
         // Step 6.5: Schema validation, type-prefix agreement repair, and credential sanitization
+        const allowedSet = Array.isArray(config.allowedTypes) && config.allowedTypes.length > 0
+            ? new Set(config.allowedTypes)
+            : null;
         const testCaseCategories = ['functional', 'negative', 'edge', 'security', 'apiChecklist', 'nonFunctional'];
         testCaseCategories.forEach(cat => {
             const defaultType = cat === 'functional' ? 'Functional'
@@ -515,44 +811,30 @@ CRITICAL FORMATTING INSTRUCTIONS for INDUSTRY STANDARD OUTPUT:
             }
         });
 
-        // Ensure security tests are categorized and populated
-        if (!Array.isArray(personaEnhanced.security) || personaEnhanced.security.length === 0) {
+        // Only move security tests out of nonFunctional if 'security' is actually selected
+        if (allowedSet && !allowedSet.has('security')) {
             personaEnhanced.security = [];
-            const isSec = (tc) => {
-                if (!tc || typeof tc !== 'object') return false;
-                const id = String(tc.id || '');
-                if (/^TC[_-]?FUNC/i.test(id)) return false; // Never override explicit functional ID prefix to Security
-                if ((tc.type || '').toLowerCase() === 'security') return true;
-                if (/^TC[_-]?SEC/i.test(id)) return true;
-                if (tc.riskType === 'Security' || tc.businessImpact === 'Security') return true;
-                const text = `${tc.title || ''} ${tc.testScenario || ''} ${tc.scenario || ''} ${tc.module || ''} ${tc.expectedResult || ''}`.toLowerCase();
-                return /security|breach|sql\s*injection|injection|csrf|xss|vulnerab|sanitiz|unauthoriz|privilege\s*escalation|tamper|bypass|replay|session\s*fixation|dos|ddos/.test(text);
-            };
-
-            if (Array.isArray(personaEnhanced.nonFunctional)) {
-                const remainingNf = [];
-                personaEnhanced.nonFunctional.forEach(tc => {
-                    if (isSec(tc)) {
-                        personaEnhanced.security.push(validateAndRepairTestCase({ ...tc, type: 'Security' }, 'Security'));
-                    } else {
-                        remainingNf.push(tc);
-                    }
-                });
-                personaEnhanced.nonFunctional = remainingNf;
-            }
+        }
+        if (allowedSet && !allowedSet.has('non_functional')) {
+            personaEnhanced.nonFunctional = [];
+        }
+        if (allowedSet && !allowedSet.has('api')) {
+            personaEnhanced.apiChecklist = [];
         }
 
         // Ensure structured requirements are compiled with source metadata
         const rawReqs = testCases.requirements || understanding.requirements || [];
         const structuredReqs = (Array.isArray(rawReqs) && rawReqs.length > 0)
             ? rawReqs.map((r, idx) => ({
-                id: r.id || `REQ_${String(idx + 1).padStart(3, '0')}`,
+                id: r.id || r.key || `REQ_SUITE_${String(idx + 1).padStart(3, '0')}`,
+                key: r.key || r.id || `REQ_SUITE_${String(idx + 1).padStart(3, '0')}`,
                 title: r.title || `Requirement ${idx + 1}`,
                 description: r.description || r.title || '',
-                source_quote: r.source_quote || r.description || r.title || '',
+                source_quote: r.source === 'inferred' ? '' : (r.source_quote || r.description || r.title || ''),
                 priority: r.priority || 'Medium',
                 category: r.category || 'Functional',
-                source: r.source || 'extracted'
+                source: r.source || 'extracted',
+                isAcceptanceCriterion: Boolean(r.isAcceptanceCriterion)
             }))
             : [];
 
@@ -688,16 +970,15 @@ CRITICAL FORMATTING INSTRUCTIONS for INDUSTRY STANDARD OUTPUT:
             }
         }
 
-        // Step 3: Last resort — try to extract partial data
-        logger.error('All JSON parse strategies failed, attempting partial extraction...');
-        logger.error('Response preview:', targetString.substring(0, 500));
+        // Step 3: Last resort — try to extract partial data (log counts/lengths only, never raw AI text)
+        logger.error('All JSON parse strategies failed, attempting partial extraction', { length: targetString.length });
         const partial = this.extractPartialJSON(targetString);
         if (partial) {
-            logger.warn('Returning partially extracted JSON data');
+            logger.warn('Returning partially extracted JSON data', { keysCount: Object.keys(partial).length });
             return partial;
         }
 
-        throw new Error(`Invalid JSON response from AI. All repair strategies failed. Preview: ${response.substring(0, 100).replace(/\n/g, ' ')}...`);
+        throw new Error(`Invalid JSON response from AI (${response.length} chars). All repair strategies failed.`);
     }
 
     /**
@@ -978,181 +1259,129 @@ CRITICAL FORMATTING INSTRUCTIONS for INDUSTRY STANDARD OUTPUT:
      * @returns {Object} Fallback test case structure
      */
     generateFallbackTestCases(requirement, config = {}) {
-        logger.info('Generating fallback test cases from requirement text');
+        logger.info('Generating grounded fallback test cases', {
+            detailLevel: config.detailLevel || 'medium',
+            allowedTypesCount: config.allowedTypes?.length || 0
+        });
 
-        // Extract meaningful keywords from the requirement
-        const words = requirement.toLowerCase().split(/\s+/);
-        const actionWords = words.filter(w => 
-            ['login', 'register', 'create', 'delete', 'update', 'search', 'filter', 
-             'submit', 'upload', 'download', 'send', 'receive', 'add', 'remove',
-             'edit', 'view', 'display', 'click', 'select', 'enter', 'navigate',
-             'checkout', 'pay', 'order', 'book', 'cancel', 'reset', 'verify',
-             'validate', 'authenticate', 'authorize', 'export', 'import', 'save',
-             'load', 'fetch', 'process', 'generate', 'calculate', 'convert'].includes(w)
-        );
+        const depthConfig = config.depthConfig || resolveDepthConfig(config.detailLevel || 'medium');
+        const allowedTypes = Array.isArray(config.allowedTypes) && config.allowedTypes.length > 0
+            ? config.allowedTypes
+            : ['functional', 'negative', 'edge'];
+        const suiteSlug = config.suiteSlug || deriveSuiteSlug(config.title || requirement, 'SUITE');
+        const activeReqs = Array.isArray(config.activeRequirements) && config.activeRequirements.length > 0
+            ? config.activeRequirements
+            : compileRequirementsAndCriteria({
+                requirement,
+                acceptanceCriteria: config.acceptanceCriteria || '',
+                additionalContext: config.additionalContext || '',
+                suiteSlug
+            }).activeRequirements;
 
-        const featureName = requirement.substring(0, 60).replace(/[^a-zA-Z0-9\s]/g, '').trim();
-        const mainAction = actionWords.length > 0 ? actionWords[0] : 'process';
+        const featureName = String(config.title || requirement.split(/[.!?\n]/)[0]).slice(0, 60).trim() || 'Feature Under Test';
 
-        const structuredReqs = this.extractStructuredRequirementsFromInput(requirement);
-
-        return {
-            feature: featureName || 'Feature Under Test',
-            requirements: structuredReqs,
-            business_rules: [`The system should ${mainAction} as described in the requirement`],
-            inputs: [{ name: 'user_input', type: 'string', constraints: 'As per requirement' }],
-            outputs: [{ name: 'result', type: 'object', structure: 'Expected output' }],
-            risk_areas: ['input_validation', 'error_handling'],
-            non_functional_signals: { performance_critical: false, security_sensitive: true, user_facing: true },
-            ambiguities: ['Some details may need clarification from the requirement'],
+        const result = {
+            feature: featureName,
+            requirements: activeReqs,
+            business_rules: activeReqs.map(r => r.description),
+            inputs: [{ name: 'user_input', type: 'string', constraints: 'As specified' }],
+            outputs: [{ name: 'result', type: 'object', structure: 'Expected outcome' }],
+            risk_areas: ['input_validation', 'error_handling', 'authentication'],
+            non_functional_signals: {
+                performance_critical: /latency|fast|load|performance/i.test(requirement),
+                security_sensitive: /auth|password|token|verif|email|payment/i.test(requirement),
+                user_facing: true
+            },
+            ambiguities: [],
             missing_information: [],
-            assumptions: [
-                'Assumed standard validation rules apply',
-                'Assumed the feature requires authentication',
-                'Note: These are AI-fallback test cases. Try regenerating for more detailed results.'
-            ],
-            functional: [
-                {
-                    id: 'TC_FUNC_001',
-                    title: `Verify successful ${mainAction} with valid data`,
-                    priority: 'High',
-                    steps: [
-                        'Navigate to the feature page',
-                        'Enter valid input data as per the requirement',
-                        `Click the ${mainAction} button or trigger the action`,
-                        'Observe the system response'
-                    ],
-                    expectedResult: `The system should successfully ${mainAction} and show a confirmation`,
-                    reason: 'Core happy path validation',
-                    riskType: 'Revenue',
-                    priorityExplanation: 'Primary success path must work correctly',
-                    intentGroup: 'Success'
-                },
-                {
-                    id: 'TC_FUNC_002',
-                    title: `Verify ${mainAction} result is displayed correctly`,
-                    priority: 'High',
-                    steps: [
-                        `Complete the ${mainAction} action with valid data`,
-                        'Check the response/result displayed on screen',
-                        'Verify all expected fields are present',
-                        'Verify data accuracy'
-                    ],
-                    expectedResult: 'All result data should be displayed accurately and completely',
-                    reason: 'Output validation is critical for user trust',
-                    riskType: 'UX',
-                    priorityExplanation: 'Users must see correct results',
-                    intentGroup: 'Validation'
-                },
-                {
-                    id: 'TC_FUNC_003',
-                    title: `Verify ${mainAction} with all required fields filled`,
-                    priority: 'Medium',
-                    steps: [
-                        'Navigate to the feature',
-                        'Fill in all required fields with valid data',
-                        `Perform the ${mainAction} action`,
-                        'Verify successful completion'
-                    ],
-                    expectedResult: 'The action should complete successfully with all required fields provided',
-                    reason: 'Ensures all required field validations work',
-                    intentGroup: 'Validation'
-                }
-            ],
-            negative: [
-                {
-                    id: 'TC_NEG_001',
-                    title: `Verify ${mainAction} fails with empty required fields`,
-                    priority: 'High',
-                    steps: [
-                        'Navigate to the feature',
-                        'Leave all required fields empty',
-                        `Attempt to ${mainAction}`,
-                        'Observe error handling'
-                    ],
-                    expectedResult: 'System should display appropriate validation error messages for each empty required field',
-                    reason: 'Empty field handling is a top failure scenario',
-                    intentGroup: 'Validation'
-                },
-                {
-                    id: 'TC_NEG_002',
-                    title: `Verify ${mainAction} with invalid/malformed input`,
-                    priority: 'Medium',
-                    steps: [
-                        'Navigate to the feature',
-                        'Enter invalid data (special characters, wrong format)',
-                        `Attempt to ${mainAction}`,
-                        'Observe error handling'
-                    ],
-                    expectedResult: 'System should reject invalid input with clear, user-friendly error messages',
-                    reason: 'Invalid input is a common real-world scenario',
-                    intentGroup: 'Error Handling'
-                }
-            ],
-            edge: [
-                {
-                    id: 'TC_EDGE_001',
-                    title: `Verify ${mainAction} with boundary value inputs`,
-                    priority: 'Medium',
-                    steps: [
-                        'Navigate to the feature',
-                        'Enter minimum allowed values for all fields',
-                        `Perform the ${mainAction} action`,
-                        'Repeat with maximum allowed values'
-                    ],
-                    expectedResult: 'System should handle both minimum and maximum boundary values correctly',
-                    reason: 'Boundary conditions often reveal bugs',
-                    intentGroup: 'Boundary'
-                },
-                {
-                    id: 'TC_EDGE_002',
-                    title: `Verify rapid repeated ${mainAction} actions`,
-                    priority: 'Low',
-                    steps: [
-                        'Navigate to the feature',
-                        `Click ${mainAction} button multiple times rapidly`,
-                        'Observe system behavior',
-                        'Check for duplicate submissions or errors'
-                    ],
-                    expectedResult: 'System should handle rapid clicks gracefully without duplicate processing',
-                    reason: 'Double-submit is a common user behavior',
-                    intentGroup: 'Concurrency'
-                }
-            ],
-            apiChecklist: [
-                {
-                    id: 'TC_API_001',
-                    title: `Verify API endpoint for ${mainAction}`,
-                    priority: 'High',
-                    steps: [
-                        `Send POST request to ${mainAction} endpoint with valid payload`,
-                        'Verify response status code is 200 or 201',
-                        'Verify response payload matches expected schema'
-                    ],
-                    expectedResult: 'API should return success status code and correct schema structure',
-                    reason: 'API contract validation is critical for frontend integration'
-                }
-            ],
-            nonFunctional: [
-                {
-                    id: 'TC_NF_001',
-                    title: `Verify ${mainAction} response time is acceptable`,
-                    priority: 'Medium',
-                    steps: [
-                        `Perform the ${mainAction} action with valid data`,
-                        'Measure the response time',
-                        'Verify it completes within acceptable time limits'
-                    ],
-                    expectedResult: 'The action should complete within 3 seconds under normal conditions',
-                    reason: 'Performance directly affects user experience'
-                }
-            ],
-            questions: [
-                'What are the exact validation rules for each input field?',
-                'What error messages should be shown for different failure scenarios?',
-                'Are there any rate limits or usage restrictions for this feature?'
-            ]
+            assumptions: ['Fallback synthesized strictly from provided requirement and acceptance criteria'],
+            functional: [],
+            negative: [],
+            edge: [],
+            security: [],
+            apiChecklist: [],
+            nonFunctional: [],
+            questions: []
         };
+
+        const typeBuckets = {
+            functional: 'functional',
+            negative: 'negative',
+            edge: 'edge',
+            security: 'security',
+            api: 'apiChecklist',
+            non_functional: 'nonFunctional'
+        };
+
+        const counters = { functional: 0, negative: 0, edge: 0, security: 0, api: 0, non_functional: 0 };
+        const prefixes = { functional: 'TC_FUNC', negative: 'TC_NEG', edge: 'TC_EDGE', security: 'TC_SEC', api: 'TC_API', non_functional: 'TC_NF' };
+        const labels = { functional: 'Functional', negative: 'Negative', edge: 'Edge Case', security: 'Security', api: 'API', non_functional: 'Non-Functional' };
+
+        const pushCase = (cType, reqObj, variantDesc, stepDataPlaceholder, prioHint = 'Medium') => {
+            if (!allowedTypes.includes(cType)) return;
+            counters[cType] += 1;
+            const id = `${prefixes[cType]}_${String(counters[cType]).padStart(3, '0')}`;
+            result[typeBuckets[cType]].push({
+                id,
+                testScenario: reqObj.title,
+                module: featureName,
+                title: `${variantDesc}: ${reqObj.title}`.slice(0, 80),
+                type: labels[cType],
+                priority: prioHint,
+                preconditions: ['Application environment is ready with <unique_test_user_email>'],
+                testData: stepDataPlaceholder,
+                steps: [
+                    { action: `Prepare test condition for ${reqObj.key}`, expected: 'Preconditions established', data: stepDataPlaceholder },
+                    { action: `Execute ${variantDesc.toLowerCase()} flow for ${reqObj.title}`, expected: reqObj.description, data: stepDataPlaceholder }
+                ],
+                expectedResult: reqObj.description,
+                requirementId: reqObj.key,
+                rationale: `Verifies ${reqObj.key} (${labels[cType]}): ${variantDesc}`.slice(0, 300)
+            });
+        };
+
+        // Ensure at least 1 test per requirement and criterion using selected types
+        activeReqs.forEach((reqObj, idx) => {
+            const lower = `${reqObj.title} ${reqObj.description}`.toLowerCase();
+            const isNegativeCrit = /reject|duplicate|block|unverified|invalid|fail|error|denied|expir/.test(lower);
+            const preferredType = isNegativeCrit && allowedTypes.includes('negative')
+                ? 'negative'
+                : (allowedTypes.includes('functional') ? 'functional' : allowedTypes[0]);
+
+            const placeholder = /duplicate|email/.test(lower)
+                ? '<unique_test_user_email>'
+                : /password/.test(lower)
+                    ? '<valid_password>'
+                    : /token|link|verif|24h|24\s*hour/.test(lower)
+                        ? '<verification_token>'
+                        : '<valid_input>';
+
+            pushCase(preferredType, reqObj, preferredType === 'negative' ? 'Reject invalid condition' : 'Verify requirement', placeholder, 'High');
+
+            // Add complementary coverage across remaining selected types up to targetCases
+            if (allowedTypes.length > 1) {
+                const secondType = allowedTypes[(idx + 1) % allowedTypes.length];
+                if (secondType !== preferredType) {
+                    pushCase(secondType, reqObj, `${labels[secondType]} validation`, placeholder, secondType === 'security' ? 'High' : 'Medium');
+                }
+            }
+        });
+
+        // Expand up to depthConfig.targetCases using round-robin over selected types and active requirements
+        let currentTotal = allowedTypes.reduce((sum, t) => sum + result[typeBuckets[t]].length, 0);
+        let round = 0;
+        while (currentTotal < depthConfig.targetCases && activeReqs.length > 0 && round < 60) {
+            const reqObj = activeReqs[round % activeReqs.length];
+            const cType = allowedTypes[round % allowedTypes.length];
+            const variantLabels = ['Core scenario', 'Boundary check', 'Negative rejection', 'State transition', 'UI label alignment'];
+            const variant = variantLabels[round % variantLabels.length];
+            const prioHint = variant.includes('UI label') ? 'Low' : 'Medium';
+            pushCase(cType, reqObj, `${variant} #${Math.floor(round / allowedTypes.length) + 1}`, '<valid_email>', prioHint);
+            currentTotal++;
+            round++;
+        }
+
+        return result;
     }
 
     /**

@@ -273,13 +273,27 @@ exports.applyRegenerate = async (req, res) => {
 };
 
 /**
+ * GET /api/v1/suites/:id/review
+ */
+exports.getSuiteReview = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const shareToken = req.query?.token || req.query?.share || req.headers?.['x-share-token'];
+        const result = await caseReviewService.getSuiteReview(id, req.user, shareToken);
+        return res.status(200).json(result);
+    } catch (err) {
+        const status = err.statusCode || 500;
+        return res.status(status).json({ success: false, code: err.code || 'SERVER_ERROR', message: err.message });
+    }
+};
+
+/**
  * GET /api/v1/suites/:id/requirements
  */
 exports.getSuiteRequirements = async (req, res) => {
     try {
         const { id } = req.params;
-        const userId = req.user ? (req.user._id || req.user.id) : null;
-        const result = await caseReviewService.getSuiteRequirements(id, userId);
+        const result = await caseReviewService.getSuiteRequirements(id, req.user);
         return res.status(200).json(result);
     } catch (err) {
         const status = err.statusCode || 500;

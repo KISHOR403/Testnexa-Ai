@@ -48,7 +48,8 @@ router.get('/:id/export/playwright', optionalProtect, async (req, res) => {
     }
 });
 
-// Suite Requirements & Review Actions
+// Suite Review, Requirements & Review Actions
+router.get('/:id/review', optionalProtect, caseReviewController.getSuiteReview);
 router.get('/:id/requirements', protect, caseReviewController.getSuiteRequirements);
 router.post('/:id/approve-remaining', protect, caseReviewController.approveRemaining);
 

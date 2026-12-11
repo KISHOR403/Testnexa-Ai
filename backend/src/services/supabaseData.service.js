@@ -22,6 +22,12 @@ class SupabaseDataService {
         this.inMemorySuiteSharesByToken = new Map();
         this.inMemoryAuditLogs = [];
         this.inMemorySessions = new Map();
+        this.inMemoryTestCases = new Map();
+        this.inMemoryCaseVersions = new Map();
+        this.inMemoryRequirements = new Map();
+        this.inMemoryRequirementTestCases = new Map();
+        this.inMemoryRequirementAliases = new Map();
+        this.inMemoryApprovalBatches = new Map();
         this.inMemoryTestRuns = new Map();
         this.inMemoryTestRunCases = new Map();
         this.inMemoryTestExecutions = new Map();
@@ -390,9 +396,7 @@ class SupabaseDataService {
             quality: quality,
             current_version: currentVersion,
             versions: versions,
-            generation_id: generationId,
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
+            generation_id: generationId
         };
 
         if (this.isAvailable && this.sessionsTableAvailable !== false) {
@@ -413,11 +417,361 @@ class SupabaseDataService {
             }
         }
 
+        const nowUtc = new Date().toISOString();
         const mockId = 'sess_' + crypto.randomBytes(8).toString('hex');
-        const sessionRow = { id: mockId, ...sessionPayload };
+        const sessionRow = {
+            id: mockId,
+            ...sessionPayload,
+            created_at: nowUtc,
+            updated_at: nowUtc
+        };
         this.inMemorySessions.set(mockId, sessionRow);
         this._saveDiskWorkspacesStore();
         return this._formatSession(sessionRow);
+    }
+
+    async findSessionByIdempotencyKey(idempotencyKey, userId) {
+        if (!idempotencyKey) return null;
+        const ikey = String(idempotencyKey);
+        if (this.isAvailable && this.sessionsTableAvailable !== false) {
+            try {
+                let query = supabase
+                    .from('workspace_sessions')
+                    .select('*')
+                    .eq('idempotency_key', ikey);
+                if (userId) query = query.eq('user_id', userId);
+                const { data, error } = await query.maybeSingle();
+                if (!error && data) return this._formatSession(data);
+            } catch (err) {
+                // Column may not exist prior to migration 012
+            }
+        }
+        for (const s of this.inMemorySessions.values()) {
+            const ownerOk = !userId || String(s.user_id || s.userId || '') === String(userId);
+            if (ownerOk && (s.idempotency_key === ikey || s.idempotencyKey === ikey)) {
+                return this._formatSession(s);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Atomically creates a generated suite, its requirements, test cases (pending, v1),
+     * case versions, requirement links, and case events in ONE transaction.
+     * Zero cases -> throws 422 ZERO_TEST_CASES without persisting anything.
+     */
+    async createGeneratedSuiteAtomic({
+        userId,
+        workspaceId = null,
+        title,
+        requirement,
+        context = 'web',
+        depth = 'Standard',
+        messages = [],
+        suiteData = {},
+        summary = {},
+        quality = {},
+        generationId = '',
+        idempotencyKey = null,
+        requirements = [],
+        cases = [],
+        links = []
+    }) {
+        if (!Array.isArray(cases) || cases.length === 0) {
+            const err = new Error('Constraint violation: A test suite must contain at least one valid test case at creation.');
+            err.statusCode = 422;
+            err.code = 'ZERO_TEST_CASES';
+            throw err;
+        }
+
+        const contentHashFor = (tc) => crypto.createHash('sha256').update(JSON.stringify({
+            title: (tc.title || '').trim(),
+            type: (tc.type || '').trim().toLowerCase(),
+            priority: (tc.priority || 'Medium').trim().toLowerCase(),
+            severity: (tc.severity || 'Major').trim().toLowerCase(),
+            preconditions: tc.preconditions || [],
+            steps: tc.steps || [],
+            expected: tc.expectedResult || tc.expected || ''
+        })).digest('hex');
+
+        const sessionPayload = {
+            user_id: userId || null,
+            title: title || 'Generated Suite',
+            raw_requirement: requirement || '',
+            requirement: requirement || '',
+            app_type: context,
+            context,
+            detail_level: depth,
+            depth,
+            status: 'active',
+            messages,
+            suite_data: suiteData,
+            summary,
+            quality,
+            current_version: 1,
+            versions: [],
+            generation_id: generationId,
+            idempotency_key: idempotencyKey || null
+        };
+
+        // 1. Try single-transaction RPC on Supabase PostgreSQL
+        if (this.isAvailable && this.sessionsTableAvailable !== false) {
+            try {
+                const rpcReqs = requirements.map((r, idx) => ({
+                    id: `req_tmp_${idx}_${crypto.randomBytes(4).toString('hex')}`,
+                    workspace_id: workspaceId,
+                    key: r.key || r.id,
+                    title: r.title,
+                    description: r.description || r.title,
+                    source: r.source || 'extracted',
+                    source_quote: r.source_quote || '',
+                    priority: r.priority || 'Medium'
+                }));
+                const reqIdByKey = new Map(rpcReqs.map(r => [r.key, r.id]));
+
+                const rpcCases = cases.map(tc => ({
+                    id: tc.id,
+                    workspace_id: workspaceId,
+                    key: tc.key || tc.id,
+                    title: tc.title,
+                    type: tc.type,
+                    priority: tc.priority || 'Medium',
+                    severity: tc.severity || 'Major',
+                    preconditions: tc.preconditions || [],
+                    steps: tc.steps || [],
+                    expected: tc.expectedResult || tc.expected || '',
+                    tags: tc.tags || [],
+                    content_hash: contentHashFor(tc),
+                    rationale: tc.rationale || ''
+                }));
+
+                const rpcLinks = [];
+                for (const l of links) {
+                    const reqUuid = reqIdByKey.get(l.requirementKey);
+                    if (reqUuid && l.caseId) {
+                        rpcLinks.push({
+                            id: `rtc_${reqUuid}_${l.caseId}`,
+                            requirement_id: reqUuid,
+                            case_id: l.caseId,
+                            rationale: l.rationale || 'Verifies requirement specification'
+                        });
+                    }
+                }
+
+                const rpcEvents = [
+                    { type: 'suite_created', source: 'live', metadata: { title: sessionPayload.title } },
+                    ...cases.map(c => ({ type: 'case_generated', case_id: c.id, source: 'live', metadata: {} }))
+                ];
+
+                const { data: rpcRow, error: rpcErr } = await supabase.rpc('create_generated_suite_atomic', {
+                    p_session: sessionPayload,
+                    p_requirements: rpcReqs,
+                    p_cases: rpcCases,
+                    p_links: rpcLinks,
+                    p_events: rpcEvents
+                });
+
+                if (!rpcErr && rpcRow) {
+                    const formatted = this._formatSession(rpcRow);
+                    this.inMemorySessions.set(formatted.id, rpcRow);
+                    this._hydrateMemoryEntitiesForSuite(formatted.id, userId, workspaceId, requirements, cases, links, formatted.createdAt, contentHashFor);
+                    this._saveDiskWorkspacesStore();
+                    return formatted;
+                }
+            } catch (rpcException) {
+                logger.warn('Atomic RPC unavailable, falling back to local/store transaction', { message: rpcException.message });
+            }
+        }
+
+        // 2. Transactional in-memory / disk store with full rollback on error
+        const nowUtc = new Date().toISOString();
+        const suiteId = 'sess_' + crypto.randomBytes(8).toString('hex');
+        const sessionRow = {
+            id: suiteId,
+            ...sessionPayload,
+            created_at: nowUtc,
+            updated_at: nowUtc
+        };
+
+        const addedReqIds = [];
+        const addedCaseIds = [];
+        const addedVersionIds = [];
+        const addedLinkIds = [];
+        const addedEventIds = [];
+
+        try {
+            if (this.isAvailable && this.sessionsTableAvailable !== false) {
+                try {
+                    const insertPayload = { ...sessionPayload };
+                    delete insertPayload.idempotency_key;
+                    const { data, error } = await supabase
+                        .from('workspace_sessions')
+                        .insert(insertPayload)
+                        .select()
+                        .single();
+                    if (!error && data) {
+                        sessionRow.id = data.id;
+                        sessionRow.created_at = data.created_at || nowUtc;
+                        sessionRow.updated_at = data.updated_at || sessionRow.created_at;
+                    }
+                } catch (e) {
+                    this.sessionsTableAvailable = false;
+                }
+            }
+
+            const finalSuiteId = sessionRow.id;
+            this.inMemorySessions.set(finalSuiteId, sessionRow);
+
+            const hydrated = this._hydrateMemoryEntitiesForSuite(
+                finalSuiteId, userId, workspaceId, requirements, cases, links, sessionRow.created_at, contentHashFor
+            );
+            addedReqIds.push(...hydrated.addedReqIds);
+            addedCaseIds.push(...hydrated.addedCaseIds);
+            addedVersionIds.push(...hydrated.addedVersionIds);
+            addedLinkIds.push(...hydrated.addedLinkIds);
+
+            const suiteEvt = await this.recordCaseEvent({
+                userId,
+                suiteId: finalSuiteId,
+                type: 'suite_created',
+                source: 'live',
+                metadata: { title: sessionPayload.title }
+            });
+            if (suiteEvt?.id) addedEventIds.push(suiteEvt.id);
+
+            for (const c of cases) {
+                const ce = await this.recordCaseEvent({
+                    userId,
+                    suiteId: finalSuiteId,
+                    caseId: c.id,
+                    type: 'case_generated',
+                    source: 'live'
+                });
+                if (ce?.id) addedEventIds.push(ce.id);
+            }
+
+            this._saveDiskWorkspacesStore();
+            return this._formatSession(sessionRow);
+        } catch (txErr) {
+            // Rollback all entities written during failed transaction
+            this.inMemorySessions.delete(sessionRow.id);
+            addedReqIds.forEach(id => this.inMemoryRequirements.delete(id));
+            addedCaseIds.forEach(id => this.inMemoryTestCases.delete(id));
+            addedVersionIds.forEach(id => this.inMemoryCaseVersions.delete(id));
+            addedLinkIds.forEach(id => this.inMemoryRequirementTestCases.delete(id));
+            addedEventIds.forEach(id => this.inMemoryCaseEvents.delete(id));
+            throw txErr;
+        }
+    }
+
+    _hydrateMemoryEntitiesForSuite(suiteId, userId, workspaceId, requirements, cases, links, timestampUtc, contentHashFor) {
+        const addedReqIds = [];
+        const addedCaseIds = [];
+        const addedVersionIds = [];
+        const addedLinkIds = [];
+        const reqByKey = new Map();
+
+        for (const r of requirements) {
+            const key = r.key || r.id;
+            const reqId = `req_${suiteId}_${key}`;
+            const reqRecord = {
+                id: reqId,
+                suite_id: suiteId,
+                workspace_id: workspaceId,
+                user_id: userId,
+                key,
+                title: r.title,
+                description: r.description || r.title,
+                source: r.source || 'extracted',
+                source_quote: r.source === 'inferred' ? '' : (r.source_quote || ''),
+                priority: r.priority || 'Medium',
+                isAcceptanceCriterion: Boolean(r.isAcceptanceCriterion),
+                version: 1,
+                created_at: timestampUtc,
+                updated_at: timestampUtc
+            };
+            this.inMemoryRequirements.set(reqId, reqRecord);
+            reqByKey.set(key, reqRecord);
+            addedReqIds.push(reqId);
+        }
+
+        for (const tc of cases) {
+            const cid = String(tc.id);
+            const caseRecord = {
+                id: cid,
+                suite_id: suiteId,
+                workspace_id: workspaceId,
+                user_id: userId,
+                key: cid,
+                title: tc.title,
+                type: tc.type,
+                canonicalType: tc.canonicalType,
+                priority: tc.priority || 'Medium',
+                severity: tc.severity || 'Major',
+                preconditions: tc.preconditions || [],
+                testData: tc.testData || '',
+                steps: tc.steps || [],
+                expected: tc.expectedResult || tc.expected || '',
+                expectedResult: tc.expectedResult || tc.expected || '',
+                tags: tc.tags || [],
+                approval_status: 'pending',
+                approved_by: null,
+                approved_at: null,
+                approved_version: null,
+                rejected_reason: null,
+                version: 1,
+                content_hash: contentHashFor(tc),
+                source: 'generated',
+                stale_reason: null,
+                rationale: tc.rationale || '',
+                requirementId: tc.requirementId,
+                requirement_ids: tc.requirement_ids || (tc.requirementId ? [tc.requirementId] : []),
+                created_at: timestampUtc,
+                updated_at: timestampUtc
+            };
+            this.inMemoryTestCases.set(cid, caseRecord);
+            addedCaseIds.push(cid);
+
+            const v1Id = `ver_${cid}_1`;
+            this.inMemoryCaseVersions.set(v1Id, {
+                id: v1Id,
+                case_id: cid,
+                version: 1,
+                snapshot: {
+                    title: caseRecord.title,
+                    type: caseRecord.type,
+                    priority: caseRecord.priority,
+                    severity: caseRecord.severity,
+                    preconditions: caseRecord.preconditions,
+                    steps: caseRecord.steps,
+                    expected: caseRecord.expected,
+                    tags: caseRecord.tags,
+                    requirement_ids: caseRecord.requirement_ids,
+                    rationale: caseRecord.rationale
+                },
+                change_type: 'created',
+                created_by: userId,
+                created_at: timestampUtc
+            });
+            addedVersionIds.push(v1Id);
+        }
+
+        for (const l of links) {
+            const reqObj = reqByKey.get(l.requirementKey);
+            if (!reqObj || !l.caseId) continue;
+            const linkId = `rtc_${reqObj.id}_${l.caseId}`;
+            this.inMemoryRequirementTestCases.set(linkId, {
+                id: linkId,
+                requirement_id: reqObj.id,
+                case_id: l.caseId,
+                suite_id: suiteId,
+                rationale: l.rationale || 'Verifies requirement specification',
+                created_at: timestampUtc
+            });
+            addedLinkIds.push(linkId);
+        }
+
+        return { addedReqIds, addedCaseIds, addedVersionIds, addedLinkIds };
     }
 
     async getSession(sessionId, userId) {
@@ -837,9 +1191,7 @@ class SupabaseDataService {
         }
         updates = updates || {};
 
-        const updatePayload = {
-            updated_at: new Date().toISOString()
-        };
+        const updatePayload = {};
 
         if (updates.title !== undefined) updatePayload.title = updates.title;
         if (updates.status !== undefined) updatePayload.status = updates.status;
@@ -891,7 +1243,12 @@ class SupabaseDataService {
             if (userId && existingOwner && existingOwner !== userId) {
                 return null;
             }
-            const updated = { ...existing, ...updatePayload };
+            const hasContentChange = Object.keys(updatePayload).some(k => JSON.stringify(existing[k]) !== JSON.stringify(updatePayload[k]));
+            const updated = {
+                ...existing,
+                ...updatePayload,
+                updated_at: hasContentChange ? new Date().toISOString() : (existing.updated_at || existing.created_at)
+            };
             this.inMemorySessions.set(sessionId, updated);
             this._saveDiskWorkspacesStore();
             return this._formatSession(updated);

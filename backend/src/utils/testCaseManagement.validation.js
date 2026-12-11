@@ -130,8 +130,7 @@ const getMethod = (tc) => {
 const getLifecycle = (tc) => {
     if (tc?.archivedAt) return 'archived';
     const explicit = String(tc?.lifecycle || tc?.lifecycleStatus || tc?.reviewStatus || '').toLowerCase().trim();
-    if (explicit === 'draft') return 'draft';
-    if (['needs-review', 'needs_review', 'review'].includes(explicit)) return 'needs-review';
+    if (['needs-review', 'needs_review', 'review', 'pending'].includes(explicit)) return 'needs-review';
     if (explicit === 'archived') return 'archived';
     if (['ready', 'approved'].includes(explicit)) return 'ready';
 
@@ -140,11 +139,10 @@ const getLifecycle = (tc) => {
 
     const status = String(tc?.status || '').toLowerCase().replaceAll('_', ' ').trim();
     if (status === 'archived') return 'archived';
-    if (status === 'draft') return 'draft';
     if (['needs review', 'needs-review', 'review', 'generated', 'pending'].includes(status)) return 'needs-review';
     if (['ready', 'approved', 'active'].includes(status)) return 'ready';
 
-    return 'ready';
+    return 'needs-review';
 };
 
 /**

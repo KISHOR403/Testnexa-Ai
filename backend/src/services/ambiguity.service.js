@@ -64,6 +64,15 @@ class AmbiguityAnalyzer {
         return Math.min(1.0, matches.length / 5);
     }
 
+    _ruleToText(rule) {
+        if (!rule) return '';
+        if (typeof rule === 'string') return rule;
+        if (typeof rule === 'object') {
+            return `${rule.title || ''} ${rule.description || ''} ${rule.text || ''}`.trim();
+        }
+        return String(rule);
+    }
+
     detectIncompleteRules(understanding) {
         const rules = understanding.business_rules || understanding.rules || [];
         if (rules.length === 0) return 0.3; // Neutral penalty for no rules
@@ -74,9 +83,10 @@ class AmbiguityAnalyzer {
             /should (?!be|have|include)/i
         ];
 
-        const incompleteCount = rules.filter(rule =>
-            incompletePatterns.some(pattern => pattern.test(rule))
-        ).length;
+        const incompleteCount = rules.filter(rule => {
+            const text = this._ruleToText(rule);
+            return incompletePatterns.some(pattern => pattern.test(text));
+        }).length;
 
         return Math.min(1.0, incompleteCount / Math.max(1, rules.length));
     }
@@ -104,8 +114,8 @@ class AmbiguityAnalyzer {
             ['allow', 'reject']
         ];
 
-        const r1 = rule1.toLowerCase();
-        const r2 = rule2.toLowerCase();
+        const r1 = this._ruleToText(rule1).toLowerCase();
+        const r2 = this._ruleToText(rule2).toLowerCase();
 
         return contradictions.some(([term1, term2]) =>
             (r1.includes(term1) && r2.includes(term2)) ||

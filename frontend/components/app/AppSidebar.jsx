@@ -234,51 +234,6 @@ const AppSidebar = ({
                     </NavLink>
                 </div>
 
-                {/* RECENT WORK GROUP */}
-                <div className="app-sidebar__group">
-                    <span className="app-sidebar__group-label">RECENT</span>
-
-                    {!isCollapsed && uniqueRecentSessions.length > 0 ? (
-                        <div className="app-sidebar__history-list">
-                            {uniqueRecentSessions.slice(0, 4).map((session) => {
-                                const targetUrl = `/app/test-suites/${session.id}`;
-                                return (
-                                    <NavLink
-                                        key={session.id}
-                                        to={targetUrl}
-                                        className={({ isActive }) => `app-sidebar__history-row ${isActive ? 'active' : ''}`}
-                                        onClick={handleNavClick}
-                                        title={session.title}
-                                    >
-                                        <span className="app-sidebar__history-row-title">{session.title}</span>
-                                        <span className="app-sidebar__history-row-time">{formatTimeAgo(session.date || session.updatedAt)}</span>
-                                    </NavLink>
-                                );
-                            })}
-                            <NavLink
-                                to="/app/history"
-                                className="app-sidebar__view-all-link"
-                                onClick={handleNavClick}
-                            >
-                                View all →
-                            </NavLink>
-                        </div>
-                    ) : (
-                        <NavLink
-                            to="/app/history"
-                            className={({ isActive }) => `app-sidebar__item ${isActive || location.pathname.startsWith('/app/history') ? 'active' : ''}`}
-                            onClick={handleNavClick}
-                            title="Workspace History"
-                        >
-                            <History size={17} className="app-sidebar__item-icon" />
-                            <span>History</span>
-                            {!isCollapsed && history.length > 0 && (
-                                <span className="app-sidebar__badge">{history.length}</span>
-                            )}
-                        </NavLink>
-                    )}
-                </div>
-
                 {/* ANALYSIS GROUP (COLLAPSIBLE WITH AUTO-OPEN) */}
                 <div className="app-sidebar__group">
                     <button

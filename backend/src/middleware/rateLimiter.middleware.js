@@ -198,6 +198,12 @@ const helpSearchMissRateLimiter = createRateLimiter({
     message: 'Search query logging rate limit exceeded. Please wait a moment.'
 });
 
+const generationRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: parseInt(process.env.GENERATION_RATE_LIMIT_MAX, 10) || 20,
+    message: 'Generation rate limit exceeded. Please wait before generating another test suite.'
+});
+
 module.exports = {
     createRateLimiter,
     copilotRateLimiter,
@@ -211,5 +217,6 @@ module.exports = {
     authExportRateLimiter,
     supportRateLimiter,
     helpFeedbackRateLimiter,
-    helpSearchMissRateLimiter
+    helpSearchMissRateLimiter,
+    generationRateLimiter
 };

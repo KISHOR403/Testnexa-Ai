@@ -5,12 +5,12 @@ const { ValidationError, InputQualityError } = require('../utils/errors');
 const generateRequestSchema = Joi.object({
     requirement: Joi.string()
         .min(20)
-        .max(2000)
+        .max(4000)
         .required()
         .messages({
             'string.empty': 'Requirement is required',
             'string.min': 'Requirement is too short. Please add more details (minimum 20 characters)',
-            'string.max': 'Requirement is too long. Please keep it under 2000 characters',
+            'string.max': 'Requirement is too long. Please keep it under 4000 characters',
             'any.required': 'Requirement is required',
         }),
 
@@ -64,6 +64,19 @@ const generateRequestSchema = Joi.object({
 
     selectedCategories: Joi.array()
         .items(Joi.string())
+        .optional(),
+
+    acceptedInferredIds: Joi.array()
+        .items(Joi.string().trim())
+        .optional()
+        .default([]),
+
+    title: Joi.string()
+        .max(140)
+        .allow('', null)
+        .optional(),
+
+    stream: Joi.boolean()
         .optional(),
 
     sessionId: Joi.string()

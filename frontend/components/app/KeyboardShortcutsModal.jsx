@@ -14,7 +14,6 @@ const SHORTCUT_GROUPS = [
         title: 'AI Workspace & Suite Creation',
         shortcuts: [
             { keys: ['Ctrl / ⌘', 'Enter'], label: 'Analyze requirement / generate test cases' },
-            { keys: ['Ctrl / ⌘', 'S'], label: 'Save current draft suite' },
             { keys: ['Tab'], label: 'Navigate to next interactive element' },
             { keys: ['Shift', 'Tab'], label: 'Navigate to previous interactive element' }
         ]

@@ -12,8 +12,12 @@ const {
     getShare,
     revokeShare
 } = require('../controllers/session.controller');
+const caseReviewController = require('../controllers/caseReview.controller');
 
 const router = express.Router();
+
+// Suite Review (single review data source)
+router.get('/:id/review', optionalProtect, caseReviewController.getSuiteReview);
 
 // Share management (strictly owner/authenticated)
 router.get('/:id/share', protect, getShare);
