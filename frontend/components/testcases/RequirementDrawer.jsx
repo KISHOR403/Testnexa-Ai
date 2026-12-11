@@ -34,6 +34,7 @@ export const RequirementDrawer = ({
     const [isDeleting, setIsDeleting] = useState(false);
     const [showMoreMenu, setShowMoreMenu] = useState(false);
     const triggerRef = useRef(null);
+    const moreMenuRef = useRef(null);
 
     // Fetch full requirement details
     useEffect(() => {
@@ -84,12 +85,26 @@ export const RequirementDrawer = ({
         return () => { isCurrent = false; };
     }, [isOpen, requirementKey, suiteCases]);
 
+    // Close dropdown menu on outside click
+    useEffect(() => {
+        if (!showMoreMenu) return;
+        const onPointerDown = (e) => {
+            if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+                setShowMoreMenu(false);
+            }
+        };
+        document.addEventListener('mousedown', onPointerDown);
+        return () => document.removeEventListener('mousedown', onPointerDown);
+    }, [showMoreMenu]);
+
     // Keyboard Esc handling
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (!isOpen) return;
             if (e.key === 'Escape') {
-                if (isEditing) {
+                if (showMoreMenu) {
+                    setShowMoreMenu(false);
+                } else if (isEditing) {
                     setIsEditing(false);
                 } else if (linkModalOpen) {
                     setLinkModalOpen(false);
@@ -102,7 +117,7 @@ export const RequirementDrawer = ({
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, isEditing, linkModalOpen, deleteModalOpen, onClose]);
+    }, [isOpen, showMoreMenu, isEditing, linkModalOpen, deleteModalOpen, onClose]);
 
     if (!isOpen) return null;
 
@@ -186,8 +201,13 @@ export const RequirementDrawer = ({
         }
     };
 
-    const linkedTests = reqDetails?.tests || [];
+    const rawLinked = reqDetails?.tests || reqDetails?.linkedTests;
+    const linkedTests = Array.isArray(rawLinked) ? rawLinked : [];
     const sourceLabel = (reqDetails?.source || 'extracted').toUpperCase();
+    const showDescription = Boolean(
+        reqDetails?.description &&
+        String(reqDetails.description).trim().toLowerCase() !== String(reqDetails?.title || '').trim().toLowerCase()
+    );
 
     return createPortal(
         <div className="tn-drawer-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -204,17 +224,18 @@ export const RequirementDrawer = ({
                         <h3 id="req-drawer-title">{requirementKey}</h3>
                     </div>
                     <div className="tn-drawer__header-actions">
-                        <div className="tn-more-menu-wrap">
+                        <div className="tn-more-menu-wrap" ref={moreMenuRef}>
                             <button
                                 type="button"
                                 className="tn-btn-icon"
                                 onClick={() => setShowMoreMenu(prev => !prev)}
                                 aria-label="More options"
+                                aria-expanded={showMoreMenu}
                             >
                                 <MoreHorizontal size={15} />
                             </button>
                             {showMoreMenu && (
-                                <div className="tn-more-dropdown">
+                                <div className="tn-more-dropdown" role="menu">
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -342,7 +363,9 @@ export const RequirementDrawer = ({
                             {/* Title & Description */}
                             <div className="tn-req-title-section">
                                 <h4>{reqDetails.title}</h4>
-                                <p className="tn-req-description">{reqDetails.description || 'No detailed description.'}</p>
+                                {showDescription && (
+                                    <p className="tn-req-description">{reqDetails.description}</p>
+                                )}
                             </div>
 
                             {/* Source Quote (if extracted) */}

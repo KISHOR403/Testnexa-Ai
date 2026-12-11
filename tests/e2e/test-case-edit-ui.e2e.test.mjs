@@ -666,6 +666,23 @@ describe('Test Case Edit UI — Alignment, Structure, Validation, Persistence & 
                 body: JSON.stringify({ title: 'Unauthorized hijack attempt' })
             });
             assert.equal(alienEditRes.status, 404);
+
+            // Verify RequirementDrawer header buttons align horizontally and dropdown stays inside drawer bounds
+            await page.locator('.tn-req-chip-btn').first().click();
+            await page.waitForSelector('.tn-req-drawer');
+            const moreBtn = page.locator('.tn-req-drawer button[aria-label="More options"]');
+            const closeBtn = page.locator('.tn-req-drawer button[aria-label="Close drawer"]');
+            const moreBox = await moreBtn.boundingBox();
+            const closeBox = await closeBtn.boundingBox();
+            assert.ok(moreBox && closeBox, 'RequirementDrawer header action buttons must render');
+            assert.ok(Math.abs(moreBox.y - closeBox.y) <= 4 && closeBox.x > moreBox.x, 'More and Close buttons must sit horizontally in a single row');
+
+            await moreBtn.click();
+            await page.waitForSelector('.tn-req-drawer .tn-more-dropdown');
+            const drawerBox = await page.locator('.tn-req-drawer').boundingBox();
+            const dropdownBox = await page.locator('.tn-req-drawer .tn-more-dropdown').boundingBox();
+            assert.ok(dropdownBox.x >= drawerBox.x && dropdownBox.x + dropdownBox.width <= drawerBox.x + drawerBox.width + 1, 'More dropdown must fit strictly inside RequirementDrawer without clipping');
+            await closeBtn.click();
         } finally {
             await context.close();
             if (apiServer) {
