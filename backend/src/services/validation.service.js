@@ -71,6 +71,16 @@ const generateRequestSchema = Joi.object({
         .optional()
         .default([]),
 
+    acceptedAssumptionIds: Joi.array()
+        .items(Joi.string().trim())
+        .optional()
+        .default([]),
+
+    clarificationAnswers: Joi.object()
+        .pattern(Joi.string(), Joi.string().allow('', null))
+        .optional()
+        .default({}),
+
     title: Joi.string()
         .max(140)
         .allow('', null)

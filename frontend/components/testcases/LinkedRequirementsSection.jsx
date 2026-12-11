@@ -43,9 +43,13 @@ export const LinkedRequirementsSection = ({
         requirements.forEach(r => {
             const key = String(r.key || r.id || '').trim();
             if (key) {
+                const rawSrc = String(r.source || 'extracted').toLowerCase();
+                const sourceLabel = rawSrc === 'inferred' ? 'Inferred' : rawSrc === 'manual' ? 'Manual' : rawSrc === 'derived' ? 'Derived' : 'Extracted';
                 reqMap.set(key, {
                     key,
                     title: r.title || `Requirement ${key}`,
+                    source: rawSrc,
+                    sourceLabel,
                     testsCount: Number(r.linkedTests ?? r.testsCount ?? 0),
                     approvedCount: Number(r.approvedTests ?? 0),
                     state: r.state || (r.linkedTests > 1 ? 'covered' : r.linkedTests === 1 ? 'single_test' : 'uncovered')
@@ -75,6 +79,8 @@ export const LinkedRequirementsSection = ({
                     reqMap.set(cleanKey, {
                         key: cleanKey,
                         title: `Requirement ${cleanKey}`,
+                        source: 'extracted',
+                        sourceLabel: 'Extracted',
                         testsCount: 0,
                         approvedCount: 0,
                         state: 'uncovered'
@@ -174,6 +180,7 @@ export const LinkedRequirementsSection = ({
                         >
                             <ReqStateIcon state={req.state} />
                             <code>{req.key}</code>
+                            <span className="tn-req-chip-source">{req.sourceLabel || 'Extracted'}</span>
                             <span className="tn-req-chip-dot">·</span>
                             <span className="tn-req-chip-count">{req.testsCount} {req.testsCount === 1 ? 'test' : 'tests'}</span>
                         </button>

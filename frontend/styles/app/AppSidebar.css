@@ -229,21 +229,26 @@
     display: none;
 }
 
-/* ─── Sidebar Navigation Groups (Scrollable Middle) ─── */
+.app-sidebar {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+}
+
+/* ─── Sidebar Navigation Groups (Scrollable Middle, Never Overlaps Footer) ─── */
 .app-sidebar__nav {
     flex: 1 1 0%;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 8px 16px 20px 16px;
+    padding: 10px 16px 28px 16px;
     display: flex;
     flex-direction: column;
     gap: 16px;
     scrollbar-width: thin;
-    scrollbar-color: var(--line) transparent;
+    scrollbar-color: var(--line-hi) transparent;
     -webkit-overflow-scrolling: touch;
-    mask-image: linear-gradient(to bottom, transparent 0px, black 10px, black calc(100% - 10px), transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0px, black 10px, black calc(100% - 10px), transparent 100%);
+    scroll-padding-bottom: 24px;
 }
 
 .app-sidebar__nav::-webkit-scrollbar {
@@ -468,16 +473,18 @@
 
 /* ─── Sidebar Footer / User Section (Pinned Row, 12px Padding, Border-Top) ─── */
 .app-sidebar__footer {
-    padding: 12px 16px;
-    border-top: 1px solid var(--line);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 16px;
+    border-top: 1px solid var(--line-hi);
     background: var(--surface);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
     margin-top: auto;
-    position: relative;
-    z-index: 20;
+    position: sticky;
+    bottom: 0;
+    z-index: 25;
     box-sizing: border-box;
+    box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.65);
 }
 
 .app-sidebar__user-btn {

@@ -78,6 +78,7 @@ const normalizeTestPriority = (tc) => {
     const p = String(rawP || '').toLowerCase().trim();
 
     if (p === 'critical' || p === 'high') return 'high';
+    if (p === 'medium-high' || p === 'medium high' || p === 'medium_high') return 'mediumHigh';
     if (p === 'medium') return 'medium';
     if (p === 'low' || p === 'trivial') return 'low';
     return 'unset';
@@ -131,7 +132,7 @@ const extractNormalizedRequirements = (session, testCases = []) => {
             if (typeof item === 'string' && item.trim()) {
                 addReq(`REQ-${String(idx + 1).padStart(3, '0')}`, item.trim(), 'Functional', 'Medium', [], 'extracted', item.trim());
             } else if (item && typeof item === 'object') {
-                const id = item.id || item.reqId || item.requirementId || `REQ-${String(idx + 1).padStart(3, '0')}`;
+                const id = item.key || item.id || item.reqId || item.requirementId || `REQ-${String(idx + 1).padStart(3, '0')}`;
                 const title = item.title || item.description || item.text || item.requirement || `Requirement ${id}`;
                 const cases = item.testCaseIds || item.linkedCases || item.testCases || [];
                 const src = item.source || (item.source_quote ? 'extracted' : 'extracted');
@@ -261,7 +262,8 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
             verifiedRequirements: 0,
             verifiedPct: 0,
             byType: { functional: 0, negative: 0, edge: 0, non_functional: 0, security: 0, api: 0 },
-            byPriority: { high: 0, medium: 0, low: 0, unset: 0 },
+            byPriority: { high: 0, mediumHigh: 0, medium: 0, low: 0, unset: 0 },
+            highPriority: 0,
             requirementsBySource: { extracted: 0, inferred: 0, derived: 0, manual: 0 },
             gaps: [],
             rulesChecked: [
@@ -337,6 +339,8 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
                 .filter(rtc => (rtc.requirement_id === r.id || rtc.requirement_id === r.key) && rtc.suite_id === sid);
             const directCaseIds = new Set(directLinks.map(l => l.case_id));
 
+            const normKey = String(r.key || r.id || '').trim().toUpperCase();
+            const normId = String(r.id || r.key || '').trim().toUpperCase();
             const linked = suiteCases.filter(tc => {
                 const cid = String(tc.id);
                 if (directCaseIds.has(cid)) return true;
@@ -345,7 +349,8 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
                     : (Array.isArray(tc.raw?.requirement_ids) && tc.raw.requirement_ids.length > 0
                         ? tc.raw.requirement_ids
                         : [tc.requirementId || tc.reqId || (tc.raw && (tc.raw.requirementId || tc.raw.reqId))].filter(Boolean));
-                return refs.includes(r.id) || refs.includes(r.key) || r.explicitCaseRefs.includes(cid);
+                const refsUpper = refs.map(x => String(x).trim().toUpperCase());
+                return refsUpper.includes(normId) || refsUpper.includes(normKey) || r.explicitCaseRefs.includes(cid);
             });
             reqLinkMap.set(r.id, linked);
             if (r.key && r.key !== r.id) reqLinkMap.set(r.key, linked);
@@ -459,12 +464,18 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
     // Priority Breakdown (Canonical Enum)
     const byPriority = {
         high: 0,
+        mediumHigh: 0,
         medium: 0,
         low: 0,
         unset: 0
     };
     allCases.forEach(tc => {
-        byPriority[tc.canonicalPriority] = (byPriority[tc.canonicalPriority] || 0) + 1;
+        if (tc.canonicalPriority === 'mediumHigh') {
+            byPriority.mediumHigh += 1;
+            byPriority.medium += 1;
+        } else {
+            byPriority[tc.canonicalPriority] = (byPriority[tc.canonicalPriority] || 0) + 1;
+        }
     });
 
     // Requirement Provenance Breakdown
@@ -634,6 +645,7 @@ const getQualityMetrics = async ({ suiteId = 'all', userId }) => {
         verifiedPct,
         byType,
         byPriority,
+        highPriority: byPriority.high,
         requirementsBySource,
         gaps,
         rulesChecked: [

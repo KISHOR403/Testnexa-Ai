@@ -181,12 +181,16 @@ const getIntelligenceOverview = async (suiteIdOrOpts = 'all', userIdArg) => {
         },
         review: {
             approved: metrics.approvedCount,
+            pending: metrics.pendingCount,
+            rejected: metrics.rejectedCount,
             notApproved: metrics.notApprovedCount,
-            approvalPct: metrics.approvalPct
+            approvalPct: metrics.approvalPct,
+            highPriority: metrics.highPriority ?? metrics.byPriority?.high ?? 0
         },
         traceability: {
             linkedPct: metrics.linkedPct,
             verifiedPct: metrics.verifiedPct,
+            linkedRequirements: metrics.linkedRequirements,
             requirementsLinked: metrics.linkedRequirements,
             requirementsTotal: metrics.requirements
         },

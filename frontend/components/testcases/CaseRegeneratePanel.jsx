@@ -14,10 +14,11 @@ const EXAMPLE_INSTRUCTIONS = [
 
 export const CaseRegeneratePanel = ({
     testCase,
+    initialInstruction = '',
     onApplySuccess,
     onClose
 }) => {
-    const [instruction, setInstruction] = useState('');
+    const [instruction, setInstruction] = useState(initialInstruction || '');
     const [isLoading, setIsLoading] = useState(false);
     const [previewData, setPreviewData] = useState(null); // in-memory only
     const [error, setError] = useState(null); // { type, message, retryAfter }

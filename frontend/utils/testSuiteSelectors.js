@@ -76,8 +76,8 @@ export const validateAndRepairTestCase = (tc, fallbackCategory = 'Functional') =
         canonicalType = 'Non-Functional';
     }
 
-    // Happy-path functional flows must NOT be marked as Security
-    if (/login|auth|sign\s*in/i.test(title) && /success|valid/i.test(title)) {
+    // Happy-path functional flows must NOT be marked as Security (use word boundaries)
+    if (/\b(?:login|auth|sign\s*in)\b/i.test(title) && /\b(?:success|valid|happy\s*path)\b/i.test(title) && !/\b(?:invalid|wrong|fail|error|negative|reject)\b/i.test(title)) {
         if (/^TC[_-]?FUNC/i.test(id) || canonicalType === 'Functional') {
             canonicalType = 'Functional';
         }

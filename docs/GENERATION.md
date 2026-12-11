@@ -34,6 +34,8 @@ Implemented in `backend/src/services/generationContract.service.js`:
   - `'inferred'`: Domain or compliance implications proposed during Analysis (e.g. GDPR consent when not explicitly requested). Returned separately in `analysis.inferredProposals[]`, excluded from persistence and generation by default, and persisted/covered **only** if explicitly selected by the client in `acceptedInferredIds[]`.
   - `'manual'`: User-created requirements added post-generation (`POST /api/v1/requirements`).
 - **Acceptance Criteria**: `parseAcceptanceCriteriaList()` splits `acceptanceCriteria` lines/numbered clauses and persists **each criterion** as an `'extracted'` requirement (`source_quote = criterion`, `isAcceptanceCriterion = true`) in the same `REQ_<SUITE>_<NNN>` sequence.
+- **Atomic Decomposition & Specificity Gate**: Compound requirements split into **3 to 8 atomic requirements** (`splitRequirementClauses()`). During `POST /api/v1/generate/analyze`, `evaluateInputSpecificity()` scores testable clauses (`needsClarification: true` when `< 2` testable statements or specificity score `< 0.45`) and returns up to `5` `clarifyingQuestions`.
+- **Assumptions Gating & Threshold Grounding**: Analysis returns structured `assumptions[]` (`{ id, text, reason, affectsRequirements }`). Generation uses only confirmed user inputs + explicitly sent `acceptedAssumptionIds[]`. Cases record `assumptionIds[]`. Any numeric threshold (latency, clicks, sizes, counts) or SKU (`P014`, `SKU-123`) not found in user text or accepted assumptions is stripped and flagged `"threshold not specified"` (`validateAndCleanThresholdsAndSpecifics()`).
 
 ## 4. Selected Test Types
 
@@ -68,31 +70,32 @@ If the produced count after contract filtering is below `minCases`, the orchestr
 2. After repair, any requirement/criterion that still lacks a linked test case is recorded explicitly in `coverageReport.uncovered[]`.
 3. `linkedPct` is calculated strictly as `(linkedRequirementsCount / totalRequirementsCount) * 100` (and `0%` when `requirementsCount === 0`). The system never reports `100% linked` when uncovered criteria or requirements remain.
 
-## 7. Deterministic Priority & Severity Rules
+## 7. Deterministic Priority & Severity Rules (`backend/src/services/riskScoring.js`)
 
-Implemented in `derivePriorityAndSeverity(tc, linkedReqs)` (`generationContract.service.js`):
+Implemented in `derivePriorityAndSeverity(tc, linkedReqs)` inside `backend/src/services/riskScoring.js` (single shared source of truth):
 
 | Rule Category | Match Signal | Priority | Severity |
 | :--- | :--- | :--- | :--- |
-| **Cosmetic / UI Polish** | Cosmetic, font, color, spacing, alignment, tooltip, typo, visual polish | `Low` | `Trivial` (typo/color/spacing/icon) or `Minor` |
+| **Responsiveness & Cosmetic Polish** | Viewport/layout responsiveness, font, color, spacing, alignment, tooltip, typo | `Low` | `Trivial` (cosmetic/typo) or `Minor` |
 | **Security & Data Loss** | `security` type or SQL injection, XSS, CSRF, bypass, unauthorized, privilege, data loss, corruption, leak, rate limit | `High` | `Critical` (exploitation/corruption/bypass/token) or `Major` |
-| **Auth & Access Gate / Payment** | Auth, login, password, token, verification, unverified block, duplicate email, expired link, lockout, MFA, checkout | `High` | `Critical` (non-functional blocking/security gates) or `Major` |
-| **Low-risk Boundary Edge Cases** | Edge cases involving whitespace trimming, case-insensitivity, unicode/emoji, max-length/255, rapid double-click (not tied to High req) | `Low` | `Minor` |
-| **General Boundary / Edge Cases** | Remaining `edge` cases | `Medium` (`High` if auth gate + High req) | `Minor` |
-| **Negative / API Cases** | `negative` or `api` cases | `High` (if auth/High req) else `Medium` | `Major` |
-| **Non-Functional Cases** | `non_functional` cases | `Medium` | `Major` (crash/timeout/outage) or `Minor` |
-| **Functional Cases** | Core `functional` scenarios | `High` (if linked to High req) else `Medium` | `Major` |
+| **Auth / Payment & Core Happy Path** | Core `functional` happy paths, auth/login/password/token/verification, checkout/payment | `High` | `Critical` (auth/payment security blocks) or `Major` |
+| **Boundary, Negative & API Contract** | `edge`, `negative`, or `api` contract validation cases (unless critical auth/payment) | `Medium-High` | `Minor` (`edge`) or `Major` (`negative` / `api`) |
+| **Other Non-Functional** | Performance/load/reliability scenarios unrelated to responsiveness | `Medium` | `Major` (crash/timeout/outage) or `Minor` |
 
-This ensures realistic priority/severity differentiation across High/Medium/Low and Critical/Major/Minor/Trivial rather than collapsing every case to Medium/Major.
+This guarantees realistic priority/severity differentiation across `High`, `Medium-High`, `Medium`, and `Low` rather than collapsing suites to uniform `Medium`, and matches the `High priority` summary strip metric directly.
 
-## 8. Test Data Placeholder Validator & Rationale
+## 8. Expected Result, Rationale & Placeholder Validators
 
+- **Single Observable Expected Outcome (`validateExpectedOutcome`)**: Rejects hedging and alternative outcomes in both `expectedResult` and `steps[].expected` (`"or"`, `"(if enabled)"`, `"or similar"`, `"approximately"`, `"etc."`) and triggers an AI rewrite pass (`buildQualityRewritePrompt`) before deterministic cleanup (`repairHedgedOutcome`).
 - **Placeholder-only Test Data (`steps[].data` & `testData`)**:
-  - `hasRealisticCredentials()` flags realistic emails (`@gmail.com`, `@example.com`, `@test.com`, etc.), realistic passwords (`SecurePass123!`, `Password123`, `Admin@123`, etc.), JWT tokens (`eyJ...`), PANs, and API keys (`sk-...`, `AIza...`).
-  - `sanitizePlaceholderString()` replaces any detected realistic literals with bracketed placeholders such as `<valid_email>`, `<valid_password>`, `<unique_test_user_email>`, `<expired_verification_token>`, `<jwt_token>`.
-  - `normalizeAndValidateSteps()` ensures every step carries `{ action, expected, data }` with concrete placeholder `data` where inputs/values apply, and validates `validationSummary` on the suite.
-- **Rationale (`test_cases.rationale`)**:
-  - Every persisted test case stores a non-empty `rationale` (`<= 300` characters) explaining why the case exists and linking the `REQ_<SUITE>_<NNN>` IDs it verifies.
+  - `hasRealisticCredentials()` flags realistic emails, passwords, JWTs, PANs, API keys, and invented product SKUs (`P014`, `SKU-123`, `PROD-001`).
+  - `sanitizePlaceholderString()` replaces realistic values with standardized placeholders such as `<product_with_options>`, `<product_out_of_stock>`, `<valid_email>`, `<valid_password>`, `<unique_test_user_email>`, `<expired_verification_token>`, and `<jwt_token>`.
+- **Failure-Mode Rationale (`test_cases.rationale`, `validateRationale`)**:
+  - Rejects empty or boilerplate rationales (`"Verifies REQ_... specification."` or key-only repetition). Every case stores a rationale (`<= 300` chars) naming both the requirement clause and the failure it catches.
+
+## 10. Export Endpoint & Counts
+
+- `GET /api/v1/suites/:id/export?approved=only|include_pending` returns `exportedCount`, `skippedCount`, `totalCount`, and Playwright `specCode` (defaulting to `approved=only`, always excluding `rejected` cases).
 
 ## 9. SSE Streaming, Abort, Timeout & Rate Limiting
 

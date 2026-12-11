@@ -13,25 +13,25 @@
 
 :root,
 .app-shell-container {
-  --ws-bg: #080909;
-  --ws-surface: #101112;
-  --ws-surface-elevated: #161819;
-  --ws-surface-hover: #1c1e20;
-  --ws-border: #292D2D;
-  --ws-border-hover: #383D3D;
-  --ws-border-subtle: rgba(255, 255, 255, 0.06);
-  --ws-text: #F2F3F3;
-  --ws-text-secondary: #A0A5A5;
-  --ws-text-muted: #777E7E;
-  --ws-accent: #8BAF9A;
-  --ws-accent-hover: #9EBFAD;
-  --ws-accent-subtle: rgba(139, 175, 154, 0.12);
-  --ws-accent-border: rgba(139, 175, 154, 0.28);
-  --ws-danger: #E06C75;
-  --ws-danger-subtle: rgba(224, 108, 117, 0.12);
-  --ws-warning: #E5C07B;
-  --ws-warning-subtle: rgba(229, 192, 123, 0.12);
-  --ws-success: #8BAF9A;
+  --ws-bg: #000000;
+  --ws-surface: #0A0A0A;
+  --ws-surface-elevated: #111111;
+  --ws-surface-hover: #181818;
+  --ws-border: rgba(255, 255, 255, 0.10);
+  --ws-border-hover: rgba(255, 255, 255, 0.22);
+  --ws-border-subtle: rgba(255, 255, 255, 0.08);
+  --ws-text: #FFFFFF;
+  --ws-text-secondary: rgba(255, 255, 255, 0.72);
+  --ws-text-muted: rgba(255, 255, 255, 0.56);
+  --ws-accent: #FFFFFF;
+  --ws-accent-hover: #E5E5E5;
+  --ws-accent-subtle: rgba(255, 255, 255, 0.10);
+  --ws-accent-border: rgba(255, 255, 255, 0.22);
+  --ws-danger: #FFFFFF;
+  --ws-danger-subtle: rgba(255, 255, 255, 0.10);
+  --ws-warning: rgba(255, 255, 255, 0.72);
+  --ws-warning-subtle: rgba(255, 255, 255, 0.08);
+  --ws-success: #FFFFFF;
   --ws-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
 }
 
@@ -1322,29 +1322,29 @@
 
 .tn-sev-tag--critical,
 .tn-sev-tag--blocker {
-  color: #F87171;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
 }
 
 .tn-sev-tag--major,
 .tn-sev-tag--high {
-  color: #FBBF24;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: #FFFFFF;
+  background: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .tn-sev-tag--medium {
-  color: #60A5FA;
-  background: rgba(59, 130, 246, 0.12);
-  border: 1px solid rgba(59, 130, 246, 0.28);
+  color: rgba(255, 255, 255, 0.72);
+  background: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .tn-sev-tag--minor,
 .tn-sev-tag--low {
-  color: var(--ws-text-secondary, #A0A5A5);
-  background: var(--ws-surface, #141517);
-  border: 1px solid var(--ws-border, #292D2D);
+  color: rgba(255, 255, 255, 0.56);
+  background: #0A0A0A;
+  border: 1px solid rgba(255, 255, 255, 0.10);
 }
 
 /* Sections in detail panel */

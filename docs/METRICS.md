@@ -1,6 +1,6 @@
 # Testnexa AI — Canonical Quality & Coverage Metrics Specification
 
-This document provides the authoritative definitions, mathematical formulations, gap rules, and provenance standards for all QA metrics across Testnexa AI. Every UI surface (Suite Detail, Test Suites List, Traceability, Coverage, and Intelligence) derives its figures exclusively from `backend/src/services/qualityMetrics.service.js`.
+This document provides the authoritative definitions, mathematical formulations, gap rules, and provenance standards for all QA metrics across Testnexa AI. Every UI surface (Suite Detail Strip, Linked Requirements, Test Suites List, Traceability, Intelligence, and Risks) derives `linkedRequirements`, `linkedPct`, `verifiedPct`, `highPriority`, and approval counts exclusively from `backend/src/services/qualityMetrics.service.js`.
 
 ---
 
@@ -39,11 +39,13 @@ No merged strings in the API layer. The API exposes discrete buckets:
 - `security`: Authentication, authorization, token expiration, and CSRF/CORS.
 - `api`: API checklist, status codes, payload schema, and header assertions.
 
-### B. Test Priorities (`byPriority`)
-- `high`: `Critical` and `High` severity cases.
-- `medium`: `Medium` severity cases.
-- `low`: `Low` and `Trivial` severity cases.
-- `unset`: Cases without an assigned priority or severity.
+### B. Test Priorities (`byPriority` & `highPriority`)
+- Derived deterministically via `backend/src/services/riskScoring.js` (`derivePriorityAndSeverity`):
+  - `high` (`highPriority` strip count): Security, auth, data loss, payment, and core happy-path cases (`High` / `Critical`).
+  - `mediumHigh`: Boundary, negative, and API contract cases (`Medium-High`).
+  - `medium`: Other non-functional cases (`Medium`).
+  - `low`: Responsiveness and cosmetic cases (`Low` / `Trivial`).
+  - `unset`: Cases without an assigned priority.
 
 ---
 

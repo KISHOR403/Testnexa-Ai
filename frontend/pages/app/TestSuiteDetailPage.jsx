@@ -10,7 +10,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useHistory } from '../../hooks/useHistory';
 import { sessionService, testSuiteService } from '../../services/sessionService';
 import { DataLoadingState } from '../../components/loading';
-import ResultsSection from '../../components/ResultsSection';
+import CaseReview from '../../components/testcases/CaseReview';
+import QaCopilotDrawer from '../../components/copilot/QaCopilotDrawer';
 import NewTestRunModal from '../../components/execution/NewTestRunModal';
 import { executionService } from '../../services/executionService';
 import { computeCanonicalSuiteMetrics } from '../../utils/testSuiteSelectors';
@@ -120,6 +121,7 @@ const TestSuiteDetailPage = () => {
     const [moreMenuOpen, setMoreMenuOpen] = useState(false);
     const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
     const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+    const [showOriginalInput, setShowOriginalInput] = useState(false);
     const [idCopied, setIdCopied] = useState(false);
     const [approveRemainingModalOpen, setApproveRemainingModalOpen] = useState(false);
     const [exportModalOpen, setExportModalOpen] = useState(false);
@@ -127,8 +129,15 @@ const TestSuiteDetailPage = () => {
     const [isExporting, setIsExporting] = useState(false);
     const [suiteRequirements, setSuiteRequirements] = useState([]);
     const [reviewData, setReviewData] = useState(null);
+    const [isCopilotOpen, setIsCopilotOpen] = useState(false);
     const moreMenuRef = useRef(null);
     const { showToast } = useToast?.() || { showToast: null };
+
+    // Extract potential share token from query parameters (?token=... or ?share=...) BEFORE useEffect dependencies
+    const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+    const shareToken = searchParams.get('token') || searchParams.get('share');
+    const requestedTestCaseId = searchParams.get('testCaseId');
+    const requestedExecute = searchParams.get('execute') === '1';
 
     // Load canonical suite review payload (requirements, cases, coverageReport, metrics)
     useEffect(() => {
@@ -190,12 +199,6 @@ const TestSuiteDetailPage = () => {
             setCaseSourceLoading(false);
         }
     }, []);
-
-    // Extract potential share token from query parameters (?token=... or ?share=...)
-    const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
-    const shareToken = searchParams.get('token') || searchParams.get('share');
-    const requestedTestCaseId = searchParams.get('testCaseId');
-    const requestedExecute = searchParams.get('execute') === '1';
 
     useEffect(() => {
         if (requestedExecute && !testRunsEnabled) {
@@ -470,8 +473,9 @@ const TestSuiteDetailPage = () => {
             pendingCases: srv.pendingCount ?? 0,
             rejectedCases: srv.rejectedCount ?? 0,
             coverage: cov?.linkedPct ?? srv.linkedPct ?? base.coverage,
-            highPriorityCases: srv.byPriority?.High ?? base.highPriorityCases,
-            linkedRequirementsCount: cov?.linkedRequirementsCount ?? srv.linkedCount ?? base.linkedRequirementsCount,
+            verifiedPct: srv.verifiedPct ?? 0,
+            highPriorityCases: srv.highPriority ?? srv.byPriority?.high ?? srv.byPriority?.High ?? base.highPriorityCases,
+            linkedRequirementsCount: cov?.linkedRequirements ?? srv.linkedRequirements ?? srv.linkedCount ?? cov?.linkedRequirementsCount ?? base.linkedRequirementsCount,
             uncoveredCount: cov?.uncoveredCount ?? srv.uncoveredCount ?? 0,
             uncovered: Array.isArray(cov?.uncovered) ? cov.uncovered : (Array.isArray(srv.uncovered) ? srv.uncovered : [])
         };
@@ -484,8 +488,9 @@ const TestSuiteDetailPage = () => {
         });
     }, [metrics.tests]);
 
-    const formattedDate = useMemo(() => {
+    const formattedTimestamp = useMemo(() => {
         const rawDate =
+            reviewData?.suite?.updatedAt ||
             remoteSession?.updatedAt ||
             remoteSession?.updated_at ||
             remoteSession?.createdAt ||
@@ -494,15 +499,18 @@ const TestSuiteDetailPage = () => {
             localSuite?.updated_at ||
             localSuite?.createdAt ||
             localSuite?.created_at;
-        if (!rawDate) return '—';
+        if (!rawDate) return { display: '—', isoUtc: '' };
         try {
             const d = new Date(rawDate);
-            if (Number.isNaN(d.getTime())) return '—';
-            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            if (Number.isNaN(d.getTime())) return { display: '—', isoUtc: '' };
+            return {
+                display: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+                isoUtc: `${d.toISOString()} UTC`
+            };
         } catch {
-            return '—';
+            return { display: '—', isoUtc: '' };
         }
-    }, [remoteSession, localSuite]);
+    }, [reviewData?.suite?.updatedAt, remoteSession, localSuite]);
 
     const saveCaseMappings = async () => {
         const candidatesByKey = new Map(caseCandidates.map(candidate => [candidate.key, candidate]));
@@ -814,7 +822,14 @@ const TestSuiteDetailPage = () => {
     const canManageSuite = !['viewer', 'reviewer'].includes(assignedRole);
     const isArchived = String(remoteSession?.status || suiteData?.suiteStatus || '').toLowerCase() === 'archived';
     const suiteTitle = remoteSession?.title || suiteData?.testSuiteName || suiteData?.feature || 'Test Suite';
-    const descriptionText = suiteData?.description || promptText || 'No suite description recorded.';
+    const rawOriginalInput = remoteSession?.rawRequirement || remoteSession?.requirement || promptText || '';
+    const cleanedDescription = suiteData?.description ||
+        (Array.isArray(reviewData?.requirements) && reviewData.requirements.length > 0
+            ? reviewData.requirements.map(r => r.description || r.title).slice(0, 2).join(' · ')
+            : '') ||
+        rawOriginalInput ||
+        'No suite description recorded.';
+    const descriptionText = cleanedDescription;
 
     const isApproveDisabled = !canManageSuite || metrics.approvedCases >= metrics.totalCases;
     const approveTooltip = !canManageSuite
@@ -942,25 +957,49 @@ const TestSuiteDetailPage = () => {
                             <p className={`tsd-description ${descriptionExpanded ? 'is-expanded' : 'is-clamped'}`}>
                                 {descriptionText}
                             </p>
-                            {descriptionText.length > 120 && (
-                                <button
-                                    type="button"
-                                    className="tsd-toggle-description"
-                                    onClick={() => setDescriptionExpanded(prev => !prev)}
-                                >
-                                    {descriptionExpanded ? 'Show less' : 'Show more'}
-                                </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                                {descriptionText.length > 120 && (
+                                    <button
+                                        type="button"
+                                        className="tsd-toggle-description"
+                                        onClick={() => setDescriptionExpanded(prev => !prev)}
+                                    >
+                                        {descriptionExpanded ? 'Show less' : 'Show more'}
+                                    </button>
+                                )}
+                                {rawOriginalInput && rawOriginalInput.trim() !== descriptionText.trim() && (
+                                    <button
+                                        type="button"
+                                        className="tsd-toggle-description"
+                                        onClick={() => setShowOriginalInput(prev => !prev)}
+                                    >
+                                        {showOriginalInput ? 'Hide original input' : 'Show original input'}
+                                    </button>
+                                )}
+                            </div>
+                            {showOriginalInput && rawOriginalInput && (
+                                <blockquote className="tsd-original-input-box">
+                                    {rawOriginalInput}
+                                </blockquote>
                             )}
                         </div>
                     )}
                     <div className="tsd-meta-line">
-                        <span className="tsd-meta-status">{isArchived ? 'Archived' : 'Active'}</span>
+                        <span className="tsd-meta-status">
+                            {isArchived
+                                ? 'Archived'
+                                : metrics.approvedCases === metrics.totalCases && metrics.totalCases > 0
+                                    ? 'Approved'
+                                    : 'Pending review'}
+                        </span>
                         <span className="tsd-meta-dot">·</span>
                         <span>{metrics.totalCases} cases</span>
                         <span className="tsd-meta-dot">·</span>
                         <span>{metrics.runsCount} runs</span>
                         <span className="tsd-meta-dot">·</span>
-                        <span>Updated {formattedDate}</span>
+                        <span title={formattedTimestamp.isoUtc || undefined}>
+                            Updated {formattedTimestamp.display}
+                        </span>
                     </div>
                 </div>
 
@@ -989,9 +1028,10 @@ const TestSuiteDetailPage = () => {
                         type="button"
                         className="tsd-btn-secondary"
                         onClick={() => setExportModalOpen(true)}
+                        title={`Exports ${metrics.approvedCases} approved, ${pendingCases.length} pending skipped`}
                     >
                         <Download size={14} />
-                        <span>Export</span>
+                        <span>Export ({metrics.approvedCases} approved, {pendingCases.length} pending skipped)</span>
                     </button>
                     <div className="tsd-more-menu-wrap" ref={moreMenuRef}>
                         <button
@@ -1096,7 +1136,7 @@ const TestSuiteDetailPage = () => {
                 </div>
             </header>
 
-            {/* Review Progress Element ("0 of 19 approved" + thin white progress bar + "Approve remaining") */}
+            {/* Review Progress Element (Single progress indicator; bulk approve lives exclusively inside <CaseReview>) */}
             <div className="tsd-review-progress-card">
                 <div className="tsd-review-info">
                     <span className="tsd-review-count">
@@ -1112,7 +1152,7 @@ const TestSuiteDetailPage = () => {
                         />
                     </div>
                 </div>
-                {metrics.isAllApproved ? (
+                {metrics.isAllApproved && (
                     <div className="tsd-all-approved-banner">
                         <Check size={14} />
                         <span>All approved</span>
@@ -1126,22 +1166,27 @@ const TestSuiteDetailPage = () => {
                             <span>Export approved</span>
                         </button>
                     </div>
-                ) : (
-                    <button
-                        type="button"
-                        className="tsd-btn-approve-remaining"
-                        disabled={pendingCases.length === 0 || !canManageSuite}
-                        title={pendingCases.length === 0 ? 'No pending test cases to approve' : approveTooltip}
-                        onClick={handleApproveRemaining}
-                    >
-                        <Check size={13} />
-                        <span>Approve remaining</span>
-                    </button>
                 )}
             </div>
 
-            {/* 3. Stats strip: one horizontal strip, equal columns, from the single count function */}
+            {/* 3. Stats strip: single horizontal strip, exact labels & values from shared metrics service */}
             <section className="tsd-stats-strip" aria-label="Suite statistics">
+                <div className="tsd-stat-col">
+                    <span className="tsd-stat-val">{metrics.linkedRequirementsCount}</span>
+                    <span className="tsd-stat-label">Linked requirements</span>
+                </div>
+                <div className="tsd-stat-col">
+                    <span className="tsd-stat-val">{metrics.coverage}%</span>
+                    <span className="tsd-stat-label">Linked %</span>
+                </div>
+                <div className="tsd-stat-col">
+                    <span className="tsd-stat-val">{metrics.verifiedPct ?? 0}%</span>
+                    <span className="tsd-stat-label">Verified % (needs test execution, soon)</span>
+                </div>
+                <div className="tsd-stat-col">
+                    <span className="tsd-stat-val">{metrics.highPriorityCases}</span>
+                    <span className="tsd-stat-label">High priority</span>
+                </div>
                 <div className="tsd-stat-col">
                     <span className="tsd-stat-val">{metrics.totalCases}</span>
                     <span className="tsd-stat-label">Cases</span>
@@ -1150,41 +1195,19 @@ const TestSuiteDetailPage = () => {
                     <span className="tsd-stat-val">{metrics.approvedCases}</span>
                     <span className="tsd-stat-label">Approved</span>
                 </div>
-                <div className="tsd-stat-col">
-                    <span className="tsd-stat-val">{metrics.coverage}%</span>
-                    <span className="tsd-stat-label">linked</span>
-                    <span className="tsd-stat-sub">
-                        {metrics.uncoveredCount > 0
-                            ? `${metrics.uncoveredCount} uncovered requirement(s)`
-                            : '0% verified (needs test execution, soon)'}
-                    </span>
-                </div>
-                <div className="tsd-stat-col">
-                    <span className="tsd-stat-val">{metrics.highPriorityCases}</span>
-                    <span className="tsd-stat-label">High priority</span>
-                </div>
-                <div className="tsd-stat-col">
-                    <span className="tsd-stat-val">{metrics.linkedRequirementsCount}</span>
-                    <span className="tsd-stat-label">Linked requirements</span>
-                </div>
-                <div className="tsd-stat-col">
-                    <span className="tsd-stat-val">{metrics.runsCount}</span>
-                    <span className="tsd-stat-label">Runs</span>
-                </div>
             </section>
 
-            {/* Middle Card: ResultsSection (tabs, table, detail panel) */}
-            <ResultsSection
-                result={suiteData}
+            {/* Shared CaseReview component (identical UI & counts to Wizard Stage 4) */}
+            <CaseReview
                 suiteId={id || remoteSession?.id}
-                canonicalTests={metrics.tests}
-                hideHeaderStats={true}
-                initialTestCaseId={requestedTestCaseId}
-                initialExecute={requestedExecute}
-                accessRole={assignedRole}
-                isShared={isSharedSuite}
-                onSave={() => handleSave(suiteData)}
-                isLatest={true}
+                reviewData={reviewData}
+                fallbackCases={metrics.tests}
+                fallbackRequirements={suiteRequirements}
+                suiteSlug={String(suiteData?.suiteSlug || suiteTitle || 'SUITE').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8) || 'SUITE'}
+                canManage={canManageSuite}
+                headingText="Test cases review"
+                onRefresh={() => setRetryTrigger(prev => prev + 1)}
+                onGenerateMissingTests={() => navigate('/app/workspace')}
             />
 
             {/* 6. Execution history & Linked requirements */}
@@ -1387,8 +1410,8 @@ const TestSuiteDetailPage = () => {
                                 <AlertCircle size={14} />
                                 <span>
                                     {exportIncludePending
-                                        ? `${metrics.rejectedCases} rejected cases will be skipped (rejected cases are never exported).`
-                                        : `${pendingCases.length + metrics.rejectedCases} cases will be skipped (exporting approved only).`}
+                                        ? `Exports ${metrics.approvedCases + pendingCases.length} cases (${metrics.approvedCases} approved + ${pendingCases.length} pending), ${metrics.rejectedCases} rejected skipped.`
+                                        : `Exports ${metrics.approvedCases} approved, ${pendingCases.length} pending skipped${metrics.rejectedCases > 0 ? ` (${metrics.rejectedCases} rejected excluded)` : ''}.`}
                                 </span>
                             </div>
                         </div>
@@ -1409,6 +1432,15 @@ const TestSuiteDetailPage = () => {
                     </div>
                 </div>
             )}
+
+            <QaCopilotDrawer
+                isOpen={isCopilotOpen}
+                onClose={() => setIsCopilotOpen(false)}
+                onToggle={() => setIsCopilotOpen(prev => !prev)}
+                showFloatingTrigger={true}
+                suite={suiteData}
+                testSuiteId={id || remoteSession?.id}
+            />
         </div>
     );
 };

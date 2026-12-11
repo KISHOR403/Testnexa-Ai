@@ -346,7 +346,7 @@ export const caseReviewService = {
      */
     exportPlaywright: async (suiteId, { approved = 'only' } = {}) => {
         const query = `?approved=${encodeURIComponent(approved)}`;
-        const response = await fetch(`${API_BASE_URL}/suites/${encodeURIComponent(suiteId)}/export/playwright${query}`, {
+        const response = await fetch(`${API_BASE_URL}/suites/${encodeURIComponent(suiteId)}/export${query}`, {
             method: 'GET',
             headers: getHeaders(),
             credentials: 'include'
@@ -354,8 +354,8 @@ export const caseReviewService = {
         const res = await handleResponse(response);
         return {
             ...res.data,
-            exportedCount: Number(res.headers.get('x-exported-count') || 0),
-            skippedCount: Number(res.headers.get('x-skipped-count') || 0)
+            exportedCount: Number(res.data?.exportedCount ?? res.headers.get('x-exported-count') ?? 0),
+            skippedCount: Number(res.data?.skippedCount ?? res.headers.get('x-skipped-count') ?? 0)
         };
     }
 };

@@ -20,10 +20,10 @@
 
 /* ─── 1. Content Container Widths & Centering ─── */
 .test-suite-detail-page {
-  max-width: 1600px;
+  max-width: 1400px;
   margin: 0 auto;
   width: 100%;
-  padding: 0 24px 64px;
+  padding: 24px 24px 64px;
   color: var(--bw-text-1);
   background: var(--bw-bg);
   box-sizing: border-box;

@@ -5,21 +5,21 @@
    ========================================================================== */
 
 :root {
-  --ts-bg: #080909;
-  --ts-surface: #101112;
-  --ts-surface-elevated: #161819;
-  --ts-surface-subtle: #131415;
-  --ts-border: #292D2D;
-  --ts-border-subtle: rgba(41, 45, 45, 0.6);
-  --ts-text-primary: #F2F3F3;
-  --ts-text-secondary: #A0A5A5;
-  --ts-text-muted: #777E7E;
-  --ts-accent: #8BAF9A;
-  --ts-accent-muted: rgba(139, 175, 154, 0.16);
-  --ts-accent-trace: rgba(139, 175, 154, 0.35);
-  --ts-accent-glow: rgba(139, 175, 154, 0.08);
-  --ts-danger: #E06C75;
-  --ts-danger-muted: rgba(224, 108, 117, 0.14);
+  --ts-bg: #000000;
+  --ts-surface: #0A0A0A;
+  --ts-surface-elevated: #111111;
+  --ts-surface-subtle: #111111;
+  --ts-border: rgba(255, 255, 255, 0.10);
+  --ts-border-subtle: rgba(255, 255, 255, 0.10);
+  --ts-text-primary: #FFFFFF;
+  --ts-text-secondary: rgba(255, 255, 255, 0.72);
+  --ts-text-muted: rgba(255, 255, 255, 0.56);
+  --ts-accent: #FFFFFF;
+  --ts-accent-muted: rgba(255, 255, 255, 0.10);
+  --ts-accent-trace: rgba(255, 255, 255, 0.22);
+  --ts-accent-glow: rgba(255, 255, 255, 0.06);
+  --ts-danger: #FFFFFF;
+  --ts-danger-muted: rgba(255, 255, 255, 0.10);
   --ts-mono: 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
 }
 
@@ -665,14 +665,13 @@
 
 .tn-ai-gen-pill {
   font-family: var(--ts-mono);
-  font-size: 0.6875rem;
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--ts-accent);
+  letter-spacing: 0.01em;
+  color: var(--ts-text-1, #FFFFFF);
   background: var(--ts-accent-muted);
   border: 1px solid var(--ts-border);
-  padding: 0.15rem 0.5rem;
+  padding: 2px 8px;
   border-radius: 4px;
   display: inline-flex;
   align-items: center;
@@ -803,11 +802,20 @@
 
 @keyframes tnStagePulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(139, 175, 154, 0.3);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.22);
   }
   50% {
-    box-shadow: 0 0 0 4px rgba(139, 175, 154, 0);
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0);
   }
+}
+
+.tn-ai-gen-spinner {
+  animation: tnSpinIcon 0.9s linear infinite;
+}
+
+@keyframes tnSpinIcon {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .tn-ai-gen-stage-name {
@@ -984,6 +992,8 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
+  .tn-ai-gen-spinner,
+  .tn-ai-gen-stage-item.is-active .tn-ai-gen-stage-indicator,
   .tn-signal-line,
   .tn-signal-waveform-line,
   .tn-initial-loader__trace-line,

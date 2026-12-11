@@ -738,16 +738,18 @@
   transition: all 130ms ease;
 }
 
-.tn-copilot-btn-add:hover {
-  background: rgba(139, 175, 154, 0.12);
-  border-color: rgba(139, 175, 154, 0.35);
-  color: #8BAF9A;
+@media (hover: hover) {
+  .tn-copilot-btn-add:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #FFFFFF;
+  }
 }
 
 .tn-copilot-btn-add.is-added {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.35);
-  color: #10B981;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #FFFFFF;
   cursor: default;
 }
 

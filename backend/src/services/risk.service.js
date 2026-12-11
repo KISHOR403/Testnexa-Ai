@@ -198,6 +198,11 @@ class RiskService {
             if (sourceCounts[r.source] !== undefined) sourceCounts[r.source]++;
         });
 
+        const canonicalMetrics = await qualityMetricsService.getQualityMetrics({
+            suiteId: suiteId || 'all',
+            userId
+        });
+
         return {
             total: hydrated.length,
             suiteId: suiteId || 'all',
@@ -207,6 +212,24 @@ class RiskService {
             byCategory,
             unmitigated: byMitigation.unmitigated,
             sourceCounts,
+            linkedRequirements: canonicalMetrics.linkedRequirements,
+            linkedPct: canonicalMetrics.linkedPct,
+            verifiedPct: canonicalMetrics.verifiedPct,
+            highPriority: canonicalMetrics.highPriority ?? canonicalMetrics.byPriority?.high ?? 0,
+            approvedCount: canonicalMetrics.approvedCount,
+            pendingCount: canonicalMetrics.pendingCount,
+            rejectedCount: canonicalMetrics.rejectedCount,
+            metrics: {
+                cases: canonicalMetrics.cases,
+                requirements: canonicalMetrics.requirements,
+                linkedRequirements: canonicalMetrics.linkedRequirements,
+                linkedPct: canonicalMetrics.linkedPct,
+                verifiedPct: canonicalMetrics.verifiedPct,
+                highPriority: canonicalMetrics.highPriority ?? canonicalMetrics.byPriority?.high ?? 0,
+                approvedCount: canonicalMetrics.approvedCount,
+                pendingCount: canonicalMetrics.pendingCount,
+                rejectedCount: canonicalMetrics.rejectedCount
+            },
             executionEnabled: isExecutionEnabled(),
             checkedAt: new Date().toISOString()
         };

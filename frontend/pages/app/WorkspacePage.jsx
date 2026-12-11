@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
     ChevronDown, Trash2, Clipboard, Globe, Smartphone,
     Server, Check, AlertTriangle, ArrowRight,
-    Layers, Shield, GitBranch, RefreshCw, FileText, CheckCircle2,
-    SlidersHorizontal, Sparkles, XCircle, Edit3, ArrowLeft,
+    Layers, Shield, GitBranch, RefreshCw, FileText,
+    SlidersHorizontal, Sparkles, ArrowLeft,
     CheckSquare, Square, AlertCircle, Upload, FileCode,
     CornerDownLeft, Info, X
 } from 'lucide-react';
@@ -14,7 +15,9 @@ import { useHistory } from '../../hooks/useHistory';
 import { apiService } from '../../services/apiService';
 import { sessionService } from '../../services/sessionService';
 import { caseReviewService } from '../../services/caseReviewService';
+import { normalizeRequirementKey } from '../../utils/testSuiteSelectors';
 import { AiGenerationLoader } from '../../components/loading';
+import CaseReview from '../../components/testcases/CaseReview';
 import QaCopilotDrawer from '../../components/copilot/QaCopilotDrawer';
 import '../../styles/app/WorkspacePage.css';
 import '../../styles/app/WorkspacePage.session.css';
@@ -177,9 +180,11 @@ const WorkspacePage = () => {
     const [suiteData, setSuiteData] = useState(null);
     const [isLoadingSession, setIsLoadingSession] = useState(!!routeSessionId);
 
-    // Stage 2: Requirement Analysis & Opt-in Inferred Proposals
+    // Stage 2: Requirement Analysis, Opt-in Inferred Proposals, Questions & Assumptions
     const [analysisData, setAnalysisData] = useState(null);
     const [acceptedInferredIds, setAcceptedInferredIds] = useState([]);
+    const [questionAnswers, setQuestionAnswers] = useState({});
+    const [assumptionsState, setAssumptionsState] = useState([]);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
 
     // Stage 3: Live SSE Generation Progress
@@ -187,14 +192,12 @@ const WorkspacePage = () => {
     const [confirmedGenStages, setConfirmedGenStages] = useState([]);
     const [genStageDetails, setGenStageDetails] = useState({});
 
-    // Stage 4: Single Review Data Source State
+    // Stage 4: Single Review Data Source State + Accessibility Live Announce
     const [reviewData, setReviewData] = useState(null);
     const [reviewedCases, setReviewedCases] = useState([]);
-    const [caseReviewStatus, setCaseReviewStatus] = useState({});
-    const [editingCaseId, setEditingCaseId] = useState(null);
-    const [editForm, setEditForm] = useState({ title: '', expectedResult: '', steps: [] });
-    const [activeReviewFilter, setActiveReviewFilter] = useState('all');
-    const [regeneratingCaseId, setRegeneratingCaseId] = useState(null);
+    const [liveAnnouncement, setLiveAnnouncement] = useState('');
+    const [leaveTargetUrl, setLeaveTargetUrl] = useState(null);
+    const [regenerateConfirmOpen, setRegenerateConfirmOpen] = useState(false);
 
     // Generation loading & error states
     const [isGenerating, setIsGenerating] = useState(false);
@@ -206,7 +209,10 @@ const WorkspacePage = () => {
     const textareaRef = useRef(null);
     const fileInputRef = useRef(null);
     const abortControllerRef = useRef(null);
+    const reviewHeadingRef = useRef(null);
     const maxLength = 4000;
+
+    const hasUnsavedWizardInput = Boolean(requirement.trim().length > 0 && !currentSessionId);
 
     // Load shared coverage depth tiers from backend config endpoint
     useEffect(() => {
@@ -229,17 +235,48 @@ const WorkspacePage = () => {
         };
     }, []);
 
-    // Warn before leaving during active generation
+    // Keep stage transitions scrolled cleanly to top and move focus to Review heading on mount
+    useEffect(() => {
+        if (typeof document === 'undefined') return;
+        const mainEl = document.querySelector('.app-shell-main');
+        if (mainEl && typeof mainEl.scrollTo === 'function') {
+            mainEl.scrollTo({ top: 0, behavior: 'auto' });
+        }
+        if (workflowStage === 'review') {
+            const rafId = requestAnimationFrame(() => {
+                reviewHeadingRef.current?.focus({ preventScroll: true });
+            });
+            return () => cancelAnimationFrame(rafId);
+        }
+    }, [workflowStage]);
+
+    // Warn before closing tab or navigating away while unsaved wizard input exists in memory
     useEffect(() => {
         const handleBeforeUnload = (e) => {
-            if (isGenerating) {
+            if (isGenerating || hasUnsavedWizardInput) {
                 e.preventDefault();
                 e.returnValue = '';
             }
         };
         window.addEventListener('beforeunload', handleBeforeUnload);
         return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-    }, [isGenerating]);
+    }, [isGenerating, hasUnsavedWizardInput]);
+
+    // In-app route leave protection dialog for sidebar/header navigation links while wizard text exists in memory
+    useEffect(() => {
+        if (!hasUnsavedWizardInput && !isGenerating) return;
+        const handleDocumentClick = (e) => {
+            const anchor = e.target?.closest?.('a[href]');
+            if (!anchor) return;
+            const href = anchor.getAttribute('href');
+            if (!href || href.startsWith('http') || href.startsWith('#') || href.startsWith('/app/workspace')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            setLeaveTargetUrl(href);
+        };
+        document.addEventListener('click', handleDocumentClick, true);
+        return () => document.removeEventListener('click', handleDocumentClick, true);
+    }, [hasUnsavedWizardInput, isGenerating]);
 
     // Auto-derive Requirement ID if not manually edited
     useEffect(() => {
@@ -281,19 +318,13 @@ const WorkspacePage = () => {
     };
 
     const hydrateReviewFromServer = useCallback(async (targetSuiteId, fallbackPayload = null) => {
-        if (!targetSuiteId) return;
+        if (!targetSuiteId) return null;
         try {
             const reviewRes = await caseReviewService.getSuiteReview(targetSuiteId);
             const payload = reviewRes?.data || reviewRes;
             if (payload && Array.isArray(payload.cases)) {
                 setReviewData(payload);
                 setReviewedCases(payload.cases);
-                const statusMap = {};
-                payload.cases.forEach(c => {
-                    const appr = String(c.approval_status || c.approvalStatus || 'pending').toLowerCase();
-                    statusMap[c.id] = appr === 'approved' ? 'approved' : appr === 'rejected' ? 'rejected' : 'pending';
-                });
-                setCaseReviewStatus(statusMap);
                 return payload;
             }
         } catch {
@@ -311,9 +342,12 @@ const WorkspacePage = () => {
             ];
             const deduped = Array.from(new Map(fallbackCases.map(c => [c.id, c])).values());
             setReviewedCases(deduped);
-            const statusMap = {};
-            deduped.forEach(c => { statusMap[c.id] = 'pending'; });
-            setCaseReviewStatus(statusMap);
+            return {
+                cases: deduped,
+                requirements: fallbackPayload.requirements || [],
+                coverageReport: fallbackPayload.coverageReport || null,
+                metrics: null
+            };
         }
         return null;
     }, []);
@@ -450,9 +484,21 @@ const WorkspacePage = () => {
             if (res.success && res.data) {
                 setAnalysisData(res.data);
                 setAcceptedInferredIds([]);
+                setQuestionAnswers({});
+                const rawAssumptions = Array.isArray(res.data.assumptions) && res.data.assumptions.length > 0
+                    ? res.data.assumptions
+                    : (Array.isArray(res.data.missingInformation) ? res.data.missingInformation : []);
+                setAssumptionsState(rawAssumptions.map((item, idx) => ({
+                    id: item?.id || `ASM_${String(idx + 1).padStart(3, '0')}`,
+                    text: typeof item === 'string' ? item : String(item?.text || item?.description || item?.title || ''),
+                    reason: typeof item === 'object' ? String(item?.reason || '') : '',
+                    affectsRequirements: typeof item === 'object' && Array.isArray(item?.affectsRequirements) ? item.affectsRequirements : [],
+                    accepted: false // Unaccepted assumptions are excluded unless user accepts them
+                })));
                 if (!requirementTitle && res.data.feature) {
                     setRequirementTitle(res.data.feature);
                 }
+                // Auto-advance directly to Analyze once analysis returns
                 setWorkflowStage('analyze');
             } else {
                 throw new Error(res.message || 'Requirement analysis failed.');
@@ -494,6 +540,32 @@ const WorkspacePage = () => {
 
             const enabledCategoriesList = Object.keys(selectedCategories).filter(k => selectedCategories[k]);
 
+            // Fold accepted assumptions and answered clarifying questions into generation payload
+            const contextAdditions = [];
+            if (additionalContext?.trim()) contextAdditions.push(additionalContext.trim());
+            const acceptedAssumptions = assumptionsState.filter(a => a.accepted && a.text.trim());
+            if (acceptedAssumptions.length > 0) {
+                contextAdditions.push(`Accepted assumptions:\n${acceptedAssumptions.map(a => `- ${a.text.trim()}`).join('\n')}`);
+            }
+            const analyzeQuestions = (
+                Array.isArray(analysisData?.clarifyingQuestions) && analysisData.clarifyingQuestions.length > 0
+                    ? analysisData.clarifyingQuestions
+                    : (analysisData?.questions || analysisData?.ambiguities || [])
+            );
+            const clarificationAnswersMap = {};
+            const answeredQs = Object.entries(questionAnswers)
+                .filter(([, ans]) => String(ans || '').trim().length > 0)
+                .map(([qIdx, ans]) => {
+                    const qObj = analyzeQuestions[Number(qIdx)];
+                    const qText = typeof qObj === 'object' ? (qObj.question || `Question ${Number(qIdx) + 1}`) : (qObj || `Question ${Number(qIdx) + 1}`);
+                    clarificationAnswersMap[qText] = String(ans).trim();
+                    return `- ${qText}: ${String(ans).trim()}`;
+                });
+            if (answeredQs.length > 0) {
+                contextAdditions.push(`Clarifications:\n${answeredQs.join('\n')}`);
+            }
+            const effectiveAdditionalContext = contextAdditions.join('\n\n') || undefined;
+
             const genIdempotencyKey = `gen_idem_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
             const result = await apiService.generateTestSuite(requirement, {
                 idempotencyKey: genIdempotencyKey,
@@ -501,9 +573,13 @@ const WorkspacePage = () => {
                 ...settings,
                 requirementId: requirementId || undefined,
                 acceptanceCriteria: acceptanceCriteria || undefined,
-                additionalContext: additionalContext || undefined,
+                additionalContext: effectiveAdditionalContext,
                 selectedCategories: enabledCategoriesList,
                 acceptedInferredIds,
+                acceptedAssumptionIds: acceptedAssumptions.map(a => a.id),
+                clarificationAnswers: clarificationAnswersMap,
+                assumptions: assumptionsState,
+                analyzedRequirements: analysisData?.extractedRequirements || [],
                 signal: abortControllerRef.current.signal,
                 onStage: (evt) => {
                     if (!evt?.stage) return;
@@ -524,11 +600,14 @@ const WorkspacePage = () => {
             setSuiteData(result);
             setConfirmedGenStages(stageOrder);
 
-            await hydrateReviewFromServer(targetSuiteId, result);
+            const hydrated = await hydrateReviewFromServer(targetSuiteId, result);
+            const generatedTotal = hydrated?.metrics?.totalCount ?? hydrated?.metrics?.total ?? hydrated?.cases?.length ?? result?.summary?.total ?? 0;
             refreshSidebarHistory().catch(() => {});
 
             setIsGenerating(false);
+            // Auto-advance to Review on success, announce count (useEffect handles focus after commit)
             setWorkflowStage('review');
+            setLiveAnnouncement(`${generatedTotal} test cases generated`);
         } catch (err) {
             if (err.name === 'AbortError' || err.message?.includes('aborted')) {
                 setIsGenerating(false);
@@ -538,10 +617,11 @@ const WorkspacePage = () => {
             console.error('Generation error:', err);
             const userSafeMsg = err.message?.includes('QUOTA_LIMIT')
                 ? 'AI service is temporarily busy. Please wait a moment and try again.'
-                : err.message || 'Test suite generation failed. Please check your requirement and try again.';
+                : err.message || 'Test suite generation failed. Your inputs are preserved — please retry.';
             setError(userSafeMsg);
             setIsGenerating(false);
-            setWorkflowStage('requirement');
+            // Stay on Generate stage so user sees clear error + Retry while preserving input in memory
+            setWorkflowStage('generating');
         } finally {
             abortControllerRef.current = null;
         }
@@ -583,123 +663,6 @@ const WorkspacePage = () => {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [workflowStage, requirement, isAnalyzing, handleAnalyze]);
 
-    // ─── STAGE 4: REVIEW ACTIONS ───
-    const handleCaseStatusToggle = async (caseId, targetAction) => {
-        const current = caseReviewStatus[caseId] || 'pending';
-        const tc = reviewedCases.find(c => c.id === caseId);
-        const version = tc?.version ?? 1;
-        const isToggleReset = (current === 'approved' && targetAction === 'approved') || (current === 'rejected' && targetAction === 'rejected');
-
-        // Optimistic update
-        setCaseReviewStatus(prev => ({
-            ...prev,
-            [caseId]: isToggleReset ? 'pending' : targetAction
-        }));
-
-        if (!currentSessionId) return;
-        try {
-            if (isToggleReset) {
-                await caseReviewService.resetApproval(caseId, version);
-            } else if (targetAction === 'approved') {
-                await caseReviewService.approveCase(caseId, version);
-            } else if (targetAction === 'rejected') {
-                const reason = window.prompt('Reason for rejecting this test case (5–500 characters):', 'Scenario does not match requirement criteria.');
-                if (!reason || reason.trim().length < 5) {
-                    setCaseReviewStatus(prev => ({ ...prev, [caseId]: current }));
-                    return;
-                }
-                await caseReviewService.rejectCase(caseId, version, reason);
-            }
-            await hydrateReviewFromServer(currentSessionId);
-        } catch (err) {
-            setCaseReviewStatus(prev => ({ ...prev, [caseId]: current }));
-            setError(err.message || 'Failed to update case approval status.');
-        }
-    };
-
-    const handleApproveAll = async () => {
-        const pendingIds = reviewedCases
-            .filter(c => (caseReviewStatus[c.id] || 'pending') === 'pending')
-            .map(c => c.id);
-        if (pendingIds.length === 0) return;
-
-        if (currentSessionId) {
-            try {
-                await caseReviewService.approveRemaining(currentSessionId, {
-                    caseIds: pendingIds,
-                    expectedCount: pendingIds.length
-                });
-                await hydrateReviewFromServer(currentSessionId);
-                return;
-            } catch (err) {
-                setError(err.message || 'Failed to approve remaining test cases.');
-            }
-        }
-        const next = { ...caseReviewStatus };
-        pendingIds.forEach(cid => { next[cid] = 'approved'; });
-        setCaseReviewStatus(next);
-    };
-
-    const handleStartEditCase = (tc) => {
-        setEditingCaseId(tc.id);
-        setEditForm({
-            title: tc.title || '',
-            expectedResult: tc.expectedResult || '',
-            steps: Array.isArray(tc.steps) ? [...tc.steps] : []
-        });
-    };
-
-    const handleSaveEditCase = async (caseId) => {
-        const tc = reviewedCases.find(c => c.id === caseId);
-        setReviewedCases(prev => prev.map(c => {
-            if (c.id === caseId) {
-                return {
-                    ...c,
-                    title: editForm.title,
-                    expectedResult: editForm.expectedResult,
-                    steps: editForm.steps
-                };
-            }
-            return c;
-        }));
-        setEditingCaseId(null);
-
-        if (currentSessionId) {
-            try {
-                await caseReviewService.updateCase(caseId, {
-                    title: editForm.title,
-                    expectedResult: editForm.expectedResult,
-                    steps: editForm.steps
-                }, { version: tc?.version ?? 1 });
-                await hydrateReviewFromServer(currentSessionId);
-            } catch (err) {
-                setError(err.message || 'Failed to save test case edits.');
-            }
-        }
-    };
-
-    const handleRegenerateCase = async (tc) => {
-        setRegeneratingCaseId(tc.id);
-        try {
-            const res = await apiService.regenerateTestCase({
-                requirement,
-                testCase: tc,
-                category: tc.type || 'functional',
-                appType: settings.type
-            });
-
-            if (res.success && res.data) {
-                const updated = res.data;
-                setReviewedCases(prev => prev.map(c => c.id === tc.id ? { ...c, ...updated } : c));
-                setCaseReviewStatus(prev => ({ ...prev, [tc.id]: 'pending' }));
-            }
-        } catch (err) {
-            setError(`Failed to regenerate case: ${err.message}`);
-        } finally {
-            setRegeneratingCaseId(null);
-        }
-    };
-
     const handleOpenTestSuite = () => {
         const targetSuiteId = suiteData?.testSuiteId || suiteData?.sessionId || currentSessionId;
         if (!targetSuiteId) return;
@@ -740,51 +703,61 @@ const WorkspacePage = () => {
         return Object.values(selectedCategories).filter(Boolean).length;
     }, [selectedCategories]);
 
-    // Filtered review cases (respects all canonical types)
-    const displayedReviewCases = useMemo(() => {
-        if (activeReviewFilter === 'all') return reviewedCases;
-        if (activeReviewFilter === 'approved') return reviewedCases.filter(c => caseReviewStatus[c.id] === 'approved');
-        if (activeReviewFilter === 'rejected') return reviewedCases.filter(c => caseReviewStatus[c.id] === 'rejected');
-        if (activeReviewFilter === 'pending') return reviewedCases.filter(c => caseReviewStatus[c.id] === 'pending' || !caseReviewStatus[c.id]);
-        return reviewedCases.filter(c => String(c.type || '').toLowerCase().replace(/[\s-]+/g, '_').includes(activeReviewFilter.toLowerCase()));
-    }, [reviewedCases, activeReviewFilter, caseReviewStatus]);
-
-    const reviewMetrics = useMemo(() => {
+    const reviewPendingCount = useMemo(() => {
         const srv = reviewData?.metrics;
-        if (srv) {
-            return {
-                total: srv.totalCount ?? srv.total ?? reviewedCases.length,
-                approved: srv.approvedCount ?? srv.approved ?? 0,
-                rejected: srv.rejectedCount ?? srv.rejected ?? 0,
-                pending: srv.pendingCount ?? srv.pending ?? 0,
-                linkedPct: srv.linkedPct ?? 0,
-                uncoveredCount: srv.uncoveredCount ?? srv.uncovered ?? 0
-            };
+        if (srv && (srv.pendingCount !== undefined || srv.pending !== undefined)) {
+            return srv.pendingCount ?? srv.pending ?? 0;
         }
-        const total = reviewedCases.length;
-        const approved = reviewedCases.filter(c => caseReviewStatus[c.id] === 'approved').length;
-        const rejected = reviewedCases.filter(c => caseReviewStatus[c.id] === 'rejected').length;
-        const pending = total - (approved + rejected);
-        return { total, approved, rejected, pending, linkedPct: 0, uncoveredCount: 0 };
-    }, [reviewedCases, caseReviewStatus, reviewData]);
+        return reviewedCases.filter(c => String(c.approval_status || c.approvalStatus || 'pending').toLowerCase() === 'pending').length;
+    }, [reviewedCases, reviewData]);
+
+    const activeDepthTier = useMemo(
+        () => depthTiers.find(t => t.id === settings.level) || depthTiers[1] || DEPTH_TIERS_FALLBACK[1],
+        [depthTiers, settings.level]
+    );
+
+    const suiteSlugNormalized = useMemo(() => {
+        const clean = String(suiteData?.suiteSlug || analysisData?.suiteSlug || requirementTitle || 'SUITE')
+            .replace(/[^a-zA-Z0-9]/g, '')
+            .toUpperCase()
+            .slice(0, 8);
+        return clean.length >= 3 ? clean : 'SUITE';
+    }, [suiteData, analysisData, requirementTitle]);
+
+    const stageMeta = {
+        requirement: { num: '01', label: 'Requirement' },
+        analyze: { num: '02', label: 'Analyze' },
+        generating: { num: '03', label: 'Generate' },
+        review: { num: '04', label: 'Review' }
+    }[workflowStage] || { num: '01', label: 'Requirement' };
 
     return (
         <div className="app-workspace-container">
-            {/* ─── 1. PAGE HEADER ─── */}
+            {/* Global polite live announcer for stage transitions */}
+            <div className="tn-cr-sr-only" role="status" aria-live="polite">
+                {liveAnnouncement}
+            </div>
+
+            {/* ─── 1. PAGE HEADER (NO DRAFT / NO SAVED BADGES) ─── */}
             <header className="app-workspace-header">
                 <div className="app-workspace-header__title-row">
                     <h1 className="app-workspace-header__title">Create a test suite</h1>
-                    {sessionStatus && (
-                        <span className="app-workspace-status-tag">{sessionStatus === 'active' ? 'Saved' : sessionStatus}</span>
-                    )}
                     {currentVersion > 1 && (
                         <span className="app-workspace-version-tag">v{currentVersion}</span>
                     )}
                 </div>
+
+                <div className="app-workspace-header__status">
+                    <p className="app-workspace-notice-text">Nothing is stored until you generate.</p>
+                </div>
             </header>
 
-            {/* ─── STICKY WORKFLOW STEPPER (MIN 14PX CHIPS, DONE/CURRENT/UPCOMING) ─── */}
+            {/* ─── STICKY WORKFLOW STEPPER (COMPACT ON PHONES) ─── */}
             <nav className="app-workspace-workflow-stepper-wrap" aria-label="Workflow progress stepper">
+                <div className="app-workspace-stepper-compact" aria-hidden="true">
+                    <span>Step {stageMeta.num} of 04</span>
+                    <span>{stageMeta.label}</span>
+                </div>
                 <div className="app-workspace-workflow-stepper">
                     {/* Stage 1: Requirement */}
                     <button
@@ -869,8 +842,8 @@ const WorkspacePage = () => {
                 </div>
             </nav>
 
-            {/* Error Banner with Retry */}
-            {error && (
+            {/* Error Banner when Stage 1 or 2 action fails */}
+            {error && workflowStage !== 'generating' && (
                 <div className="app-workspace-error-banner" role="alert">
                     <div className="app-workspace-error-content">
                         <AlertTriangle size={16} className="app-workspace-error-icon" />
@@ -880,7 +853,7 @@ const WorkspacePage = () => {
                         </div>
                     </div>
                     <div className="app-workspace-error-actions">
-                        <button type="button" onClick={handleGenerate} className="app-workspace-btn-retry">
+                        <button type="button" onClick={workflowStage === 'requirement' ? handleAnalyze : handleGenerate} className="app-workspace-btn-retry">
                             <RefreshCw size={13} />
                             <span>Retry</span>
                         </button>
@@ -893,7 +866,7 @@ const WorkspacePage = () => {
 
             {/* ─── STAGE 3: REAL SSE GENERATION EXPERIENCE ─── */}
             {workflowStage === 'generating' && (
-                <div style={{ margin: '1.5rem 0' }}>
+                <div style={{ margin: '1rem 0' }}>
                     <AiGenerationLoader
                         requirement={requirement}
                         title={requirementTitle}
@@ -918,7 +891,7 @@ const WorkspacePage = () => {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ fontSize: '0.78rem', color: 'rgba(255, 255, 255, 0.72)' }}>Ambiguity rating:</span>
+                            <span style={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.72)' }}>Ambiguity rating:</span>
                             <span className="app-workspace-ambiguity-badge">
                                 {analysisData.ambiguityAnalysis?.level || 'Low'} ambiguity
                             </span>
@@ -933,26 +906,36 @@ const WorkspacePage = () => {
                             </span>
                             <ul className="app-workspace-analysis-list">
                                 {Array.isArray(analysisData.extractedRequirements) && analysisData.extractedRequirements.length > 0
-                                    ? analysisData.extractedRequirements.map((item, idx) => (
-                                        <li key={item.id || idx}>
-                                            <strong>{item.reqKey || item.title}:</strong> {item.description || item.title}
-                                            {item.sourceQuote && (
-                                                <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.6)', marginTop: '2px' }}>
-                                                    Quote: &ldquo;{item.sourceQuote}&rdquo;
+                                    ? analysisData.extractedRequirements.map((item, idx) => {
+                                        const canonicalKey = normalizeRequirementKey(item.reqKey || item.key || item.id || '', suiteSlugNormalized, idx + 1);
+                                        return (
+                                            <li key={canonicalKey}>
+                                                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '2px' }}>
+                                                    <span className="tn-cr-req-pill" style={{ cursor: 'default' }}>{canonicalKey}</span>
+                                                    <span className="tn-cr-source-tag">Extracted</span>
                                                 </div>
-                                            )}
-                                        </li>
-                                    ))
+                                                <div>{item.description || item.title}</div>
+                                                {item.sourceQuote && (
+                                                    <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.56)', marginTop: '2px' }}>
+                                                        Quote: &ldquo;{item.sourceQuote}&rdquo;
+                                                    </div>
+                                                )}
+                                            </li>
+                                        );
+                                    })
                                     : (analysisData.businessRules || []).map((rule, idx) => (
-                                        <li key={idx}>{rule}</li>
+                                        <li key={idx}>
+                                            <span className="tn-cr-source-tag" style={{ marginRight: 6 }}>Extracted</span>
+                                            {rule}
+                                        </li>
                                     ))}
                             </ul>
                         </div>
 
-                        {/* Opt-in Inferred Proposals */}
+                        {/* Opt-in Inferred Proposals ("not in your text", OFF by default) */}
                         <div className="app-workspace-analysis-card">
                             <span className="app-workspace-analysis-card-title">
-                                <Info size={14} color="#FFFFFF" /> Suggested inferred requirements (opt-in: {acceptedInferredIds.length}/{analysisData.inferredProposals?.length || 0})
+                                <Info size={14} color="#FFFFFF" /> Inferred requirements ({acceptedInferredIds.length}/{analysisData.inferredProposals?.length || 0} included)
                             </span>
                             {Array.isArray(analysisData.inferredProposals) && analysisData.inferredProposals.length > 0 ? (
                                 <ul className="app-workspace-analysis-list" style={{ listStyle: 'none', paddingLeft: 0 }}>
@@ -960,10 +943,12 @@ const WorkspacePage = () => {
                                         const pid = prop.id || prop.reqKey || prop.title;
                                         const isChecked = acceptedInferredIds.includes(pid);
                                         return (
-                                            <li key={pid} style={{ marginBottom: '8px' }}>
+                                            <li key={pid} style={{ marginBottom: '10px' }}>
                                                 <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer' }}>
                                                     <input
                                                         type="checkbox"
+                                                        role="switch"
+                                                        aria-checked={isChecked}
                                                         checked={isChecked}
                                                         onChange={() => {
                                                             setAcceptedInferredIds(prev =>
@@ -971,49 +956,115 @@ const WorkspacePage = () => {
                                                             );
                                                         }}
                                                     />
-                                                    <span>
-                                                        <strong>Inferred:</strong> {prop.title || prop.description}
-                                                    </span>
+                                                    <div>
+                                                        <span className="tn-cr-source-tag" style={{ marginRight: '6px' }}>Inferred · not in your text</span>
+                                                        <div style={{ marginTop: '4px', color: 'var(--text-1)' }}>{prop.title || prop.description}</div>
+                                                    </div>
                                                 </label>
                                             </li>
                                         );
                                     })}
                                 </ul>
                             ) : (
-                                <p style={{ fontSize: '0.8rem', color: 'rgba(255, 255, 255, 0.72)', margin: 0 }}>
+                                <p style={{ fontSize: '13px', color: 'rgba(255, 255, 255, 0.72)', margin: 0 }}>
                                     No unstated inferred requirements proposed.
                                 </p>
                             )}
                         </div>
 
-                        {/* Ambiguities & Missing Info */}
-                        <div className="app-workspace-analysis-card">
-                            <span className="app-workspace-analysis-card-title">
-                                <AlertTriangle size={14} color="#FFFFFF" /> Ambiguities &amp; unstated conditions ({analysisData.ambiguities?.length || 0})
-                            </span>
-                            {analysisData.ambiguities?.length > 0 ? (
-                                <ul className="app-workspace-analysis-list">
-                                    {analysisData.ambiguities.map((amb, idx) => (
-                                        <li key={idx}>{amb}</li>
-                                    ))}
-                                </ul>
-                            ) : (
-                                <p style={{ fontSize: '0.8rem', color: 'rgba(255, 255, 255, 0.72)', margin: 0 }}>
-                                    No critical ambiguities detected.
-                                </p>
-                            )}
-                        </div>
+                        {/* Clarifying Questions (gated when input needs clarification, max 5) */}
+                        {(() => {
+                            const clarifyingList = Array.isArray(analysisData.clarifyingQuestions) && analysisData.clarifyingQuestions.length > 0
+                                ? analysisData.clarifyingQuestions
+                                : (analysisData.questions || analysisData.ambiguities || []).map((q, i) => ({
+                                    id: `CQ_${i + 1}`,
+                                    question: typeof q === 'string' ? q : (q?.question || String(q))
+                                }));
+                            return (
+                                <div className="app-workspace-analysis-card">
+                                    <span className="app-workspace-analysis-card-title">
+                                        <AlertTriangle size={14} color="#FFFFFF" />{' '}
+                                        {analysisData.needsClarification
+                                            ? `Clarifying questions required (${clarifyingList.length})`
+                                            : `Clarifying questions (${clarifyingList.length})`}
+                                    </span>
+                                    {analysisData.needsClarification && (
+                                        <p style={{ fontSize: '12px', color: 'var(--text-2)', margin: '0 0 8px' }}>
+                                            Your specification has low detail ({analysisData.testableStatementsCount ?? 1} testable statement). Answer these questions or refine your text so generated scenarios are grounded in facts.
+                                        </p>
+                                    )}
+                                    {clarifyingList.length > 0 ? (
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                            {clarifyingList.map((qObj, idx) => {
+                                                const qText = typeof qObj === 'string' ? qObj : qObj.question;
+                                                return (
+                                                    <div key={qObj.id || idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                                        <label htmlFor={`analyze-q-${idx}`} style={{ fontSize: '13px', color: 'var(--text-2)' }}>
+                                                            {qText}
+                                                        </label>
+                                                        <input
+                                                            id={`analyze-q-${idx}`}
+                                                            type="text"
+                                                            className="app-workspace-title-input"
+                                                            placeholder={qObj.fieldHint || 'Optional answer confirmed for generation...'}
+                                                            value={questionAnswers[idx] || ''}
+                                                            onChange={(e) => setQuestionAnswers(prev => ({ ...prev, [idx]: e.target.value }))}
+                                                        />
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : (
+                                        <p style={{ fontSize: '13px', color: 'rgba(255, 255, 255, 0.72)', margin: 0 }}>
+                                            No clarification questions needed.
+                                        </p>
+                                    )}
+                                </div>
+                            );
+                        })()}
 
-                        {/* Planned Scope (from shared depth config) */}
+                        {/* Structured Assumptions (explicit opt-in only) & Expected Case Count */}
                         <div className="app-workspace-analysis-card">
                             <span className="app-workspace-analysis-card-title">
-                                <Layers size={14} color="#FFFFFF" /> Target suite scope
+                                <Layers size={14} color="#FFFFFF" /> Assumptions ({assumptionsState.filter(a => a.accepted).length}/{assumptionsState.length} accepted) &amp; scope
                             </span>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.82rem', color: 'rgba(255, 255, 255, 0.72)' }}>
+                            {assumptionsState.length > 0 && (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '10px' }}>
+                                    {assumptionsState.map((asm, idx) => (
+                                        <div key={asm.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px', padding: '8px', borderRadius: '6px', border: '1px solid var(--line)', background: 'var(--surface)' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={Boolean(asm.accepted)}
+                                                    aria-label={`Accept assumption ${asm.id}`}
+                                                    onChange={(e) => setAssumptionsState(prev => prev.map(item =>
+                                                        item.id === asm.id ? { ...item, accepted: e.target.checked } : item
+                                                    ))}
+                                                />
+                                                <input
+                                                    type="text"
+                                                    className="app-workspace-title-input"
+                                                    aria-label={`Edit assumption ${idx + 1}`}
+                                                    value={asm.text}
+                                                    onChange={(e) => setAssumptionsState(prev => prev.map(item =>
+                                                        item.id === asm.id ? { ...item, text: e.target.value } : item
+                                                    ))}
+                                                />
+                                            </div>
+                                            {asm.reason && (
+                                                <div style={{ fontSize: '12px', color: 'var(--text-3)', paddingLeft: '24px' }}>
+                                                    {asm.reason}{asm.affectsRequirements?.length ? ` · Affects ${asm.affectsRequirements.join(', ')}` : ''}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: 'rgba(255, 255, 255, 0.72)', fontVariantNumeric: 'tabular-nums' }}>
                                 <div>Platform: <strong style={{ color: '#FFFFFF', textTransform: 'capitalize' }}>{settings.type}</strong></div>
                                 <div>
-                                    Depth tier: <strong style={{ color: '#FFFFFF' }}>{settings.level}</strong>{' '}
-                                    ({analysisData.scopeSummary?.estCountLabel || depthTiers.find(t => t.id === settings.level)?.estCountLabel || '~18–24 tests'})
+                                    Depth tier: <strong style={{ color: '#FFFFFF' }}>{activeDepthTier.label}</strong>{' '}
+                                    ({activeDepthTier.estCountLabel} · {activeDepthTier.estTimeLabel})
                                 </div>
                                 <div>Active categories: <strong style={{ color: '#FFFFFF' }}>{Object.keys(selectedCategories).filter(k => selectedCategories[k]).join(', ')}</strong></div>
                             </div>
@@ -1042,250 +1093,59 @@ const WorkspacePage = () => {
                 </div>
             )}
 
-            {/* ─── STAGE 4: DEDICATED TEST CASE REVIEW EXPERIENCE ─── */}
+            {/* ─── STAGE 4: SHARED <CaseReview> EXPERIENCE ─── */}
             {workflowStage === 'review' && (
-                <div className="app-workspace-review-panel">
-                    <div className="app-workspace-review-top-bar">
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <CheckCircle2 size={16} color="#FFFFFF" />
-                                <strong style={{ fontSize: '1.05rem', color: '#FFFFFF' }}>
-                                    {suiteData?.testSuiteName || suiteData?.feature || requirementTitle || 'Generated Test Suite'}
-                                </strong>
-                            </div>
-                            <span style={{ fontSize: '0.8rem', color: 'rgba(255, 255, 255, 0.72)' }}>
-                                Review generated test cases before finalizing. Approve, reject, edit, or regenerate individual test cases.
-                            </span>
-                        </div>
-
-                        <div className="app-workspace-review-stats">
-                            <span className="app-workspace-review-stat-pill">Total: <strong>{reviewMetrics.total}</strong></span>
-                            <span className="app-workspace-review-stat-pill">Approved: <strong>{reviewMetrics.approved}</strong></span>
-                            <span className="app-workspace-review-stat-pill">Rejected: <strong>{reviewMetrics.rejected}</strong></span>
-                            <span className="app-workspace-review-stat-pill">Pending: <strong>{reviewMetrics.pending}</strong></span>
-                            <span className="app-workspace-review-stat-pill">Linked: <strong>{reviewMetrics.linkedPct}%</strong></span>
-                        </div>
-                    </div>
-
-                    {Array.isArray(reviewData?.coverageReport?.uncovered) && reviewData.coverageReport.uncovered.length > 0 && (
-                        <div className="app-workspace-error-banner" role="alert" style={{ marginBottom: '12px' }}>
-                            <AlertTriangle size={16} />
-                            <span>
-                                <strong>{reviewData.coverageReport.uncovered.length} requirement(s) / acceptance criteria have no linked test cases:</strong>{' '}
-                                {reviewData.coverageReport.uncovered.map(u => `${u.reqKey} (${u.title})`).join(', ')}
-                            </span>
-                        </div>
-                    )}
-
-                    {/* Filter Tabs (all canonical types) */}
-                    <div className="app-workspace-review-filters">
-                        {[
-                            { id: 'all', label: `All (${reviewedCases.length})` },
-                            { id: 'functional', label: 'Functional' },
-                            { id: 'negative', label: 'Negative' },
-                            { id: 'edge', label: 'Edge cases' },
-                            { id: 'non_functional', label: 'Non-functional' },
-                            { id: 'security', label: 'Security' },
-                            { id: 'api', label: 'API' },
-                            { id: 'approved', label: `Approved (${reviewMetrics.approved})` },
-                            { id: 'pending', label: `Pending (${reviewMetrics.pending})` },
-                            { id: 'rejected', label: `Rejected (${reviewMetrics.rejected})` }
-                        ].map(tab => (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                className={`app-workspace-filter-btn ${activeReviewFilter === tab.id ? 'is-active' : ''}`}
-                                onClick={() => setActiveReviewFilter(tab.id)}
-                            >
-                                {tab.label}
-                            </button>
-                        ))}
-
-                        <div style={{ marginLeft: 'auto' }}>
-                            <button
-                                type="button"
-                                className="app-workspace-btn-action"
-                                onClick={handleApproveAll}
-                                title="Mark all pending test cases as approved"
-                            >
-                                <Check size={13} color="#FFFFFF" />
-                                <span>Approve all</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Generated Test Case Cards */}
-                    <div className="app-workspace-cases-list">
-                        {displayedReviewCases.map((tc, idx) => {
-                            const isApproved = caseReviewStatus[tc.id] === 'approved';
-                            const isRejected = caseReviewStatus[tc.id] === 'rejected';
-                            const isEditing = editingCaseId === tc.id;
-                            const isRegenerating = regeneratingCaseId === tc.id;
-
-                            return (
-                                <div
-                                    key={tc.id || idx}
-                                    className={`app-workspace-case-review-card ${isApproved ? 'approved' : ''} ${isRejected ? 'rejected' : ''}`}
+                <CaseReview
+                    suiteId={currentSessionId}
+                    reviewData={reviewData}
+                    fallbackCases={reviewedCases}
+                    suiteSlug={suiteSlugNormalized}
+                    canManage={true}
+                    headingRef={reviewHeadingRef}
+                    headingText={suiteData?.testSuiteName || suiteData?.feature || requirementTitle || 'Generated Test Suite'}
+                    onRefresh={() => hydrateReviewFromServer(currentSessionId)}
+                    onGenerateMissingTests={handleGenerate}
+                    footerSlot={
+                        <>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    className="app-workspace-btn-action"
+                                    onClick={() => setWorkflowStage('requirement')}
                                 >
-                                    <div className="app-workspace-case-card-header">
-                                        <div className="app-workspace-case-title-area">
-                                            <div className="app-workspace-case-badges">
-                                                <span className="app-workspace-case-id">{tc.id}</span>
-                                                <span className="app-workspace-case-type-badge">
-                                                    {tc.type || 'Functional'}
-                                                </span>
-                                                <span className={`app-workspace-priority-badge ${tc.priority === 'High' || tc.priority === 'P0' ? 'is-high' : 'is-normal'}`}>
-                                                    {tc.priority || 'Medium'}
-                                                </span>
-                                                {tc.requirementId && (
-                                                    <span className="app-workspace-case-req-tag">
-                                                        {tc.requirementId}
-                                                    </span>
-                                                )}
-                                            </div>
+                                    <ArrowLeft size={13} />
+                                    <span>Back to requirements</span>
+                                </button>
+                                {reviewPendingCount > 0 && (
+                                    <span style={{ fontSize: '12px', color: 'var(--text-2)' }}>
+                                        {reviewPendingCount} {reviewPendingCount === 1 ? 'case is' : 'cases are'} pending and will stay Pending in your suite.
+                                    </span>
+                                )}
+                            </div>
 
-                                            {isEditing ? (
-                                                <input
-                                                    type="text"
-                                                    value={editForm.title}
-                                                    onChange={e => setEditForm({ ...editForm, title: e.target.value })}
-                                                    className="app-workspace-edit-case-input"
-                                                />
-                                            ) : (
-                                                <strong className="app-workspace-case-heading">
-                                                    {tc.title}
-                                                </strong>
-                                            )}
-                                        </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    className="app-workspace-btn-action"
+                                    onClick={() => setRegenerateConfirmOpen(true)}
+                                >
+                                    <RefreshCw size={13} />
+                                    <span>Regenerate suite</span>
+                                </button>
 
-                                        {/* Actions: Approve / Reject / Edit / Regenerate */}
-                                        <div className="app-workspace-case-actions-group">
-                                            <button
-                                                type="button"
-                                                className={`app-workspace-btn-action approve ${isApproved ? 'is-active' : ''}`}
-                                                onClick={() => handleCaseStatusToggle(tc.id, 'approved')}
-                                                title="Approve this test case"
-                                            >
-                                                <Check size={12} />
-                                                <span>{isApproved ? 'Approved' : 'Approve'}</span>
-                                            </button>
-
-                                            <button
-                                                type="button"
-                                                className={`app-workspace-btn-action reject ${isRejected ? 'is-active' : ''}`}
-                                                onClick={() => handleCaseStatusToggle(tc.id, 'rejected')}
-                                                title="Reject this test case"
-                                            >
-                                                <XCircle size={12} />
-                                                <span>{isRejected ? 'Rejected' : 'Reject'}</span>
-                                            </button>
-
-                                            {isEditing ? (
-                                                <button
-                                                    type="button"
-                                                    className="app-workspace-btn-action"
-                                                    onClick={() => handleSaveEditCase(tc.id)}
-                                                    style={{ borderColor: '#7DD3FC', color: '#7DD3FC' }}
-                                                >
-                                                    <Check size={12} /> Save
-                                                </button>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    className="app-workspace-btn-action"
-                                                    onClick={() => handleStartEditCase(tc)}
-                                                    title="Edit test case details"
-                                                >
-                                                    <Edit3 size={12} /> Edit
-                                                </button>
-                                            )}
-
-                                            <button
-                                                type="button"
-                                                className="app-workspace-btn-action"
-                                                onClick={() => handleRegenerateCase(tc)}
-                                                disabled={isRegenerating}
-                                                title="Regenerate this single test case with AI"
-                                            >
-                                                <RefreshCw size={12} className={isRegenerating ? 'app-workspace-spin' : ''} />
-                                                <span>{isRegenerating ? 'Regenerating…' : 'Regenerate'}</span>
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* Test Steps & Assertions */}
-                                    <div className="app-workspace-case-body">
-                                        {tc.preconditions && (Array.isArray(tc.preconditions) ? tc.preconditions.length > 0 : Boolean(tc.preconditions)) && (
-                                            <div className="app-workspace-case-precond">
-                                                <strong>Preconditions:</strong> {Array.isArray(tc.preconditions) ? tc.preconditions.join(', ') : tc.preconditions}
-                                            </div>
-                                        )}
-
-                                        {Array.isArray(tc.steps) && tc.steps.length > 0 && (
-                                            <div className="app-workspace-case-steps">
-                                                {tc.steps.map((st, sIdx) => (
-                                                    <div key={sIdx} className="app-workspace-case-step-row">
-                                                        <span className="app-workspace-step-idx">{sIdx + 1}.</span>
-                                                        <span>{typeof st === 'object' ? (st.action || st.step || '') : String(st)}</span>
-                                                        {typeof st === 'object' && st.data && (
-                                                            <span className="app-workspace-step-expected">Data: <code>{typeof st.data === 'string' ? st.data : JSON.stringify(st.data)}</code></span>
-                                                        )}
-                                                        {typeof st === 'object' && st.expected && (
-                                                            <span className="app-workspace-step-expected">↳ {st.expected}</span>
-                                                        )}
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-
-                                        <div className="app-workspace-case-expected-footer">
-                                            <strong>Expected:</strong> {tc.expectedResult || 'Expected acceptance behavior confirmed.'}
-                                        </div>
-                                        {tc.rationale && (
-                                            <div className="app-workspace-case-expected-footer" style={{ marginTop: '4px', opacity: 0.85 }}>
-                                                <strong>Rationale:</strong> {tc.rationale}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-
-                    {/* Review Actions Footer */}
-                    <div className="app-workspace-review-footer">
-                        <button
-                            type="button"
-                            className="app-workspace-btn-action"
-                            onClick={() => setWorkflowStage('requirement')}
-                        >
-                            <ArrowLeft size={13} />
-                            <span>Back to requirements</span>
-                        </button>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <button
-                                type="button"
-                                className="app-workspace-btn-action"
-                                onClick={handleGenerate}
-                                title="Re-run full generation"
-                            >
-                                <RefreshCw size={13} />
-                                <span>Regenerate suite</span>
-                            </button>
-
-                            <button
-                                type="button"
-                                className="app-workspace-primary-btn"
-                                style={{ width: 'auto', padding: '0.65rem 1.5rem' }}
-                                onClick={handleOpenTestSuite}
-                                disabled={!currentSessionId && !suiteData?.testSuiteId}
-                            >
-                                <span>Open test suite →</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                                <button
+                                    type="button"
+                                    className="app-workspace-primary-btn"
+                                    style={{ width: 'auto', padding: '0.65rem 1.5rem' }}
+                                    onClick={handleOpenTestSuite}
+                                    disabled={!currentSessionId && !suiteData?.testSuiteId}
+                                >
+                                    <span>Open suite</span>
+                                </button>
+                            </div>
+                        </>
+                    }
+                />
             )}
 
             {/* ─── STAGE 1: TWO-COLUMN SPECIFICATION & CONFIGURATION WORKBENCH ─── */}
@@ -1730,7 +1590,78 @@ const WorkspacePage = () => {
                 </div>
             )}
 
-            {/* ─── 6. CONTEXTUAL FLOATING QA COPILOT ─── */}
+            {/* Regenerate Whole Suite Confirmation Dialog */}
+            {regenerateConfirmOpen && createPortal(
+                <div className="tn-dialog-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setRegenerateConfirmOpen(false); }}>
+                    <div className="tn-dialog tn-dialog--sm" role="dialog" aria-modal="true" aria-labelledby="regen-confirm-title">
+                        <div className="tn-dialog__header">
+                            <h3 id="regen-confirm-title">Regenerate entire suite?</h3>
+                            <button type="button" className="tn-btn-icon" onClick={() => setRegenerateConfirmOpen(false)} aria-label="Close">
+                                <X size={16} />
+                            </button>
+                        </div>
+                        <div className="tn-dialog__body">
+                            <p className="tn-dialog-desc">
+                                Regenerating replaces this generated suite with a fresh set of test cases and resets approvals to Pending.
+                            </p>
+                        </div>
+                        <div className="tn-dialog__footer">
+                            <button type="button" className="tn-app-btn tn-app-btn--secondary" onClick={() => setRegenerateConfirmOpen(false)}>
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="tn-app-btn tn-app-btn--primary"
+                                onClick={() => {
+                                    setRegenerateConfirmOpen(false);
+                                    handleGenerate();
+                                }}
+                            >
+                                Regenerate suite
+                            </button>
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
+
+            {/* Leave Protection Confirmation Dialog (In-memory specification) */}
+            {leaveTargetUrl && createPortal(
+                <div className="tn-dialog-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setLeaveTargetUrl(null); }}>
+                    <div className="tn-dialog tn-dialog--sm" role="dialog" aria-modal="true" aria-labelledby="leave-protect-title">
+                        <div className="tn-dialog__header">
+                            <h3 id="leave-protect-title">Discard ungenerated specification?</h3>
+                            <button type="button" className="tn-btn-icon" onClick={() => setLeaveTargetUrl(null)} aria-label="Close">
+                                <X size={16} />
+                            </button>
+                        </div>
+                        <div className="tn-dialog__body">
+                            <p className="tn-dialog-desc">
+                                Nothing is stored until you generate. Leaving this page will discard your requirement text.
+                            </p>
+                        </div>
+                        <div className="tn-dialog__footer">
+                            <button type="button" className="tn-app-btn tn-app-btn--secondary" onClick={() => setLeaveTargetUrl(null)}>
+                                Stay
+                            </button>
+                            <button
+                                type="button"
+                                className="tn-app-btn tn-app-btn--primary"
+                                onClick={() => {
+                                    const dest = leaveTargetUrl;
+                                    setLeaveTargetUrl(null);
+                                    navigate(dest);
+                                }}
+                            >
+                                Leave page
+                            </button>
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
+
+            {/* ─── 6. CONTEXTUAL FLOATING QA COPILOT (ONE FLOATING BUTTON) ─── */}
             <QaCopilotDrawer
                 isOpen={isCopilotOpen}
                 onClose={() => setIsCopilotOpen(false)}

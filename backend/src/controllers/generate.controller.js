@@ -15,6 +15,9 @@ const { resolveDepthConfig, getPublicDepthConfig } = require('../../config/depth
 const {
     deriveSuiteSlug,
     compileRequirementsAndCriteria,
+    extractStructuredAssumptions,
+    evaluateInputSpecificity,
+    buildSpecificRationale,
     normalizeAndValidateSteps
 } = require('../services/generationContract.service');
 
@@ -223,6 +226,8 @@ const generateTestCases = async (req, res) => {
             additionalContext,
             selectedCategories,
             acceptedInferredIds,
+            acceptedAssumptionIds,
+            clarificationAnswers,
             title: requestedTitle,
             userPersona
         } = validatedData;
@@ -323,6 +328,10 @@ const generateTestCases = async (req, res) => {
             additionalContext: additionalContext || '',
             selectedCategories,
             acceptedInferredIds: acceptedInferredIds || [],
+            acceptedAssumptionIds: acceptedAssumptionIds || [],
+            clarificationAnswers: clarificationAnswers || {},
+            assumptions: req.body?.assumptions || [],
+            analyzedRequirements: req.body?.analyzedRequirements || [],
             signal: abortController.signal,
             onStage: (evt) => {
                 sendSseEvent('stage', evt);
@@ -412,6 +421,8 @@ const generateTestCases = async (req, res) => {
             requirements: result.requirements || [],
             inferredProposals: result.inferredProposals || [],
             acceptedInferredIds: result.acceptedInferredIds || [],
+            acceptedAssumptionIds: result.acceptedAssumptionIds || [],
+            structuredAssumptions: result.structuredAssumptions || [],
             coverageReport: result.coverageReport,
             depthReport: result.depthReport,
             droppedCases: result.droppedCases,
@@ -444,7 +455,7 @@ const generateTestCases = async (req, res) => {
                 links.push({
                     requirementKey: rKey,
                     caseId: tc.id,
-                    rationale: tc.rationale || 'Verifies requirement specification'
+                    rationale: tc.rationale || buildSpecificRationale(tc, { key: rKey })
                 });
             }
         }
@@ -804,7 +815,8 @@ const analyzeRequirement = async (req, res) => {
             appType = 'web',
             detailLevel = 'medium',
             acceptanceCriteria = '',
-            additionalContext = ''
+            additionalContext = '',
+            clarificationAnswers = {}
         } = req.body;
 
         if (!requirement || requirement.trim().length < 15) {
@@ -869,6 +881,14 @@ const analyzeRequirement = async (req, res) => {
         const depthConfig = resolveDepthConfig(detailLevel);
         const ambiguityScore = ambiguityAnalyzer.calculateAmbiguityScore(understanding);
         const detectedDomains = domainDetector.detect(understanding);
+        const specificity = evaluateInputSpecificity(requirement, acceptanceCriteria, additionalContext, clarificationAnswers);
+        const assumptions = extractStructuredAssumptions({
+            requirement,
+            acceptanceCriteria,
+            additionalContext,
+            aiAssumptions: understanding.assumptions || understanding.missing_information || [],
+            activeRequirements: compiled.extractedRequirements
+        });
 
         const businessRules = compiled.extractedRequirements.map(r => r.description);
 
@@ -883,6 +903,11 @@ const analyzeRequirement = async (req, res) => {
                 ],
                 extractedRequirements: compiled.extractedRequirements,
                 inferredProposals: compiled.inferredProposals,
+                assumptions,
+                clarifyingQuestions: specificity.clarifyingQuestions,
+                needsClarification: specificity.needsClarification,
+                specificityScore: specificity.score,
+                testableStatementsCount: specificity.testableStatementsCount,
                 businessRules: businessRules.length > 0 ? businessRules : (understanding.business_rules || []),
                 inputs: understanding.inputs || [],
                 outputs: understanding.outputs || [],

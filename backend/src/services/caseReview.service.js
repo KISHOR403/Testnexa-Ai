@@ -1807,7 +1807,16 @@ Return ONLY valid JSON matching this schema:
                     ? raw.requirement_ids
                     : (tc.requirementId ? [tc.requirementId] : []));
 
-            const caseObj = {
+                const { validateRationale, buildSpecificRationale, validateExpectedOutcome, repairHedgedOutcome } = require('./generationContract.service');
+                const matchedReq = reqs.find(r => r.key === reqIds[0] || r.id === reqIds[0]) || null;
+                const rawRat = mem?.rationale || raw.rationale || raw.reason || '';
+                const resolvedRationale = validateRationale(rawRat, reqIds).valid
+                    ? rawRat
+                    : buildSpecificRationale({ ...tc, canonicalType: qualityMetricsService.normalizeTestType(mem || tc) }, matchedReq);
+                const rawExp = mem?.expected || mem?.expectedResult || tc.expectedResult || '';
+                const resolvedExpected = validateExpectedOutcome(rawExp).valid ? rawExp : repairHedgedOutcome(rawExp);
+
+                const caseObj = {
                 id: String(tc.id),
                 key: String(tc.id),
                 suite_id: suiteId,
@@ -1821,9 +1830,11 @@ Return ONLY valid JSON matching this schema:
                 preconditions: mem?.preconditions || tc.preconditions || [],
                 testData: mem?.testData || raw.testData || '',
                 steps: mem?.steps || tc.steps || [],
-                expectedResult: mem?.expected || mem?.expectedResult || tc.expectedResult || '',
-                expected: mem?.expected || mem?.expectedResult || tc.expectedResult || '',
-                rationale: mem?.rationale || raw.rationale || raw.reason || `Verifies ${reqIds[0] || 'requirement'} specification.`,
+                expectedResult: resolvedExpected,
+                expected: resolvedExpected,
+                rationale: resolvedRationale,
+                assumptionIds: Array.isArray(mem?.assumptionIds) ? mem.assumptionIds : (Array.isArray(raw.assumptionIds) ? raw.assumptionIds : []),
+                thresholdNotSpecified: Boolean(mem?.thresholdNotSpecified || raw.thresholdNotSpecified),
                 requirementId: reqIds[0] || null,
                 requirement_ids: reqIds,
                 approval_status,
@@ -1922,14 +1933,16 @@ Return ONLY valid JSON matching this schema:
             approvedCount: metrics.approvedCount,
             rejected: rejectedVal,
             rejectedCount: rejectedVal,
-            linked: linkedRequirements,
-            linkedCount: linkedRequirements,
-            uncovered: uncovered.length,
-            uncoveredCount: uncovered.length,
-            linkedPct,
+            linked: metrics.linkedRequirements ?? linkedRequirements,
+            linkedCount: metrics.linkedRequirements ?? linkedRequirements,
+            linkedRequirements: metrics.linkedRequirements ?? linkedRequirements,
+            uncovered: metrics.uncoveredCount ?? uncovered.length,
+            uncoveredCount: metrics.uncoveredCount ?? uncovered.length,
+            linkedPct: metrics.linkedPct ?? linkedPct,
             approvalPct: metrics.approvalPct,
             verifiedRequirements: metrics.verifiedRequirements,
             verifiedPct: metrics.verifiedPct,
+            highPriority: metrics.highPriority ?? metrics.byPriority?.high ?? 0,
             byType: metrics.byType,
             byPriority: metrics.byPriority,
             requirementsBySource: metrics.requirementsBySource
@@ -1950,7 +1963,9 @@ Return ONLY valid JSON matching this schema:
                     updatedAt: session.updatedAt,
                     accessRole: access.role,
                     depthReport: sdata?.depthReport || null,
-                    droppedCases: sdata?.droppedCases || { count: 0, byType: {} }
+                    droppedCases: sdata?.droppedCases || { count: 0, byType: {} },
+                    assumptions: Array.isArray(sdata?.structuredAssumptions) ? sdata.structuredAssumptions : (Array.isArray(sdata?.assumptions) ? sdata.assumptions : []),
+                    acceptedAssumptionIds: Array.isArray(sdata?.acceptedAssumptionIds) ? sdata.acceptedAssumptionIds : []
                 },
                 cases,
                 requirements: reqsSorted.map(r => ({

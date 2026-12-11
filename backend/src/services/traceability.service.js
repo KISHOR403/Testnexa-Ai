@@ -320,6 +320,11 @@ const resolveTargetSessions = async (suiteId, userId) => {
  * Authoritative single service function to compute canonical traceability metrics for a suite or workspace
  */
 const getTraceabilitySummary = async (suiteId, userId) => {
+    const qualityMetricsService = require('./qualityMetrics.service');
+    const canonicalMetrics = await qualityMetricsService.getQualityMetrics({
+        suiteId: suiteId || 'all',
+        userId
+    });
     const sessions = await resolveTargetSessions(suiteId, userId);
     if (sessions.length === 0) {
         return {
@@ -332,8 +337,15 @@ const getTraceabilitySummary = async (suiteId, userId) => {
             unverified: 0,
             verified: 0,
             linked: 0,
+            linkedRequirements: 0,
             linkedPercent: 0,
+            linkedPct: 0,
             verifiedPercent: 0,
+            verifiedPct: 0,
+            highPriority: 0,
+            approvedCount: 0,
+            pendingCount: 0,
+            rejectedCount: 0,
             coveragePercent: 0,
             updatedAt: null,
             sessions: []
@@ -342,12 +354,12 @@ const getTraceabilitySummary = async (suiteId, userId) => {
 
     const allSessionsMap = await getAllSessionsMap(userId);
     const allCases = sessions.flatMap(s => getTestCasesForSession(s, allSessionsMap));
-    const allReqs = sessions.flatMap(s => extractRequirementsFromSession(s, getTestCasesForSession(s, allSessionsMap)));
+    const allReqs = sessions.flatMap(s => qualityMetricsService.extractNormalizedRequirements(s, getTestCasesForSession(s, allSessionsMap)));
     const execMap = await getExecutionStatusMap(suiteId !== 'all' ? suiteId : null, userId);
     const rows = buildTraceabilityRows(allReqs, allCases, execMap);
-    const metrics = computeSummaryMetrics(rows);
+    const rowMetrics = computeSummaryMetrics(rows);
 
-    const latestUpdated = sessions
+    const latestUpdated = canonicalMetrics.updatedAt || sessions
         .map(s => s.updatedAt || s.updated_at || s.createdAt)
         .filter(Boolean)
         .sort()
@@ -355,7 +367,21 @@ const getTraceabilitySummary = async (suiteId, userId) => {
 
     return {
         suiteId: suiteId || (sessions.length === 1 ? (sessions[0].id || sessions[0]._id) : 'all'),
-        ...metrics,
+        ...rowMetrics,
+        total: canonicalMetrics.requirements || rowMetrics.total,
+        linked: canonicalMetrics.linkedRequirements,
+        linkedRequirements: canonicalMetrics.linkedRequirements,
+        linkedPercent: canonicalMetrics.linkedPct,
+        linkedPct: canonicalMetrics.linkedPct,
+        verified: canonicalMetrics.verifiedRequirements,
+        verifiedPercent: canonicalMetrics.verifiedPct,
+        verifiedPct: canonicalMetrics.verifiedPct,
+        covered: canonicalMetrics.linkedRequirements,
+        coveragePercent: canonicalMetrics.linkedPct,
+        highPriority: canonicalMetrics.highPriority ?? canonicalMetrics.byPriority?.high ?? 0,
+        approvedCount: canonicalMetrics.approvedCount,
+        pendingCount: canonicalMetrics.pendingCount,
+        rejectedCount: canonicalMetrics.rejectedCount,
         updatedAt: latestUpdated,
         sessions,
         allCases,

@@ -85,8 +85,8 @@ function normalizeCanonicalTestType(tc) {
         return 'non_functional';
     }
 
-    // 2. Happy-path functional titles must NEVER be classified as security
-    if (/login|auth|sign\s*in/i.test(title) && /success|valid|happy\s*path/i.test(title)) {
+    // 2. Happy-path functional titles must NEVER be classified as security (must use word boundaries so "invalid" never matches "valid")
+    if (/\b(?:login|auth|sign\s*in)\b/i.test(title) && /\b(?:success|valid|happy\s*path)\b/i.test(title) && !/\b(?:invalid|wrong|fail|error|negative|reject)\b/i.test(title)) {
         return 'functional';
     }
 
@@ -324,6 +324,77 @@ function computeRiskMitigation(linkedCases = [], isExecutionEnabled = false) {
     return hasApproved ? 'tests_approved' : 'tests_planned';
 }
 
+function derivePriorityAndSeverity(tc, linkedReqs = []) {
+    const canonicalType = normalizeCanonicalTestType(tc);
+    const text = [
+        tc?.title || '',
+        tc?.testScenario || '',
+        tc?.scenario || '',
+        tc?.expectedResult || '',
+        tc?.rationale || ''
+    ].join(' ').toLowerCase();
+
+    // 1. Cosmetic and responsiveness checks -> Low
+    const isCosmetic = /\b(cosmetic|ui\s*label|label\s*alignment|font|color|contrast|spacing|alignment|tooltip|hover\s*style|placeholder\s*text|typo|icon\s*alignment|footer\s*link|visual\s*polish)\b/i.test(text);
+    const isResponsiveness = /\b(responsive|responsiveness|viewport|breakpoint|mobile\s*layout|resize|orientation|screen\s*size|wrapping|truncat)\b/i.test(text);
+
+    if (isCosmetic || isResponsiveness) {
+        return {
+            priority: 'Low',
+            severity: /\b(typo|color|spacing|icon|cosmetic|label\s*alignment|trivial)\b/i.test(text) ? 'Trivial' : 'Minor'
+        };
+    }
+
+    // 2. Security, data loss, auth, payment -> High (Critical for exploitation/data-loss/payment)
+    const isSecurityOrDataLoss = canonicalType === 'security' || /\b(security|sql\s*injection|xss|csrf|bypass|unauthoriz|privilege|tamper|data\s*loss|corrupt|leak|breach|token\s*theft|brute\s*force|rate\s*limit)\b/i.test(text);
+    const isAuthOrPayment = /\b(auth|login|password|token|verif|unverified|session|duplicate\s*email|expired\s*link|redirect\s*after\s*verification|lockout|mfa|2fa|payment|checkout|billing|refund|charge)\b/i.test(text);
+
+    if (isSecurityOrDataLoss) {
+        return {
+            priority: 'High',
+            severity: /\b(injection|xss|csrf|bypass|unauthoriz|privilege|tamper|data\s*loss|corrupt|leak|breach|token)\b/i.test(text) || canonicalType === 'security'
+                ? 'Critical'
+                : 'Major'
+        };
+    }
+
+    // 3. Boundary, negative, and API contract -> Medium-High (or High if critical auth/payment gate)
+    if (canonicalType === 'edge' || canonicalType === 'negative' || canonicalType === 'api') {
+        if (isAuthOrPayment && /\b(unverified|bypass|expired|lockout|duplicate|payment|checkout)\b/i.test(text)) {
+            return {
+                priority: 'High',
+                severity: canonicalType === 'negative' || canonicalType === 'api' ? 'Critical' : 'Major'
+            };
+        }
+        return {
+            priority: 'Medium-High',
+            severity: canonicalType === 'edge' ? 'Minor' : 'Major'
+        };
+    }
+
+    // 4. Core happy path (functional) or high-priority auth/payment requirement -> High / Major
+    const hasHighReq = Array.isArray(linkedReqs) && linkedReqs.some(r => String(r?.priority || '').toLowerCase() === 'high');
+    if (canonicalType === 'functional' || isAuthOrPayment || hasHighReq) {
+        return {
+            priority: 'High',
+            severity: isAuthOrPayment && canonicalType !== 'functional' ? 'Critical' : 'Major'
+        };
+    }
+
+    // 5. Remaining non-functional (performance/load/reliability) -> Medium
+    if (canonicalType === 'non_functional') {
+        return {
+            priority: 'Medium',
+            severity: /\b(crash|timeout|outage)\b/i.test(text) ? 'Major' : 'Minor'
+        };
+    }
+
+    return {
+        priority: 'Medium',
+        severity: 'Major'
+    };
+}
+
 module.exports = {
     CANONICAL_TEST_TYPES,
     RISK_CATEGORIES,
@@ -336,5 +407,6 @@ module.exports = {
     deriveRiskCategory,
     deriveLikelihoodAndImpact,
     deriveThreatStatement,
-    computeRiskMitigation
+    computeRiskMitigation,
+    derivePriorityAndSeverity
 };

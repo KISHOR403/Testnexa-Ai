@@ -343,6 +343,30 @@ const AppSidebar = ({
                     )}
                 </div>
 
+                {/* REAL SUITES ONLY (rendered only when committed suites with cases exist) */}
+                {!isCollapsed && uniqueRecentSessions.length > 0 && (
+                    <div className="app-sidebar__group" aria-label="Recent suites">
+                        <span className="app-sidebar__group-label">RECENT SUITES</span>
+                        {uniqueRecentSessions.slice(0, 4).map(session => {
+                            const sid = session.sessionId || session.id;
+                            return (
+                                <NavLink
+                                    key={sid}
+                                    to={`/app/test-suites/${sid}`}
+                                    className={({ isActive }) => `app-sidebar__item ${isActive ? 'active' : ''}`}
+                                    onClick={handleNavClick}
+                                    title={session.title}
+                                >
+                                    <Layers size={15} className="app-sidebar__item-icon" />
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                        {session.title}
+                                    </span>
+                                </NavLink>
+                            );
+                        })}
+                    </div>
+                )}
+
                 {/* SYSTEM GROUP */}
                 <div className="app-sidebar__group">
                     <span className="app-sidebar__group-label">SYSTEM</span>
@@ -404,8 +428,8 @@ const AppSidebar = ({
                             <div style={{ fontSize: '0.74rem', color: '#888888', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
                                 {user?.email || 'user@testnexa.ai'}
                             </div>
-                            <div style={{ marginTop: '0.45rem', display: 'inline-flex', alignItems: 'center', fontSize: '0.65rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: '4px', background: 'rgba(125, 211, 252, 0.1)', color: '#7DD3FC', border: '1px solid rgba(125, 211, 252, 0.25)', letterSpacing: '0.04em', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {currentWorkspace?.name ? currentWorkspace.name.toUpperCase() : 'PRO WORKSPACE'}
+                            <div style={{ marginTop: '0.45rem', display: 'inline-flex', alignItems: 'center', fontSize: '0.75rem', fontWeight: 600, padding: '0.15rem 0.5rem', borderRadius: '4px', background: 'rgba(255, 255, 255, 0.08)', color: '#FFFFFF', border: '1px solid rgba(255, 255, 255, 0.22)', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {currentWorkspace?.name ? currentWorkspace.name : 'Workspace'}
                             </div>
                         </div>
 

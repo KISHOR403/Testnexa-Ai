@@ -160,6 +160,10 @@ export const apiService = {
                     additionalContext: settings.additionalContext || undefined,
                     selectedCategories: Array.isArray(settings.selectedCategories) ? settings.selectedCategories : undefined,
                     acceptedInferredIds: Array.isArray(settings.acceptedInferredIds) ? settings.acceptedInferredIds : [],
+                    acceptedAssumptionIds: Array.isArray(settings.acceptedAssumptionIds) ? settings.acceptedAssumptionIds : [],
+                    clarificationAnswers: settings.clarificationAnswers || {},
+                    assumptions: Array.isArray(settings.assumptions) ? settings.assumptions : [],
+                    analyzedRequirements: Array.isArray(settings.analyzedRequirements) ? settings.analyzedRequirements : [],
                     stream: wantsStream
                 }),
             });

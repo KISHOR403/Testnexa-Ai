@@ -19,34 +19,50 @@ const router = express.Router();
 
 const caseReviewController = require('../controllers/caseReview.controller');
 
-// Playwright Export
-router.get('/:id/export/playwright', optionalProtect, async (req, res) => {
+// Shared Suite Export Handler (?approved=only|include_pending)
+const handleExportSuite = async (req, res) => {
     try {
-        const approvedFilter = req.query.approved || 'only'; // 'only' | 'include_pending'
+        const approvedFilter = String(req.query.approved || 'only').toLowerCase() === 'include_pending'
+            ? 'include_pending'
+            : 'only';
         const suite = await supabaseService.getSession(req.params.id, req.user?._id || req.user?.id);
         if (!suite) {
             return res.status(404).json({ success: false, message: 'Test suite not found' });
         }
         const specCode = pipelineExportService.generatePlaywrightSuiteCode(suite, { approved: approvedFilter });
-        res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
-        res.setHeader('Content-Disposition', `attachment; filename="suite-${req.params.id}.spec.js"`);
-        res.setHeader('X-Exported-Count', String(specCode.exportedCount || 0));
-        res.setHeader('X-Skipped-Count', String(specCode.skippedCount || 0));
+        const exportedCount = Number(specCode.exportedCount || 0);
+        const skippedCount = Number(specCode.skippedCount || 0);
+        const totalCount = Number(specCode.totalEncountered || (exportedCount + skippedCount));
 
-        if (req.query.format === 'json' || req.headers.accept?.includes('application/json')) {
+        res.setHeader('X-Exported-Count', String(exportedCount));
+        res.setHeader('X-Skipped-Count', String(skippedCount));
+
+        const wantsJson = req.path.endsWith('/export')
+            ? (req.query.download !== '1' && req.query.format !== 'file')
+            : (req.query.format === 'json' || req.headers.accept?.includes('application/json'));
+
+        if (wantsJson) {
             return res.status(200).json({
                 success: true,
-                specCode: specCode.toString(),
-                exportedCount: specCode.exportedCount || 0,
-                skippedCount: specCode.skippedCount || 0
+                suiteId: req.params.id,
+                approvedFilter,
+                exportedCount,
+                skippedCount,
+                totalCount,
+                specCode: specCode.toString()
             });
         }
 
+        res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="suite-${req.params.id}.spec.js"`);
         return res.status(200).send(specCode.toString());
     } catch (err) {
         return res.status(500).json({ success: false, message: err.message });
     }
-});
+};
+
+router.get('/:id/export', optionalProtect, handleExportSuite);
+router.get('/:id/export/playwright', optionalProtect, handleExportSuite);
 
 // Suite Review, Requirements & Review Actions
 router.get('/:id/review', optionalProtect, caseReviewController.getSuiteReview);

@@ -11,7 +11,7 @@
  */
 
 const { CANONICAL_TEST_TYPES, resolveDepthConfig } = require('../../config/depth');
-const { normalizeCanonicalTestType } = require('./riskScoring');
+const { normalizeCanonicalTestType, derivePriorityAndSeverity } = require('./riskScoring');
 
 const CANONICAL_TYPE_DISPLAY = Object.freeze({
     functional: 'Functional',
@@ -198,22 +198,130 @@ function verifySourceQuoteInInput(quote = '', userCombinedText = '') {
 }
 
 /**
- * Splits main requirement text into distinct factual clauses when AI did not return granular extracted reqs.
+ * Splits compound requirement text into 3-8 atomic factual clauses when user wrote compound logic,
+ * while preserving exact substrings for grounded source_quote attribution.
  */
 function splitRequirementClauses(requirementText = '') {
     if (!requirementText || typeof requirementText !== 'string') return [];
-    const rawClauses = requirementText
+    const normalized = requirementText.trim();
+    if (!normalized) return [];
+
+    // Primary split on newlines, sentences, semicolons
+    let rawClauses = normalized
         .split(/(?:\r?\n)+|(?<=[.;])\s+/)
         .map(s => s.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').trim())
         .filter(s => s.length >= 10);
 
+    // Further atomic split on compound coordinators when a single clause bundles multiple behaviors
+    const expanded = [];
+    for (const clause of rawClauses) {
+        if (clause.length > 70 && /,\s+(?:and|while|ensuring|prevents?|validates?|sends?|redirects?|blocks?)\s+/i.test(clause)) {
+            const subParts = clause
+                .split(/,\s+(?:and\s+)?(?=(?:system|user|validates?|enforces?|sends?|prevents?|redirects?|blocks?|rejects?|checks?|updates?))/i)
+                .map(p => p.replace(/^(?:and|while)\s+/i, '').trim())
+                .filter(p => p.length >= 12);
+            if (subParts.length >= 2) {
+                expanded.push(...subParts);
+                continue;
+            }
+        }
+        expanded.push(clause);
+    }
+
     const seen = new Set();
-    return rawClauses.filter(c => {
+    return expanded.filter(c => {
         const k = c.toLowerCase();
         if (seen.has(k)) return false;
         seen.add(k);
         return true;
-    });
+    }).slice(0, 8);
+}
+
+/**
+ * Evaluates input specificity to gate generation on clarifying questions when input is too vague.
+ * Rule documented in docs/GENERATION.md:
+ * - Fewer than 2 testable statements OR specificity score < 0.45 triggers needsClarification: true with max 5 questions.
+ */
+function evaluateInputSpecificity(requirement = '', acceptanceCriteria = '', additionalContext = '', clarificationAnswers = {}) {
+    const reqText = String(requirement || '').trim();
+    const acList = parseAcceptanceCriteriaList(acceptanceCriteria);
+    const extraText = String(additionalContext || '').trim();
+    const answeredCount = clarificationAnswers && typeof clarificationAnswers === 'object'
+        ? Object.values(clarificationAnswers).filter(v => String(v || '').trim().length >= 3).length
+        : 0;
+
+    const reqClauses = splitRequirementClauses(reqText);
+    const testableStatementsCount = reqClauses.length + acList.length + answeredCount;
+
+    const combined = [reqText, acceptanceCriteria, extraText].filter(Boolean).join(' ');
+    const words = combined.split(/\s+/).filter(w => /[a-zA-Z]{2,}/.test(w));
+
+    const hasExplicitOutcome = /\b(must|shall|should\s+(?:display|show|redirect|reject|prevent|block|return|save|add|update|validate|enforce)|displays?|returns?|rejects?|blocks?|redirects?|updates?|adds?|validates?|expires?)\b/i.test(combined);
+    const hasConstraints = /\b(valid|invalid|error|empty|duplicate|required|option|disabled|enabled|status|http|min|max|\d+)\b/i.test(combined);
+    const isOverlyVaguePhrase = /\b(should\s+work|works?\s+properly|work\s+when|as\s+expected|nice\s+ui|good\s+ux)\b/i.test(reqText) && words.length < 18 && acList.length === 0;
+
+    let score = 0;
+    if (words.length >= 12) score += 0.2;
+    if (words.length >= 24) score += 0.15;
+    if (reqClauses.length >= 2 || acList.length >= 1) score += 0.25;
+    if (acList.length >= 2 || testableStatementsCount >= 3) score += 0.15;
+    if (hasExplicitOutcome) score += 0.15;
+    if (hasConstraints) score += 0.15;
+    if (answeredCount >= 1) score += 0.25;
+    if (isOverlyVaguePhrase) score = Math.max(0, score - 0.3);
+    score = Number(Math.min(1, Math.max(0, score)).toFixed(2));
+
+    const needsClarification = (testableStatementsCount < 2 || score < 0.45) && answeredCount === 0;
+    const clarifyingQuestions = [];
+
+    if (needsClarification || score < 0.75) {
+        const lower = combined.toLowerCase();
+        const subjectMatch = reqText.match(/\b(add\s+to\s+cart|cart|button|login|checkout|payment|form|search|filter|upload|register|profile)\b/i);
+        const subject = subjectMatch ? subjectMatch[1] : 'this feature';
+
+        if (!hasConstraints || !/\b(option|variant|size|color|required|field|precondition|signed\s*in|logged\s*in)\b/i.test(lower)) {
+            clarifyingQuestions.push({
+                id: 'CQ_001',
+                question: `What preconditions or required inputs (e.g., product options, selected fields, user state) must be met before using ${subject}?`,
+                fieldHint: 'Preconditions & required options'
+            });
+        }
+        if (!/\b(out\s+of\s+stock|invalid|error|fail|reject|disabled|denied|exceed)\b/i.test(lower)) {
+            clarifyingQuestions.push({
+                id: 'CQ_002',
+                question: `What exact error state or disabled behavior should occur when ${subject} cannot be completed?`,
+                fieldHint: 'Negative & error handling'
+            });
+        }
+        if (!/\b(count|badge|toast|redirect|drawer|modal|message|status|response)\b/i.test(lower)) {
+            clarifyingQuestions.push({
+                id: 'CQ_003',
+                question: `What visible UI or API outcome confirms ${subject} succeeded?`,
+                fieldHint: 'Observable success state'
+            });
+        }
+        if (!/\b(limit|max|quantity|duplicate|concurrent|double|threshold)\b/i.test(lower)) {
+            clarifyingQuestions.push({
+                id: 'CQ_004',
+                question: `Are there specific quantity limits, duplicate-click rules, or latency/viewport targets we should verify (or leave unspecified)?`,
+                fieldHint: 'Limits & thresholds'
+            });
+        }
+        if (clarifyingQuestions.length < 5 && acList.length === 0) {
+            clarifyingQuestions.push({
+                id: 'CQ_005',
+                question: `List 2+ specific acceptance criteria so each scenario traces directly to confirmed rules.`,
+                fieldHint: 'Acceptance criteria'
+            });
+        }
+    }
+
+    return {
+        score,
+        testableStatementsCount,
+        needsClarification,
+        clarifyingQuestions: clarifyingQuestions.slice(0, 5)
+    };
 }
 
 /**
@@ -392,92 +500,280 @@ function deriveRequirementPriority(text = '', isCriterion = false) {
 }
 
 /**
- * Deterministic priority & severity rules (documented in docs/GENERATION.md):
- * - Security, data-loss, auth, verification gating -> High / Critical or Major
- * - Boundary & negative -> Medium-High (High if auth/security/criterion-critical, else Medium) / Major or Minor
- * - Core happy-path functional -> High / Major (or Medium if secondary)
- * - Cosmetic / layout / minor UI polish / trivial -> Low / Minor or Trivial
+ * Validates that a rationale (<= 300 chars) names both a requirement clause/condition
+ * and a concrete failure mode caught, rejecting generic "Verifies REQ_... specification." boilerplate.
  */
-function derivePriorityAndSeverity(tc, linkedReqs = []) {
-    const canonicalType = normalizeCanonicalTestType(tc);
-    const text = [
-        tc.title || '',
-        tc.testScenario || '',
-        tc.scenario || '',
-        tc.expectedResult || '',
-        tc.rationale || ''
-    ].join(' ').toLowerCase();
+function validateRationale(rationale = '', reqKeys = []) {
+    const clean = String(rationale || '').trim();
+    if (!clean) return { valid: false, reason: 'missing_rationale' };
+    if (clean.length > 300) return { valid: false, reason: 'exceeds_300_chars' };
 
-    const isCosmetic = /\b(cosmetic|ui\s*label|font|color|spacing|alignment|tooltip|hover\s*style|placeholder\s*text|typo|icon\s*alignment|footer\s*link|visual\s*polish)\b/i.test(text);
-    const isSecurityOrDataLoss = canonicalType === 'security' || /\b(security|sql\s*injection|xss|csrf|bypass|unauthoriz|privilege|tamper|data\s*loss|corrupt|leak|breach|token\s*theft|brute\s*force|rate\s*limit)\b/i.test(text);
-    const isAuthOrAccessGate = /\b(auth|login|password|token|verif|unverified|session|duplicate\s*email|expired\s*link|redirect\s*after\s*verification|block|lockout|mfa|2fa|payment|checkout)\b/i.test(text);
-    const hasHighReq = linkedReqs.some(r => String(r?.priority || '').toLowerCase() === 'high');
-
-    if (isCosmetic) {
-        return {
-            priority: 'Low',
-            severity: /\b(typo|color|spacing|icon|cosmetic|trivial)\b/i.test(text) ? 'Trivial' : 'Minor'
-        };
+    // Reject exact boilerplate "Verifies REQ_... specification." or "Verifies requirement specification"
+    if (/^\s*verifies\s+(?:REQ_[A-Z0-9_]+|req[_-]?[a-z0-9_]+|requirement)\s+specification\.?\s*$/i.test(clean)) {
+        return { valid: false, reason: 'generic_boilerplate' };
     }
 
-    if (isSecurityOrDataLoss) {
-        const isCrit = /\b(injection|xss|csrf|bypass|unauthoriz|privilege|tamper|data\s*loss|corrupt|leak|breach|token)\b/i.test(text) || canonicalType === 'security';
-        return {
-            priority: 'High',
-            severity: isCrit ? 'Critical' : 'Major'
-        };
+    // Reject if it consists only of the requirement key or generic words
+    const strippedKeys = (Array.isArray(reqKeys) ? reqKeys : [reqKeys])
+        .filter(Boolean)
+        .reduce((acc, k) => acc.replace(new RegExp(String(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), ''), clean)
+        .replace(/[\s.,:;()]+/g, ' ')
+        .trim();
+    if (strippedKeys.length < 18) {
+        return { valid: false, reason: 'repeats_key_only' };
     }
 
-    if (isAuthOrAccessGate && (canonicalType === 'functional' || canonicalType === 'negative' || canonicalType === 'api')) {
-        const isCrit = /\b(unverified|bypass|block|token|expired|lockout|duplicate|payment)\b/i.test(text);
-        return {
-            priority: 'High',
-            severity: isCrit && canonicalType !== 'functional' ? 'Critical' : 'Major'
-        };
-    }
-
-    if (canonicalType === 'edge') {
-        const isLowBoundary = /\b(whitespace|trim|leading|trailing|unicode|emoji|case\s*insensitive|max\s*length|255|double\s*click|rapid)\b/i.test(text);
-        if (isLowBoundary && !hasHighReq) {
-            return { priority: 'Low', severity: 'Minor' };
-        }
-        return {
-            priority: hasHighReq && isAuthOrAccessGate ? 'High' : 'Medium',
-            severity: 'Minor'
-        };
-    }
-
-    if (canonicalType === 'negative') {
-        return {
-            priority: hasHighReq || isAuthOrAccessGate ? 'High' : 'Medium',
-            severity: 'Major'
-        };
-    }
-
-    if (canonicalType === 'non_functional') {
-        return {
-            priority: 'Medium',
-            severity: /\b(crash|timeout|outage)\b/i.test(text) ? 'Major' : 'Minor'
-        };
-    }
-
-    if (canonicalType === 'api') {
-        return {
-            priority: hasHighReq || isAuthOrAccessGate ? 'High' : 'Medium',
-            severity: 'Major'
-        };
-    }
-
-    // Functional
-    if (hasHighReq) {
-        return { priority: 'High', severity: 'Major' };
-    }
-    return { priority: 'Medium', severity: 'Major' };
+    return { valid: true, reason: null };
 }
 
 /**
- * Credential & realistic-data validator.
- * Rejects realistic emails, passwords, JWTs, API keys, and credit cards; enforces <placeholder> tokens.
+ * Deterministic failure-focused rationale builder naming requirement clause and caught failure.
+ */
+function buildSpecificRationale(tc = {}, primaryReq = null) {
+    const reqKey = primaryReq?.key || tc.requirementId || 'requirement';
+    const rawClause = String(primaryReq?.source_quote || primaryReq?.description || primaryReq?.title || 'core requirement rule')
+        .replace(/[.]+$/, '')
+        .trim()
+        .slice(0, 95);
+    const titlePart = String(tc.title || tc.testScenario || 'target action')
+        .replace(/^verify\s+/i, '')
+        .trim()
+        .slice(0, 90);
+    const cType = normalizeCanonicalTestType(tc);
+
+    let text;
+    if (cType === 'negative') {
+        text = `Catches ${titlePart.toLowerCase()} improperly succeeding instead of blocking invalid condition under ${reqKey} (${rawClause}).`;
+    } else if (cType === 'edge') {
+        text = `Catches boundary or race regression on ${titlePart.toLowerCase()} for ${reqKey} (${rawClause}).`;
+    } else if (cType === 'security') {
+        text = `Prevents security exposure or bypass during ${titlePart.toLowerCase()} violating ${reqKey} (${rawClause}).`;
+    } else if (cType === 'api') {
+        text = `Catches API contract or status-code mismatch in ${titlePart.toLowerCase()} required by ${reqKey} (${rawClause}).`;
+    } else if (cType === 'non_functional') {
+        text = `Catches layout breakage or degradation during ${titlePart.toLowerCase()} under ${reqKey} (${rawClause}).`;
+    } else {
+        text = `Catches primary workflow failure when ${titlePart.toLowerCase()} breaks ${reqKey} (${rawClause}).`;
+    }
+    return text.length > 300 ? `${text.slice(0, 297)}...` : text;
+}
+
+/**
+ * Validates that an expected result states ONE concrete, observable outcome without hedges/alternatives.
+ */
+const HEDGED_OUTCOME_PATTERNS = [
+    { name: 'or_similar', regex: /\b(?:or\s+similar|or\s+equivalent)\b/i },
+    { name: 'approximately', regex: /\b(?:approximately|approx\.?|roughly|around)\b/i },
+    { name: 'etc', regex: /\b(?:etc\.?|and\s+so\s+on)\b/i },
+    { name: 'if_enabled', regex: /\(\s*if\s+(?:enabled|available|applicable|present|supported|configured)\s*\)/i },
+    { name: 'conditional_hedge', regex: /\b(?:if\s+applicable|if\s+enabled|as\s+needed|where\s+applicable|depending\s+on|and\/or)\b/i },
+    {
+        name: 'alternative_outcome',
+        regex: /\b(?:enabled|disabled|shown|hidden|displayed|blocked|allowed|redirected|updated|succeeds?|fails?|accepted|rejected)\s+or\s+(?:not|disabled|enabled|hidden|shown|blocked|allowed|redirected|fails?|succeeds?|remains?|error|rejected)\b/i
+    },
+    {
+        name: 'generic_disjunction',
+        regex: /\b(?:[A-Za-z0-9_-]+\s+or\s+(?:displays?|shows?|redirects?|returns?|renders?|triggers?|shows?\s+an?\s+error))\b/i
+    }
+];
+
+function validateExpectedOutcome(text = '') {
+    const clean = String(text || '').trim();
+    if (!clean) return { valid: false, issues: ['empty_expected'] };
+
+    const issues = [];
+    for (const rule of HEDGED_OUTCOME_PATTERNS) {
+        if (rule.regex.test(clean)) {
+            issues.push(rule.name);
+        }
+    }
+
+    // Explicit binary "A or B" style short choices inside expected results
+    if (issues.length === 0 && /\b(?:redirects?\s+to\s+\S+\s+or\s+|returns?\s+\d{3}\s+or\s+\d{3}|toast\s+or\s+banner)\b/i.test(clean)) {
+        issues.push('binary_outcome_alternative');
+    }
+
+    return { valid: issues.length === 0, issues };
+}
+
+function repairHedgedOutcome(text = '') {
+    let clean = String(text || '').trim();
+    if (!clean) return 'System transitions to the expected verified state.';
+
+    clean = clean
+        .replace(/\(\s*if\s+(?:enabled|available|applicable|present|supported|configured)\s*\)/gi, '')
+        .replace(/,?\s*\b(?:or\s+similar|or\s+equivalent|etc\.?|and\s+so\s+on|if\s+applicable|as\s+needed)\b/gi, '')
+        .replace(/\b(?:approximately|approx\.?|roughly)\s+/gi, '')
+        .replace(/\band\/or\b/gi, 'and')
+        .replace(/\b(enabled|disabled|shown|hidden|displayed|blocked|allowed|redirected|updated|succeeds?|fails?|accepted|rejected)\s+or\s+(?:not|disabled|enabled|hidden|shown|blocked|allowed|redirected|fails?|succeeds?|remains?|error|rejected)\b/gi, '$1')
+        .replace(/\s+or\s+(?:displays?|shows?|redirects?|returns?|renders?|triggers?)[^.;,]*/gi, '')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/\s+([.,;])/g, '$1')
+        .trim();
+
+    return clean || 'System transitions to the expected verified state.';
+}
+
+/**
+ * Extracts structured, explicit candidate assumptions { id, text, reason, affectsRequirements }
+ * for user confirmation before generation.
+ */
+function extractStructuredAssumptions({
+    requirement = '',
+    acceptanceCriteria = '',
+    additionalContext = '',
+    aiAssumptions = [],
+    activeRequirements = []
+} = {}) {
+    const combinedLower = [requirement, acceptanceCriteria, additionalContext].filter(Boolean).join('\n').toLowerCase();
+    const defaultReqKeys = activeRequirements.map(r => r.key);
+    const results = [];
+    const seen = new Set();
+
+    const addAssumption = (text, reason = '', affects = defaultReqKeys.slice(0, 2)) => {
+        const cleanText = String(text || '').trim();
+        if (!cleanText || cleanText.length < 8) return;
+        const norm = cleanText.toLowerCase();
+        if (seen.has(norm)) return;
+        seen.add(norm);
+        const id = `ASM_${String(results.length + 1).padStart(3, '0')}`;
+        results.push({
+            id,
+            text: cleanText,
+            reason: String(reason || 'Not specified in your requirement; confirm before using as a test rule.').trim(),
+            affectsRequirements: Array.isArray(affects) && affects.length > 0 ? affects : defaultReqKeys.slice(0, 1)
+        });
+    };
+
+    if (Array.isArray(aiAssumptions)) {
+        for (const item of aiAssumptions) {
+            if (typeof item === 'string') {
+                addAssumption(item, 'Proposed by requirement analysis from domain signals.');
+            } else if (item && typeof item === 'object') {
+                addAssumption(
+                    item.text || item.assumption || item.description,
+                    item.reason || item.rationale || 'Proposed by requirement analysis.',
+                    item.affectsRequirements || item.affects_requirements
+                );
+            }
+        }
+    }
+
+    // Domain gap candidates only when missing from user's confirmed text
+    if (/\b(product|cart|add\s*to|item|button)\b/i.test(combinedLower)) {
+        if (!/\b(option|variant|size|color|mandatory|required\s+selection)\b/i.test(combinedLower)) {
+            addAssumption(
+                'Products with required variants/options block add-to-cart until a valid option is selected.',
+                'Your requirement does not state whether products have mandatory options before adding.'
+            );
+        }
+        if (!/\b(out\s*of\s*stock|inventory|stock|sold\s*out|unavailable)\b/i.test(combinedLower)) {
+            addAssumption(
+                'Out-of-stock products (<product_out_of_stock>) disable the action and reject cart additions.',
+                'Stock / inventory limits were not mentioned in your requirement.'
+            );
+        }
+        if (!/\b(count|badge|drawer|toast|message|quantity)\b/i.test(combinedLower)) {
+            addAssumption(
+                'Clicking Add updates the cart item badge/quantity and displays a confirmation state.',
+                'Visual confirmation mechanism was not explicitly specified.'
+            );
+        }
+    }
+
+    if (/\b(login|register|auth|password|email)\b/i.test(combinedLower)) {
+        if (!/\b(lockout|rate\s*limit|attempts|throttl)\b/i.test(combinedLower)) {
+            addAssumption(
+                'Repeated invalid authentication attempts apply rate limiting or temporary lockout.',
+                'Brute-force protection limits were not specified in your requirement.'
+            );
+        }
+    }
+
+    return results.slice(0, 6);
+}
+
+/**
+ * Strips invented numeric thresholds (ms, seconds, clicks, px, counts) unless present
+ * in confirmed user text or accepted assumptions, annotating "threshold not specified".
+ */
+const NUMERIC_THRESHOLD_REGEX = /\b(\d+(?:\.\d+)?)\s*(ms|milliseconds?|secs?|seconds?|mins?|minutes?|px|pixels?|clicks?|taps?|items?|units?|%|kb|mb|gb)\b/gi;
+
+function validateAndCleanThresholdsAndSpecifics(tc, confirmedText = '', acceptedAssumptions = []) {
+    const confirmedNumbers = new Set();
+    const fullConfirmed = [
+        confirmedText,
+        ...acceptedAssumptions.map(a => a.text || a.assumption || '')
+    ].filter(Boolean).join('\n').toLowerCase();
+
+    let match;
+    const scanRe = new RegExp(NUMERIC_THRESHOLD_REGEX.source, 'gi');
+    while ((match = scanRe.exec(fullConfirmed)) !== null) {
+        confirmedNumbers.add(`${match[1]}:${match[2].replace(/s$/, '')}`);
+    }
+
+    let flaggedThresholdGap = false;
+    const cleanField = (str) => {
+        if (typeof str !== 'string' || !str) return str;
+        let sanitized = sanitizePlaceholderString(str);
+        sanitized = sanitized.replace(NUMERIC_THRESHOLD_REGEX, (full, num, unit) => {
+            const normUnit = unit.toLowerCase().replace(/s$/, '');
+            if (confirmedNumbers.has(`${num}:${normUnit}`) || fullConfirmed.includes(num)) {
+                return full;
+            }
+            flaggedThresholdGap = true;
+            return 'within threshold (threshold not specified)';
+        });
+        sanitized = sanitized.replace(/\bwithin\s+within threshold/gi, 'within threshold');
+        return sanitized;
+    };
+
+    const nextSteps = Array.isArray(tc.steps)
+        ? tc.steps.map(st => ({
+            ...st,
+            action: cleanField(st.action),
+            expected: cleanField(st.expected),
+            data: sanitizePlaceholderString(st.data || '')
+        }))
+        : [];
+
+    const nextExpected = cleanField(tc.expectedResult || tc.expected || '');
+    const nextTitle = cleanField(tc.title || '');
+    const nextPre = Array.isArray(tc.preconditions)
+        ? tc.preconditions.map(cleanField)
+        : cleanField(tc.preconditions || '');
+
+    // Keep only accepted assumptionIds
+    const acceptedIdsSet = new Set(acceptedAssumptions.map(a => a.id));
+    const explicitIds = Array.isArray(tc.assumptionIds)
+        ? tc.assumptionIds.filter(id => acceptedIdsSet.has(id))
+        : [];
+
+    if (explicitIds.length === 0 && acceptedAssumptions.length > 0) {
+        const tcBlob = `${nextTitle} ${nextExpected} ${nextSteps.map(s => `${s.action} ${s.expected}`).join(' ')}`.toLowerCase();
+        for (const asm of acceptedAssumptions) {
+            const kws = String(asm.text || '').toLowerCase().split(/\s+/).filter(w => w.length >= 5);
+            if (kws.filter(kw => tcBlob.includes(kw)).length >= 2) {
+                explicitIds.push(asm.id);
+            }
+        }
+    }
+
+    return {
+        ...tc,
+        title: nextTitle,
+        preconditions: nextPre,
+        steps: nextSteps,
+        expectedResult: nextExpected,
+        expected: nextExpected,
+        thresholdNotSpecified: Boolean(tc.thresholdNotSpecified || flaggedThresholdGap),
+        assumptionIds: [...new Set(explicitIds)]
+    };
+}
+
+/**
+ * Credential, invented SKU, & realistic-data validator.
+ * Rejects realistic emails, passwords, JWTs, API keys, credit cards, and fake product SKUs (P014, SKU-123).
  */
 const REALISTIC_CREDENTIAL_PATTERNS = [
     { name: 'realistic_email', regex: /\b[a-zA-Z0-9._%+-]+@(?:gmail|yahoo|outlook|hotmail|example|test|mail|corp|company)\.(?:com|org|net|io)\b/i },
@@ -485,7 +781,8 @@ const REALISTIC_CREDENTIAL_PATTERNS = [
     { name: 'hardcoded_password_literal', regex: /password\s*[:=]\s*['"](?!<[a-z0-9_]+>)[^'"]{4,}['"]/i },
     { name: 'jwt_token', regex: /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b/ },
     { name: 'credit_card_pan', regex: /\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13})\b/ },
-    { name: 'api_key', regex: /\b(?:sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{25,})\b/ }
+    { name: 'api_key', regex: /\b(?:sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{25,})\b/ },
+    { name: 'invented_sku', regex: /\b(?:P0\d{2,4}|SKU[-_]?\d+|PROD[-_]?\d+|ITEM[-_]?\d+)\b/i }
 ];
 
 function hasRealisticCredentials(value) {
@@ -517,6 +814,7 @@ function sanitizePlaceholderString(value) {
     str = str.replace(/\b(?:WrongPass999!?|InvalidPass123!?)\b/gi, '<invalid_password>');
     str = str.replace(/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b/g, '<auth_token>');
     str = str.replace(/\b(?:sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z\-_]{25,})\b/g, '<api_key>');
+    str = str.replace(/\b(?:P0\d{2,4}|SKU[-_]?\d+|PROD[-_]?\d+|ITEM[-_]?\d+)\b/gi, '<product_with_options>');
     str = str.replace(/\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/g, (match) => {
         const lower = match.toLowerCase();
         if (lower.includes('dup') || lower.includes('existing')) return '<existing_user_email>';
@@ -536,6 +834,8 @@ function inferStepDataPlaceholder(actionText = '', fallbackTestData = '') {
     if (/password/.test(a)) return '<valid_password>';
     if (/expired.*(?:token|link)|24\s*h|24\s*hour/.test(a)) return '<expired_verification_token>';
     if (/token|verification\s*link|link/.test(a)) return '<verification_token>';
+    if (/out\s*of\s*stock|sold\s*out|unavailable/.test(a)) return '<product_out_of_stock>';
+    if (/option|variant|size|color|sku|product/.test(a)) return '<product_with_options>';
     if (/name|full\s*name/.test(a)) return '<valid_full_name>';
     if (/card|cvv|payment/.test(a)) return '<mock_credit_card>';
     if (/submit|click|navigate|open|redirect|verify/.test(a)) {
@@ -587,7 +887,9 @@ function enforceTestCaseContract(tc, {
     suiteSlug = 'SUITE',
     index = 1,
     activeRequirements = [],
-    legacyKeyMap = new Map()
+    legacyKeyMap = new Map(),
+    confirmedText = '',
+    acceptedAssumptions = []
 } = {}) {
     const canonicalType = normalizeCanonicalTestType(tc);
     const prefix = CANONICAL_PREFIX_MAP[canonicalType] || 'TC_FUNC';
@@ -642,20 +944,31 @@ function enforceTestCaseContract(tc, {
 
     const { priority, severity } = derivePriorityAndSeverity({ ...tc, canonicalType }, linkedReqObjs);
 
-    const steps = normalizeAndValidateSteps(tc);
+    let steps = normalizeAndValidateSteps(tc);
     const testData = sanitizePlaceholderString(
         String(tc.testData || steps.map(s => s.data).filter(Boolean).join(', ') || '<valid_input>')
     );
     const preconditions = Array.isArray(tc.preconditions)
         ? tc.preconditions.map(p => sanitizePlaceholderString(String(p)))
         : (tc.preconditions ? [sanitizePlaceholderString(String(tc.preconditions))] : []);
-    const expectedResult = sanitizePlaceholderString(String(tc.expectedResult || tc.expected || 'System satisfies expected requirement behavior.'));
+    let expectedResult = sanitizePlaceholderString(String(tc.expectedResult || tc.expected || 'System satisfies the requirement outcome.'));
 
+    // Enforce single observable expected result (no hedges/alternatives) on both case and steps
+    if (!validateExpectedOutcome(expectedResult).valid) {
+        expectedResult = repairHedgedOutcome(expectedResult);
+    }
+    steps = steps.map(st => ({
+        ...st,
+        expected: validateExpectedOutcome(st.expected).valid ? st.expected : repairHedgedOutcome(st.expected)
+    }));
+
+    const primaryReqObj = linkedReqObjs[0] || activeRequirements.find(r => r.key === primaryReqKey) || null;
     const rawRationale = String(tc.rationale || tc.reason || '').trim();
-    const rationaleBase = rawRationale || `Verifies ${primaryReqKey} (${CANONICAL_TYPE_DISPLAY[canonicalType]}): ${String(tc.title || id).trim()}`;
+    const rationaleValid = validateRationale(rawRationale, [primaryReqKey, ...resolvedReqIds]).valid;
+    const rationaleBase = rationaleValid ? rawRationale : buildSpecificRationale(tc, primaryReqObj);
     const rationale = rationaleBase.length > 300 ? `${rationaleBase.slice(0, 297)}...` : rationaleBase;
 
-    return {
+    const baseContracted = {
         ...tc,
         id,
         key: id,
@@ -679,6 +992,8 @@ function enforceTestCaseContract(tc, {
         approved_by: null,
         version: 1
     };
+
+    return validateAndCleanThresholdsAndSpecifics(baseContracted, confirmedText, acceptedAssumptions);
 }
 
 /**
@@ -772,8 +1087,16 @@ module.exports = {
     normalizeSelectedTypes,
     filterCasesBySelectedTypes,
     parseAcceptanceCriteriaList,
+    splitRequirementClauses,
+    evaluateInputSpecificity,
     verifySourceQuoteInInput,
     compileRequirementsAndCriteria,
+    extractStructuredAssumptions,
+    validateRationale,
+    buildSpecificRationale,
+    validateExpectedOutcome,
+    repairHedgedOutcome,
+    validateAndCleanThresholdsAndSpecifics,
     derivePriorityAndSeverity,
     hasRealisticCredentials,
     sanitizePlaceholderString,

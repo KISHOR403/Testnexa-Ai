@@ -21,6 +21,9 @@ const {
     normalizeSelectedTypes,
     filterCasesBySelectedTypes,
     compileRequirementsAndCriteria,
+    extractStructuredAssumptions,
+    validateRationale,
+    validateExpectedOutcome,
     enforceTestCaseContract,
     evaluateCoverageAndDepth
 } = require('./generationContract.service');
@@ -60,17 +63,41 @@ class TwoStepOrchestrator {
             const allowedTypes = normalizeSelectedTypes(config.selectedCategories, config.testFocus || 'mixed');
             const suiteSlug = deriveSuiteSlug(config.title || requirement.split(/[.!?\n]/)[0], 'SUITE');
 
+            const clarificationEntries = (config.clarificationAnswers && typeof config.clarificationAnswers === 'object')
+                ? Object.entries(config.clarificationAnswers)
+                    .filter(([, ans]) => String(ans || '').trim().length > 0)
+                    .map(([q, ans]) => `${q}: ${String(ans).trim()}`)
+                : [];
+            const effectiveAdditionalContext = [
+                config.additionalContext ? String(config.additionalContext).trim() : '',
+                clarificationEntries.length > 0 ? `Confirmed Clarifications:\n${clarificationEntries.join('\n')}` : ''
+            ].filter(Boolean).join('\n\n');
+
+            // Resolve only explicitly accepted assumptions
+            const candidateAssumptions = Array.isArray(config.assumptions) && config.assumptions.length > 0
+                ? config.assumptions
+                : extractStructuredAssumptions({
+                    requirement,
+                    acceptanceCriteria: config.acceptanceCriteria || '',
+                    additionalContext: effectiveAdditionalContext
+                });
+            const acceptedAssumptionIdSet = new Set(Array.isArray(config.acceptedAssumptionIds) ? config.acceptedAssumptionIds.map(String) : []);
+            const acceptedAssumptions = candidateAssumptions.filter(a => acceptedAssumptionIdSet.has(String(a.id)));
+
             const fullRequirementText = [
                 requirement.trim(),
                 config.acceptanceCriteria ? `\n\nAcceptance Criteria:\n${String(config.acceptanceCriteria).trim()}` : '',
-                config.additionalContext ? `\n\nAdditional Context:\n${String(config.additionalContext).trim()}` : ''
+                effectiveAdditionalContext ? `\n\nAdditional Context:\n${effectiveAdditionalContext}` : '',
+                acceptedAssumptions.length > 0
+                    ? `\n\nAccepted Assumptions (ONLY use these):\n${acceptedAssumptions.map(a => `- [${a.id}] ${a.text}`).join('\n')}`
+                    : ''
             ].join('');
 
             // Preliminary requirement + criteria compilation for analyzing stage telemetry
             const preCompiled = compileRequirementsAndCriteria({
                 requirement,
                 acceptanceCriteria: config.acceptanceCriteria || '',
-                additionalContext: config.additionalContext || '',
+                additionalContext: effectiveAdditionalContext,
                 aiRequirements: config.analyzedRequirements || [],
                 suiteSlug,
                 acceptedInferredIds: config.acceptedInferredIds || []
@@ -100,7 +127,8 @@ class TwoStepOrchestrator {
                 depthConfig,
                 allowedTypes,
                 suiteSlug,
-                precompiledRequirements: preCompiled.activeRequirements
+                precompiledRequirements: preCompiled.activeRequirements,
+                acceptedAssumptions
             });
 
             const adaptedPrompt = personaPromptAdapter.adaptPrompt(combinedPrompt, persona);
@@ -179,13 +207,46 @@ class TwoStepOrchestrator {
             let rawPool = collectPool(combinedResult);
             let { kept: filteredPool, droppedCount, droppedByType } = filterCasesBySelectedTypes(rawPool, allowedTypes);
 
+            // Targeted quality rewrite pass if rationales are boilerplate or expected outcomes are hedged
+            const needsQualityRewrite = filteredPool.filter((rc) => {
+                const ratBad = !validateRationale(rc.rationale || rc.reason || '', [rc.requirementId || rc.reqId]).valid;
+                const expBad = !validateExpectedOutcome(rc.expectedResult || rc.expected || '').valid ||
+                    (Array.isArray(rc.steps) && rc.steps.some(st => typeof st === 'object' && !validateExpectedOutcome(st.expected || '').valid));
+                return ratBad || expBad;
+            });
+            if (needsQualityRewrite.length > 0 && needsQualityRewrite.length <= filteredPool.length && !config.skipQualityRepair) {
+                try {
+                    checkAborted();
+                    const qPrompt = this.buildQualityRewritePrompt(needsQualityRewrite.slice(0, 16), compiledReqs.activeRequirements);
+                    const qRes = await callAI(qPrompt, { temperature: 0.15, maxTokens: 8192, signal: config.signal });
+                    const parsedQ = this.parseAIResponse(qRes);
+                    const rewrites = Array.isArray(parsedQ?.rewrites) ? parsedQ.rewrites : [];
+                    if (rewrites.length > 0) {
+                        const rewriteMap = new Map(rewrites.map(rw => [String(rw.id || ''), rw]));
+                        filteredPool = filteredPool.map(rc => {
+                            const rw = rewriteMap.get(String(rc.id || ''));
+                            if (!rw) return rc;
+                            return {
+                                ...rc,
+                                rationale: rw.rationale || rc.rationale,
+                                expectedResult: rw.expectedResult || rc.expectedResult,
+                                steps: Array.isArray(rw.steps) && rw.steps.length > 0 ? rw.steps : rc.steps
+                            };
+                        });
+                    }
+                } catch (qErr) {
+                    if (qErr.name === 'AbortError' || config.signal?.aborted) throw qErr;
+                    logger.warn('Quality rewrite pass notice', { message: qErr.message });
+                }
+            }
+
             await emitStage('edge_cases', {
                 rawGenerated: rawPool.length,
                 keptAfterTypeFilter: filteredPool.length,
                 droppedCount
             });
 
-            // Enforce contract (canonical req IDs, priority/severity, step data placeholders, rationale)
+            // Enforce contract (canonical req IDs, priority/severity, step data placeholders, rationale, expected, thresholds)
             const typeCounters = {};
             const normalizePool = (pool) => {
                 const seenIds = new Set();
@@ -197,7 +258,9 @@ class TwoStepOrchestrator {
                         suiteSlug: finalSlug,
                         index: typeCounters[cType],
                         activeRequirements: compiledReqs.activeRequirements,
-                        legacyKeyMap: compiledReqs.legacyKeyMap
+                        legacyKeyMap: compiledReqs.legacyKeyMap,
+                        confirmedText: [requirement, config.acceptanceCriteria, effectiveAdditionalContext].filter(Boolean).join('\n'),
+                        acceptedAssumptions
                     });
                     if (!seenIds.has(contracted.id)) {
                         seenIds.add(contracted.id);
@@ -260,7 +323,9 @@ class TwoStepOrchestrator {
                             suiteSlug: finalSlug,
                             index: typeCounters[cType],
                             activeRequirements: compiledReqs.activeRequirements,
-                            legacyKeyMap: compiledReqs.legacyKeyMap
+                            legacyKeyMap: compiledReqs.legacyKeyMap,
+                            confirmedText: [requirement, config.acceptanceCriteria, effectiveAdditionalContext].filter(Boolean).join('\n'),
+                            acceptedAssumptions
                         });
                         if (!existingIds.has(contracted.id)) {
                             existingIds.add(contracted.id);
@@ -319,7 +384,9 @@ class TwoStepOrchestrator {
                             suiteSlug: finalSlug,
                             index: typeCounters[cType],
                             activeRequirements: compiledReqs.activeRequirements,
-                            legacyKeyMap: compiledReqs.legacyKeyMap
+                            legacyKeyMap: compiledReqs.legacyKeyMap,
+                            confirmedText: [requirement, config.acceptanceCriteria, effectiveAdditionalContext].filter(Boolean).join('\n'),
+                            acceptedAssumptions
                         });
                         if (!existingIds.has(contracted.id)) {
                             existingIds.add(contracted.id);
@@ -378,6 +445,8 @@ class TwoStepOrchestrator {
             processed.requirements = compiledReqs.activeRequirements;
             processed.inferredProposals = compiledReqs.inferredProposals;
             processed.acceptedInferredIds = compiledReqs.acceptedInferred.map(r => r.inferredId || r.key);
+            processed.structuredAssumptions = acceptedAssumptions;
+            processed.acceptedAssumptionIds = acceptedAssumptions.map(a => a.id);
             processed.coverageReport = evalResult.coverageReport;
             processed.depthReport = {
                 ...evalResult.depthReport,
@@ -418,6 +487,7 @@ class TwoStepOrchestrator {
             : CANONICAL_TEST_TYPES;
         const suiteSlug = config.suiteSlug || 'SUITE';
         const precompiledRequirements = Array.isArray(config.precompiledRequirements) ? config.precompiledRequirements : [];
+        const acceptedAssumptions = Array.isArray(config.acceptedAssumptions) ? config.acceptedAssumptions : [];
 
         const typeToArrayKey = {
             functional: 'functional',
@@ -468,15 +538,18 @@ STRICT TEST CASE SCHEMA — Every test case object MUST contain these fields:
     - "action": imperative verb
     - "expected": verifiable assertion
     - "data": placeholder token only (e.g. "<valid_email>", "<valid_password>", "<unique_test_user_email>") — NEVER realistic credentials
-- "expectedResult": string (final pass/fail verdict)
+- "expectedResult": string (ONE single concrete, observable outcome; NEVER use "or", "or similar", "(if enabled)", "approximately", or "etc.")
 - "requirementId": string (canonical key in format "REQ_${suiteSlug}_001", matching the requirements list)
-- "rationale": string (<= 300 chars explaining why this test exists and which requirement(s) it verifies)
+- "rationale": string (<= 300 chars; MUST name the requirement clause and the exact failure it catches, e.g. "Catches add-to-cart failing when a required option is not selected." NEVER repeat just "Verifies REQ_... specification.")
+- "assumptionIds": string[] (ONLY IDs from Accepted Assumptions if used, else [])
 
 ABSOLUTE CONSTRAINTS ON FIELD VALUES:
 - "id": Prefix MUST strictly match the category: "TC_FUNC_" for Functional, "TC_NEG_" for Negative, "TC_EDGE_" for Edge Case, "TC_SEC_" for Security, "TC_API_" for API, "TC_NF_" for Non-Functional.
 - DO NOT generate any test cases in forbidden arrays (${forbiddenArrayKeys.join(', ') || 'none'}). Leave forbidden arrays empty [].
-- NEVER write realistic emails (e.g. user@example.com, alice@gmail.com), realistic passwords (e.g. 'SecurePass123!'), or realistic credit cards. ALWAYS use placeholders: "<valid_email>", "<valid_password>", "<invalid_password>", "<unique_test_user_email>", "<expired_token>", "<mock_credit_card>".
-- Extract requirements ONLY from facts explicitly stated in the user's requirement/criteria (with verbatim "source_quote"). Do NOT invent unstated compliance/GDPR rules as extracted facts; mark unstated proposals as "source": "inferred" with "source_quote": "".
+- NEVER write realistic emails, passwords, credit cards, OR invented product SKUs/IDs (e.g. P014, P017, SKU-123). ALWAYS use placeholders: "<product_with_options>", "<product_out_of_stock>", "<valid_email>", "<valid_password>", "<invalid_password>", "<unique_test_user_email>", "<expired_token>", "<mock_credit_card>".
+- NEVER invent numeric thresholds (e.g. "500 ms", "5 clicks", "2 seconds", "375 px", stock numbers) unless explicitly stated in the Requirement or Accepted Assumptions; otherwise write the step without a fabricated number and note "threshold not specified".
+- Only rely on confirmed requirements${acceptedAssumptions.length > 0 ? ` and these accepted assumptions (${acceptedAssumptions.map(a => `${a.id}: ${a.text}`).join('; ')})` : '; do NOT invent unconfirmed business rules'}.
+- Extract requirements into 3-8 atomic testable requirements ONLY from facts explicitly stated in the user's requirement/criteria (with verbatim "source_quote"). Do NOT invent unstated compliance/GDPR rules as extracted facts; mark unstated proposals as "source": "inferred" with "source_quote": "".
 
 Return ONLY valid JSON with this structure:
 {
@@ -519,6 +592,37 @@ CRITICAL RULES:
 3. Every step MUST include "data" using placeholders only.
 4. Every test case MUST include "rationale" (<= 300 chars).
 5. IMPORTANT: Return ONLY valid JSON. START with '{' and END with '}'. DO NOT use markdown code blocks.`;
+    }
+
+    buildQualityRewritePrompt(cases = [], activeRequirements = []) {
+        const reqMap = Object.fromEntries(activeRequirements.map(r => [r.key, r.description || r.title]));
+        const items = cases.map(c => ({
+            id: c.id,
+            title: c.title,
+            requirementId: c.requirementId,
+            requirementText: reqMap[c.requirementId] || '',
+            rationale: c.rationale || '',
+            expectedResult: c.expectedResult || '',
+            steps: Array.isArray(c.steps) ? c.steps : []
+        }));
+        return `Rewrite ONLY the invalid "rationale", "expectedResult", and hedged "steps[].expected" entries below so they satisfy strict QA rules:
+1. "rationale" (<= 300 chars): MUST name both the requirement clause and the exact failure the test catches (for example "Catches add-to-cart failing when a required option is not selected."). NEVER write "Verifies REQ_... specification."
+2. "expectedResult" and every "steps[].expected": MUST state ONE concrete, observable outcome. NEVER use "or", "or similar", "(if enabled)", "approximately", or "etc.".
+
+Input Cases:
+${JSON.stringify(items, null, 2)}
+
+Return ONLY valid JSON:
+{
+  "rewrites": [
+    {
+      "id": "TC_...",
+      "rationale": "...",
+      "expectedResult": "...",
+      "steps": [{"action": "...", "expected": "...", "data": "..."}]
+    }
+  ]
+}`;
     }
 
     buildRepairPrompt({ requirement, uncoveredRequirements = [], allowedTypes = [], targetAddCount = 4, existingTitles = [], suiteSlug = 'SUITE' }) {
@@ -609,6 +713,7 @@ Extract and return ONLY valid JSON with this exact structure:
 }
 
 Rules:
+- Decompose compound requirements into 3 to 8 atomic testable statements whenever the input contains multiple rules or behaviors.
 - "extracted_requirements" MUST contain ONLY facts explicitly stated in the requirement text with an exact "source_quote" from the text.
 - Any compliance, regulatory (e.g. GDPR), or implicit behavior NOT written by the user MUST go in "inferred_requirements" with "source": "inferred" and "source_quote": "" — NEVER present inferred items as extracted facts.
 - If information is unclear, add to "ambiguities"
@@ -1336,7 +1441,7 @@ CRITICAL FORMATTING INSTRUCTIONS for INDUSTRY STANDARD OUTPUT:
                 ],
                 expectedResult: reqObj.description,
                 requirementId: reqObj.key,
-                rationale: `Verifies ${reqObj.key} (${labels[cType]}): ${variantDesc}`.slice(0, 300)
+                rationale: `Catches ${variantDesc.toLowerCase()} failure on "${reqObj.title.slice(0, 60)}" violating ${reqObj.key}`.slice(0, 300)
             });
         };
 

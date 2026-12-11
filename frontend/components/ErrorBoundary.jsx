@@ -34,19 +34,19 @@ class ErrorBoundary extends React.Component {
                     justifyContent: 'center',
                     padding: '2.5rem 1.5rem',
                     textAlign: 'center',
-                    background: '#080909',
-                    color: '#F2F3F3'
+                    background: '#000000',
+                    color: '#FFFFFF'
                 }}>
                     <div style={{
                         width: '56px',
                         height: '56px',
                         borderRadius: '12px',
-                        background: 'rgba(224, 108, 117, 0.12)',
-                        border: '1px solid rgba(224, 108, 117, 0.28)',
+                        background: '#111111',
+                        border: '1px solid rgba(255, 255, 255, 0.22)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#E06C75',
+                        color: '#FFFFFF',
                         marginBottom: '1.25rem'
                     }}>
                         <AlertTriangle size={28} />
@@ -55,7 +55,7 @@ class ErrorBoundary extends React.Component {
                     <h2 style={{
                         fontSize: '1.25rem',
                         fontWeight: '600',
-                        color: '#F2F3F3',
+                        color: '#FFFFFF',
                         margin: '0 0 0.5rem 0'
                     }}>
                         Something went wrong displaying this view
@@ -63,7 +63,7 @@ class ErrorBoundary extends React.Component {
 
                     <p style={{
                         fontSize: '0.85rem',
-                        color: '#A0A5A5',
+                        color: 'rgba(255, 255, 255, 0.72)',
                         maxWidth: '480px',
                         lineHeight: 1.5,
                         margin: '0 0 1.5rem 0'
@@ -81,9 +81,9 @@ class ErrorBoundary extends React.Component {
                                 gap: '6px',
                                 padding: '0.65rem 1.15rem',
                                 borderRadius: '6px',
-                                background: '#8BAF9A',
-                                color: '#080909',
-                                border: '1px solid #8BAF9A',
+                                background: '#FFFFFF',
+                                color: '#000000',
+                                border: '1px solid #FFFFFF',
                                 fontWeight: '600',
                                 fontSize: '0.82rem',
                                 cursor: 'pointer'
