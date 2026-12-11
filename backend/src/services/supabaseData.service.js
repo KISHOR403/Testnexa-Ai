@@ -595,6 +595,7 @@ class SupabaseDataService {
         const suiteId = 'sess_' + crypto.randomBytes(8).toString('hex');
         const sessionRow = {
             id: suiteId,
+            workspace_id: workspaceId || null,
             ...sessionPayload,
             created_at: nowUtc,
             updated_at: nowUtc
@@ -991,7 +992,6 @@ class SupabaseDataService {
     }
 
     async getSharedSession(sessionId, shareToken, userId) {
-        if (!this.isAvailable) throw new Error('Supabase client is not available');
         if (!sessionId) {
             return { error: 'INVALID_ID', status: 400, message: 'Invalid session ID' };
         }
@@ -2083,6 +2083,7 @@ class SupabaseDataService {
             _id: row.id,
             id: row.id,
             userId: row.user_id,
+            workspaceId: row.workspace_id || row.workspaceId || null,
             title: row.title,
             status: resolvedStatus,
             totalCases: summary.total || 0,
@@ -3014,6 +3015,8 @@ class SupabaseDataService {
             lastDurationMs: row.duration_ms || row.durationMs || 0,
             executedBy: row.executed_by || row.executedBy || null,
             executorType: row.executor_type || row.executorType || 'manual',
+            caseVersion: row.case_version || row.caseVersion || row.case_snapshot?.version || 1,
+            caseSnapshot: row.case_snapshot || row.caseSnapshot || null,
             executedAt: row.executed_at || row.executedAt || row.created_at || row.createdAt,
             createdAt: row.created_at || row.createdAt
         };
@@ -3311,8 +3314,22 @@ class SupabaseDataService {
                 lastConfiguredAt: hasAutomation ? now : null
             };
 
+            const clonedPreconditions = JSON.parse(JSON.stringify(
+                Array.isArray(c.preconditions) ? c.preconditions : (c.preconditions ? [c.preconditions] : [])
+            ));
+            const clonedTestDataStructured = JSON.parse(JSON.stringify(
+                Array.isArray(c.testDataStructured) ? c.testDataStructured : (Array.isArray(c.test_data) ? c.test_data : [])
+            ));
+            const clonedReqIds = JSON.parse(JSON.stringify(Array.isArray(c.requirement_ids) ? c.requirement_ids : []));
+            const clonedReqRefs = JSON.parse(JSON.stringify(
+                Array.isArray(c.requirementReferences) ? c.requirementReferences : (Array.isArray(c.requirement_references) ? c.requirement_references : [])
+            ));
+            const clonedTags = JSON.parse(JSON.stringify(Array.isArray(c.tags) ? c.tags : []));
+            const frozenExpected = c.overallExpectedResult || c.expectedResult || c.expected || '';
+
             const caseSnapshot = {
                 id: caseId,
+                version: Number(c.version || 1),
                 title: c.title || 'Untitled Test Case',
                 description: c.description || '',
                 testScenario: c.testScenario || c.scenario || '',
@@ -3321,14 +3338,16 @@ class SupabaseDataService {
                 testingMethod: c.testingMethod || c.testing_method || (String(c.type || '').toLowerCase() === 'api' ? 'api' : 'manual'),
                 priority: c.priority || 'Medium',
                 severity: c.severity || 'Major',
-                preconditions: Array.isArray(c.preconditions) ? c.preconditions : (c.preconditions ? [c.preconditions] : []),
+                preconditions: clonedPreconditions,
                 testData: c.testData || '',
-                testDataStructured: Array.isArray(c.testDataStructured) ? c.testDataStructured : (Array.isArray(c.test_data) ? c.test_data : []),
+                testDataStructured: clonedTestDataStructured,
                 steps: Array.isArray(c.steps) ? JSON.parse(JSON.stringify(c.steps)) : [],
-                expectedResult: c.expectedResult || c.overallExpectedResult || c.expected || '',
+                expectedResult: frozenExpected,
+                overallExpectedResult: frozenExpected,
+                tags: clonedTags,
                 requirementId: c.requirementId || c.reqId || 'Unlinked',
-                requirement_ids: Array.isArray(c.requirement_ids) ? c.requirement_ids : [],
-                requirementReferences: Array.isArray(c.requirementReferences) ? c.requirementReferences : [],
+                requirement_ids: clonedReqIds,
+                requirementReferences: clonedReqRefs,
                 completenessStatus: c.completenessStatus || c.completeness_status || 'Complete',
                 approval_status: c.approval_status || 'pending',
                 rationale: c.rationale || '',
@@ -4121,11 +4140,14 @@ class SupabaseDataService {
         const now = new Date().toISOString();
         const execId = 'te_' + crypto.randomBytes(8).toString('hex');
 
+        const snapshotCopy = JSON.parse(JSON.stringify(runCase.caseSnapshot || {}));
         const executionRecord = {
             id: execId,
             run_id: runId,
             run_case_id: runCaseId,
             test_case_id: runCase.testCaseId || runCase.test_case_id,
+            case_version: Number(snapshotCopy.version || 1),
+            case_snapshot: snapshotCopy,
             attempt_number: nextAttemptNumber,
             status: cleanStatus,
             actual_result: actualResult,
@@ -4145,7 +4167,13 @@ class SupabaseDataService {
         // 1. Insert immutable execution record
         if (this.isAvailable && this.executionTablesAvailable !== false) {
             try {
-                await supabase.from('test_executions').insert(executionRecord);
+                const { error: execErr } = await supabase.from('test_executions').insert(executionRecord);
+                if (execErr && String(execErr.message || '').includes('case_snapshot')) {
+                    const legacyExecRecord = { ...executionRecord };
+                    delete legacyExecRecord.case_version;
+                    delete legacyExecRecord.case_snapshot;
+                    await supabase.from('test_executions').insert(legacyExecRecord);
+                }
             } catch (err) {}
         }
         this.inMemoryTestExecutions.set(execId, executionRecord);

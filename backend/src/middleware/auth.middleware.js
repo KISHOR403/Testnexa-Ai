@@ -192,19 +192,30 @@ exports.optionalProtect = async (req, res, next) => {
                 return next();
             }
             if (supabaseService.isAvailable && decoded.id) {
-                const sbUser = await supabaseService.findUserById(decoded.id);
-                if (sbUser) {
-                    req.user = {
-                        _id: sbUser.id,
-                        id: sbUser.id,
-                        name: sbUser.name,
-                        displayName: sbUser.display_name || sbUser.name,
-                        email: sbUser.email,
-                        avatar: sbUser.avatar,
-                        provider: sbUser.provider,
-                        totalTestsGenerated: sbUser.total_tests_generated || 0
-                    };
-                }
+                try {
+                    const sbUser = await supabaseService.findUserById(decoded.id);
+                    if (sbUser) {
+                        req.user = {
+                            _id: sbUser.id,
+                            id: sbUser.id,
+                            name: sbUser.name,
+                            displayName: sbUser.display_name || sbUser.name,
+                            email: sbUser.email,
+                            avatar: sbUser.avatar,
+                            provider: sbUser.provider,
+                            role: sbUser.role || decoded.role || 'user',
+                            totalTestsGenerated: sbUser.total_tests_generated || 0
+                        };
+                    }
+                } catch (_) {}
+            }
+            if (!req.user && decoded.id) {
+                req.user = {
+                    _id: decoded.id,
+                    id: decoded.id,
+                    email: decoded.email || `${decoded.id}@testnexa.ai`,
+                    role: decoded.role || 'user'
+                };
             }
         } catch (e) {
             // Silently ignore

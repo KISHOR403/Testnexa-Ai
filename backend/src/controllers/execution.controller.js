@@ -581,15 +581,50 @@ exports.getCaseHistory = async (req, res) => {
 
 /**
  * GET full chronological execution history across all runs for a test case ID
+ * Enforces strict workspace isolation so users only view attempts from authorized workspaces.
  * GET /api/v1/runs/cases/:caseId/history
  */
 exports.getTestCaseHistoricalAttempts = async (req, res) => {
     try {
         const { caseId } = req.params;
+        const userId = req.user._id || req.user.id;
         const executions = await supabaseService.getTestCaseAllExecutions(caseId);
+
+        const authorizedExecutions = [];
+        let sawForeignExecution = false;
+        const runWorkspaceCache = new Map();
+
+        for (const exec of executions) {
+            const runId = exec.runId || exec.run_id;
+            if (!runId) continue;
+            let allowed = runWorkspaceCache.get(runId);
+            if (allowed === undefined) {
+                const run = await supabaseService.getTestRunById(runId).catch(() => null);
+                if (run && run.workspaceId) {
+                    allowed = await supabaseService.verifyUserWorkspaceAccess(run.workspaceId, userId);
+                } else {
+                    allowed = false;
+                }
+                runWorkspaceCache.set(runId, allowed);
+            }
+            if (allowed) {
+                authorizedExecutions.push(exec);
+            } else {
+                sawForeignExecution = true;
+            }
+        }
+
+        if (authorizedExecutions.length === 0 && sawForeignExecution) {
+            return res.status(403).json({
+                success: false,
+                code: 'FORBIDDEN',
+                message: 'You do not have access to execution history for this test case.'
+            });
+        }
+
         res.json({
             success: true,
-            data: executions
+            data: authorizedExecutions
         });
     } catch (err) {
         logger.error('Error fetching test case historical attempts:', err);

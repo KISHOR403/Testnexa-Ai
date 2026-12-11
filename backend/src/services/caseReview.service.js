@@ -12,7 +12,9 @@ const {
     stripControlChars,
     containsHtml,
     detectCredentialWarnings,
+    sanitizeLogData,
     caseEditSchema,
+    casePatchSchema,
     caseCreateSchema
 } = require('../utils/caseReview.validation');
 const { unwrapSuiteData, SUITE_CASE_KEYS } = require('../utils/testCaseManagement.validation');
@@ -101,11 +103,30 @@ class CaseReviewService {
 
     initMemoryStores() {
         if (!supabaseService.inMemoryTestCases) supabaseService.inMemoryTestCases = new Map();
+        if (!supabaseService.inMemoryTestCasesBySuite) supabaseService.inMemoryTestCasesBySuite = new Map();
         if (!supabaseService.inMemoryCaseVersions) supabaseService.inMemoryCaseVersions = new Map();
         if (!supabaseService.inMemoryRequirements) supabaseService.inMemoryRequirements = new Map();
         if (!supabaseService.inMemoryRequirementTestCases) supabaseService.inMemoryRequirementTestCases = new Map();
         if (!supabaseService.inMemoryRequirementAliases) supabaseService.inMemoryRequirementAliases = new Map();
         if (!supabaseService.inMemoryApprovalBatches) supabaseService.inMemoryApprovalBatches = new Map();
+    }
+
+    _storeCaseInMemory(caseObj, { previousCaseId = null } = {}) {
+        this.initMemoryStores();
+        if (!caseObj || !caseObj.id) return;
+        if (previousCaseId && previousCaseId !== caseObj.id) {
+            const existingGlobal = supabaseService.inMemoryTestCases.get(previousCaseId);
+            if (existingGlobal && String(existingGlobal.suite_id) === String(caseObj.suite_id)) {
+                supabaseService.inMemoryTestCases.delete(previousCaseId);
+            }
+            if (caseObj.suite_id) {
+                supabaseService.inMemoryTestCasesBySuite.delete(`${caseObj.suite_id}:${previousCaseId}`);
+            }
+        }
+        supabaseService.inMemoryTestCases.set(caseObj.id, caseObj);
+        if (caseObj.suite_id) {
+            supabaseService.inMemoryTestCasesBySuite.set(`${caseObj.suite_id}:${caseObj.id}`, caseObj);
+        }
     }
 
     /**
@@ -158,15 +179,60 @@ class CaseReviewService {
     /**
      * Fetch a single test case with its requirement links and suite metadata
      */
-    async getCaseWithDetails(caseId, userId) {
+    async getCaseWithDetails(caseId, userId, suiteId = null) {
         this.initMemoryStores();
-        let tc = supabaseService.inMemoryTestCases.get(caseId);
+        const uid = userId && typeof userId === 'object' ? (userId._id || userId.id) : userId;
+        let tc = null;
+        let suite = null;
+
+        if (suiteId) {
+            tc = supabaseService.inMemoryTestCasesBySuite.get(`${suiteId}:${caseId}`) || null;
+            if (!tc) {
+                const direct = supabaseService.inMemoryTestCases.get(caseId);
+                if (direct && String(direct.suite_id) === String(suiteId)) {
+                    tc = direct;
+                }
+            }
+        } else {
+            const suiteMatches = Array.from(supabaseService.inMemoryTestCasesBySuite.values())
+                .filter(c => String(c.id) === String(caseId) || String(c.key) === String(caseId));
+            const direct = supabaseService.inMemoryTestCases.get(caseId);
+            if (direct && !suiteMatches.some(c => String(c.suite_id) === String(direct.suite_id))) {
+                suiteMatches.unshift(direct);
+            }
+
+            if (suiteMatches.length === 1) {
+                tc = suiteMatches[0];
+            } else if (suiteMatches.length > 1 && uid) {
+                for (const candidate of suiteMatches) {
+                    const access = await this.resolveSuiteAccess(candidate.suite_id, uid);
+                    if (!access.error) {
+                        tc = candidate;
+                        break;
+                    }
+                }
+                if (!tc) tc = suiteMatches[0];
+            } else if (suiteMatches.length > 0) {
+                tc = suiteMatches[0];
+            }
+        }
 
         // Fallback: search in workspace_sessions suite_data
-        let suite = null;
         if (!tc) {
-            const sessionsRes = await supabaseService.listSessions({ page: 1, limit: 100, status: 'all' });
-            for (const s of (sessionsRes.sessions || [])) {
+            const sessionsRes = await supabaseService.listSessions({
+                page: 1,
+                limit: 100,
+                status: 'all'
+            });
+            const candidateSessions = sessionsRes.sessions || [];
+            const orderedSessions = uid && !suiteId
+                ? [
+                    ...candidateSessions.filter(s => String(s.userId || s.user_id) === String(uid)),
+                    ...candidateSessions.filter(s => String(s.userId || s.user_id) !== String(uid))
+                ]
+                : candidateSessions;
+            for (const s of orderedSessions) {
+                if (suiteId && String(s.id || s._id) !== String(suiteId)) continue;
                 const sdata = unwrapSuiteData(s);
                 for (const cat of SUITE_CASE_KEYS) {
                     const arr = Array.isArray(sdata[cat]) ? sdata[cat] : [];
@@ -176,16 +242,25 @@ class CaseReviewService {
                         tc = {
                             id: found.id || found.testCaseId,
                             suite_id: String(s.id || s._id),
+                            workspace_id: s.workspaceId || s.workspace_id || null,
                             user_id: s.userId || s.user_id,
+                            created_by: found.created_by || found.createdBy || s.userId || s.user_id,
                             key: found.id || found.testCaseId,
                             title: found.title || found.testScenario || found.scenario,
+                            description: found.description || found.testDescription || '',
                             type: found.type || 'Functional',
+                            testingMethod: found.testingMethod || found.testing_method || 'manual',
+                            testing_method: found.testingMethod || found.testing_method || 'manual',
                             priority: found.priority || 'Medium',
                             severity: found.severity || 'Major',
                             preconditions: found.preconditions || [],
                             steps: found.steps || [],
-                            expected: found.expectedResult || found.expected || '',
+                            testData: found.testData || '',
+                            testDataStructured: found.testDataStructured || found.test_data || [],
+                            expected: found.expectedResult || found.overallExpectedResult || found.expected || '',
+                            expectedResult: found.expectedResult || found.overallExpectedResult || found.expected || '',
                             tags: found.tags || [],
+                            rationale: found.rationale || '',
                             approval_status: found.approval_status || (found.is_approved ? 'approved' : 'pending'),
                             approved_by: found.approved_by || null,
                             approved_at: found.approved_at || null,
@@ -193,14 +268,18 @@ class CaseReviewService {
                             rejected_reason: found.rejected_reason || null,
                             requirementId: found.requirementId || found.reqId || found.requirementRef || null,
                             requirement_ids: found.requirement_ids || (found.requirementId ? [found.requirementId] : []),
+                            requirementReferences: found.requirementReferences || found.requirement_references || [],
+                            completenessStatus: found.completenessStatus || found.completeness_status || 'Complete',
+                            missingFields: found.missingFields || found.missing_fields || [],
+                            completenessIndicators: found.completenessIndicators || [],
                             version: found.version || 1,
                             content_hash: computeContentHash(found),
                             source: found.source || 'generated',
                             stale_reason: found.stale_reason || null,
-                            created_at: found.createdAt || new Date().toISOString(),
-                            updated_at: found.updatedAt || new Date().toISOString()
+                            created_at: found.createdAt || found.created_at || new Date().toISOString(),
+                            updated_at: found.updatedAt || found.updated_at || new Date().toISOString()
                         };
-                        supabaseService.inMemoryTestCases.set(tc.id, tc);
+                        this._storeCaseInMemory(tc);
                         break;
                     }
                 }
@@ -211,64 +290,109 @@ class CaseReviewService {
         if (!tc) return null;
 
         if (!suite) {
-            suite = await supabaseService.getSession(tc.suite_id, userId);
+            suite = await supabaseService.getSession(tc.suite_id, uid);
         }
 
-        // Gather requirement IDs
+        // Gather requirement IDs scoped strictly to this test case + suite
         const reqLinks = Array.from(supabaseService.inMemoryRequirementTestCases.values())
-            .filter(rtc => rtc.case_id === tc.id);
+            .filter(rtc => rtc.case_id === tc.id && (!rtc.suite_id || String(rtc.suite_id) === String(tc.suite_id)));
         const requirementIds = reqLinks.map(l => {
             const r = supabaseService.inMemoryRequirements.get(l.requirement_id);
             return r ? r.key : l.requirement_id;
         });
 
         // Add legacy requirementId from case if not populated
-        if (requirementIds.length === 0 && tc.requirementId) {
+        if (requirementIds.length === 0 && tc.requirementId && String(tc.requirementId).toLowerCase() !== 'unlinked') {
             requirementIds.push(tc.requirementId);
         }
 
         return {
             ...tc,
-            requirement_ids: requirementIds
+            requirement_ids: [...new Set(requirementIds.filter(r => r && String(r).toLowerCase() !== 'unlinked'))]
         };
     }
 
     /**
-     * Synchronize a modified test case back into workspace_sessions.suite_data
+     * Synchronize a modified test case back into workspace_sessions.suite_data without duplication
      */
-    async syncCaseToSession(suiteId, updatedCase) {
+    async syncCaseToSession(suiteId, updatedCase, { previousCaseId = null, throwOnError = false } = {}) {
         try {
             const session = await supabaseService.getSession(suiteId);
-            if (!session) return;
-            const sdata = unwrapSuiteData(session);
+            if (!session) {
+                if (throwOnError) throw new Error(`Session ${suiteId} not found during case sync`);
+                return null;
+            }
+            const sdata = JSON.parse(JSON.stringify(unwrapSuiteData(session) || {}));
             let modified = false;
 
             const cleanCase = { ...updatedCase };
             delete cleanCase.suite;
+            const lookupId = String(previousCaseId || cleanCase.id);
+            const targetCatKey = CANONICAL_TYPE_TO_SUITE_KEY[cleanCase.canonicalType] || null;
+            let matchedBase = {};
+            let currentCatKey = null;
 
             for (const cat of SUITE_CASE_KEYS) {
                 if (Array.isArray(sdata[cat])) {
-                    const idx = sdata[cat].findIndex(c => String(c.id || c.testCaseId) === String(cleanCase.id));
-                    if (idx !== -1) {
-                        sdata[cat][idx] = {
-                            ...sdata[cat][idx],
-                            ...cleanCase,
-                            expectedResult: cleanCase.expected || cleanCase.expectedResult
-                        };
-                        modified = true;
-                        break;
-                    }
+                    const filtered = [];
+                    sdata[cat].forEach(c => {
+                        const cid = String(c.id || c.testCaseId || '');
+                        if (cid === lookupId || cid === String(cleanCase.id)) {
+                            if (!modified) {
+                                matchedBase = { ...c };
+                                currentCatKey = cat;
+                                modified = true;
+                            }
+                            if (!targetCatKey || targetCatKey === cat) {
+                                filtered.push({
+                                    ...matchedBase,
+                                    ...cleanCase,
+                                    testCaseId: cleanCase.id,
+                                    expected: cleanCase.expected || cleanCase.expectedResult || '',
+                                    expectedResult: cleanCase.expectedResult || cleanCase.expected || '',
+                                    overallExpectedResult: cleanCase.overallExpectedResult || cleanCase.expectedResult || cleanCase.expected || '',
+                                    updatedAt: cleanCase.updated_at || cleanCase.updatedAt,
+                                    createdAt: cleanCase.created_at || cleanCase.createdAt || matchedBase.createdAt
+                                });
+                            }
+                        } else {
+                            filtered.push(c);
+                        }
+                    });
+                    sdata[cat] = filtered;
                 }
             }
 
+            if (modified && targetCatKey && targetCatKey !== currentCatKey) {
+                const targetArr = Array.isArray(sdata[targetCatKey]) ? sdata[targetCatKey] : [];
+                targetArr.push({
+                    ...matchedBase,
+                    ...cleanCase,
+                    testCaseId: cleanCase.id,
+                    expected: cleanCase.expected || cleanCase.expectedResult || '',
+                    expectedResult: cleanCase.expectedResult || cleanCase.expected || '',
+                    overallExpectedResult: cleanCase.overallExpectedResult || cleanCase.expectedResult || cleanCase.expected || '',
+                    updatedAt: cleanCase.updated_at || cleanCase.updatedAt,
+                    createdAt: cleanCase.created_at || cleanCase.createdAt || matchedBase.createdAt
+                });
+                sdata[targetCatKey] = targetArr;
+            }
+
             if (modified) {
-                await supabaseService.updateSession(suiteId, null, { suiteData: sdata });
+                const updatedSess = await supabaseService.updateSession(suiteId, null, { suiteData: sdata });
+                if (!updatedSess) {
+                    throw new Error('Failed to persist test case update to suite session.');
+                }
                 try {
                     invalidateIntelligenceCache(null, suiteId);
                 } catch (e) {}
+                return sdata;
             }
+            return sdata;
         } catch (err) {
-            logger.warn('Non-fatal: could not sync test case to session suiteData:', err.message);
+            logger.warn('Could not sync test case to session suiteData:', { suiteId, caseId: updatedCase?.id, message: err.message });
+            if (throwOnError) throw err;
+            return null;
         }
     }
 
@@ -375,7 +499,7 @@ class CaseReviewService {
         }
 
         currentCase.updated_at = now;
-        supabaseService.inMemoryTestCases.set(currentCase.id, currentCase);
+        this._storeCaseInMemory(currentCase);
         await this.syncCaseToSession(currentCase.suite_id, currentCase);
 
         // Record case event
@@ -457,7 +581,7 @@ class CaseReviewService {
                             created_at: new Date().toISOString(),
                             updated_at: new Date().toISOString()
                         };
-                        supabaseService.inMemoryTestCases.set(cid, rec);
+                        this._storeCaseInMemory(rec);
                     }
                 });
             }
@@ -492,6 +616,7 @@ class CaseReviewService {
                     tc.approved_at = now;
                     tc.approved_version = tc.version;
                     tc.updated_at = now;
+                    this._storeCaseInMemory(tc);
                     approved.push(tc.id);
                     await this.syncCaseToSession(suiteId, tc);
                 } else {
@@ -616,7 +741,7 @@ class CaseReviewService {
             tc.approved_at = null;
             tc.approved_version = null;
             tc.updated_at = new Date().toISOString();
-            supabaseService.inMemoryTestCases.set(tc.id, tc);
+            this._storeCaseInMemory(tc);
             await this.syncCaseToSession(tc.suite_id, tc);
             undone.push(tc.id);
 
@@ -645,9 +770,33 @@ class CaseReviewService {
      * Validates that requested requirement references belong to this suite/workspace
      * and returns canonical { resolvedReqObjs, resolvedReqIds, requirementReferences }.
      */
-    resolveValidatedRequirementLinks(suiteId, workspaceId, userId, requestedIds = [], rawReqRefs = []) {
-        const suiteRequirements = Array.from(supabaseService.inMemoryRequirements.values())
+    resolveValidatedRequirementLinks(suiteId, workspaceId, userId, requestedIds = [], rawReqRefs = [], session = null) {
+        let suiteRequirements = Array.from(supabaseService.inMemoryRequirements.values())
             .filter(r => String(r.suite_id) === String(suiteId));
+
+        if (suiteRequirements.length === 0 && session) {
+            const rawReqs = qualityMetricsService.extractNormalizedRequirements(session, []);
+            rawReqs.forEach(r => {
+                const rec = {
+                    id: `req_${suiteId}_${r.key}`,
+                    suite_id: suiteId,
+                    workspace_id: workspaceId,
+                    user_id: session.userId || userId,
+                    key: r.key,
+                    title: r.title,
+                    description: r.description,
+                    source: r.source,
+                    source_quote: r.source_quote,
+                    priority: r.priority,
+                    version: 1,
+                    created_at: new Date().toISOString(),
+                    updated_at: new Date().toISOString()
+                };
+                supabaseService.inMemoryRequirements.set(rec.id, rec);
+                suiteRequirements.push(rec);
+            });
+        }
+
         const allReqs = Array.from(supabaseService.inMemoryRequirements.values());
 
         const rawList = [
@@ -676,9 +825,13 @@ class CaseReviewService {
                     match = candidate;
                 }
             }
-            if (match) {
-                resolvedReqObjs.push(match);
+            if (!match) {
+                const err = new Error(`Referenced requirement '${reqIdentifier}' does not exist in this suite or authorized workspace.`);
+                err.statusCode = 400;
+                err.code = 'INVALID_REQUIREMENT_REFERENCE';
+                throw err;
             }
+            resolvedReqObjs.push(match);
         }
 
         const resolvedReqIds = [...new Set(resolvedReqObjs.map(r => r.key))];
@@ -821,7 +974,8 @@ class CaseReviewService {
             workspaceId,
             session.userId || userId,
             validated.requirement_ids,
-            validated.requirementReferences
+            validated.requirementReferences,
+            session
         );
 
         const completeness = validateGeneratedCaseCompleteness({
@@ -893,7 +1047,7 @@ class CaseReviewService {
         const prevSuiteArray = Array.isArray(sdata[suiteCatKey]) ? [...sdata[suiteCatKey]] : [];
 
         try {
-            supabaseService.inMemoryTestCases.set(finalId, caseRecord);
+            this._storeCaseInMemory(caseRecord);
             supabaseService.inMemoryCaseVersions.set(versionId, {
                 id: versionId,
                 case_id: finalId,
@@ -947,6 +1101,7 @@ class CaseReviewService {
             };
         } catch (txErr) {
             supabaseService.inMemoryTestCases.delete(finalId);
+            supabaseService.inMemoryTestCasesBySuite.delete(`${resolvedSuiteId}:${finalId}`);
             supabaseService.inMemoryCaseVersions.delete(versionId);
             createdLinkIds.forEach(lid => supabaseService.inMemoryRequirementTestCases.delete(lid));
             throw txErr;
@@ -954,12 +1109,13 @@ class CaseReviewService {
     }
 
     /**
-     * PUT /api/v1/cases/:id
-     * Versioned test case edit with optimistic concurrency and credential warnings
+     * PUT or PATCH /api/v1/cases/:id
+     * Transactional versioned test case edit with partial-update preservation,
+     * optimistic concurrency locking, requirement authorization, and credential sanitization.
      */
-    async editTestCase({ caseId, ifMatchVersion, payload, user }) {
+    async editTestCase({ caseId, suiteId = null, ifMatchVersion, payload = {}, user, isPartial = false }) {
         const userId = user._id || user.id;
-        const currentCase = await this.getCaseWithDetails(caseId, userId);
+        const currentCase = await this.getCaseWithDetails(caseId, userId, suiteId);
         if (!currentCase) {
             const err = new Error('Test case not found');
             err.statusCode = 404;
@@ -983,21 +1139,32 @@ class CaseReviewService {
             throw err;
         }
 
-        // Optimistic concurrency check: If-Match header or payload.version
-        const targetVersion = ifMatchVersion !== undefined && ifMatchVersion !== null
-            ? parseInt(ifMatchVersion, 10)
-            : (payload.version !== undefined ? parseInt(payload.version, 10) : null);
+        // Parse optimistic concurrency version from If-Match ("1", W/"1", v1) or payload.version
+        let targetVersion = null;
+        if (ifMatchVersion !== undefined && ifMatchVersion !== null && String(ifMatchVersion).trim() !== '') {
+            const parsedIfMatch = parseInt(String(ifMatchVersion).replace(/[^0-9-]/g, ''), 10);
+            if (!isNaN(parsedIfMatch)) targetVersion = parsedIfMatch;
+        } else if (payload.version !== undefined && payload.version !== null) {
+            const parsedBodyVer = parseInt(payload.version, 10);
+            if (!isNaN(parsedBodyVer)) targetVersion = parsedBodyVer;
+        }
 
-        if (targetVersion !== null && !isNaN(targetVersion) && targetVersion !== currentCase.version) {
-            const err = new Error(`Case was modified concurrently (current version: ${currentCase.version}, submitted version: ${targetVersion})`);
+        if (targetVersion !== null && targetVersion !== currentCase.version) {
+            const err = new Error(`Case was modified concurrently (current version: v${currentCase.version}, submitted version: v${targetVersion}). Refresh before saving.`);
             err.statusCode = 409;
             err.code = 'CASE_CHANGED';
             err.currentCase = currentCase;
+            err.conflict = {
+                expectedVersion: targetVersion,
+                currentVersion: currentCase.version,
+                updatedAt: currentCase.updated_at
+            };
             throw err;
         }
 
-        // Validate payload using Joi schema
-        const { error, value: validated } = caseEditSchema.validate(payload, { abortEarly: false, stripUnknown: true });
+        // Validate payload using Joi (partial updates preserve omitted fields)
+        const schema = isPartial ? casePatchSchema : caseEditSchema;
+        const { error, value: validated } = schema.validate(payload, { abortEarly: false, stripUnknown: true });
         if (error) {
             const err = new Error(error.details.map(d => d.message).join('; '));
             err.statusCode = 400;
@@ -1005,17 +1172,22 @@ class CaseReviewService {
             throw err;
         }
 
-        // HTML rejection
+        // HTML rejection across all text & metadata fields
         const allText = [
             validated.title,
             validated.description,
             validated.expected,
             validated.expectedResult,
             validated.overallExpectedResult,
+            validated.rationale,
+            validated.rejectedReason,
+            validated.rejected_reason,
             JSON.stringify(validated.steps),
             JSON.stringify(validated.preconditions),
             JSON.stringify(validated.testData),
-            JSON.stringify(validated.testDataStructured)
+            JSON.stringify(validated.testDataStructured),
+            JSON.stringify(validated.tags),
+            JSON.stringify(validated.requirementReferences)
         ].join(' ');
         if (containsHtml(allText)) {
             const err = new Error('HTML tags are strictly prohibited in test case content.');
@@ -1027,62 +1199,126 @@ class CaseReviewService {
         // Credential Warnings
         const warnings = detectCredentialWarnings(validated);
 
-        // Sanitize control characters
-        const cleanTitle = stripControlChars(validated.title);
+        const session = access.session;
+        const workspaceId = session?.workspaceId || session?.workspace_id || currentCase.workspace_id || null;
+
+        // Enforce Test Case ID uniqueness if testCaseId rename requested
+        const previousCaseId = currentCase.id;
+        let nextCaseId = currentCase.id;
+        if (validated.testCaseId && String(validated.testCaseId).trim() !== String(currentCase.id)) {
+            const requestedNewId = String(validated.testCaseId).trim();
+            const sdata = unwrapSuiteData(session) || {};
+            const suiteCases = [];
+            for (const cat of SUITE_CASE_KEYS) {
+                if (Array.isArray(sdata[cat])) suiteCases.push(...sdata[cat]);
+            }
+            const colliding = [
+                ...suiteCases,
+                ...Array.from(supabaseService.inMemoryTestCasesBySuite.values()).filter(c => {
+                    if (String(c.suite_id) === String(currentCase.suite_id)) return true;
+                    return Boolean(workspaceId && c.workspace_id && String(c.workspace_id) === String(workspaceId));
+                })
+            ].some(c => {
+                const cid = String(c.id || c.key || c.testCaseId || '').trim().toLowerCase();
+                return cid === requestedNewId.toLowerCase() && cid !== String(previousCaseId).toLowerCase();
+            });
+            if (colliding) {
+                const err = new Error(`Test case ID '${requestedNewId}' already exists in this suite or workspace.`);
+                err.statusCode = 409;
+                err.code = 'DUPLICATE_CASE_ID';
+                throw err;
+            }
+            nextCaseId = requestedNewId;
+        }
+
+        // Merge editable fields preserving omitted properties cleanly
+        const currentCanonicalType = currentCase.canonicalType || String(currentCase.type || 'functional').toLowerCase().replace(/[\s-]/g, '_');
+        const nextCanonicalType = validated.type !== undefined ? validated.type : currentCanonicalType;
+        const nextTypeDisplay = validated.type !== undefined
+            ? (CANONICAL_TYPE_DISPLAY[validated.type] || validated.type)
+            : (currentCase.type || CANONICAL_TYPE_DISPLAY[currentCanonicalType] || 'Functional');
+
+        const cleanTitle = validated.title !== undefined
+            ? stripControlChars(validated.title)
+            : currentCase.title;
         const cleanDescription = validated.description !== undefined
             ? stripControlChars(validated.description || '')
             : (currentCase.description || '');
-        const cleanExpected = stripControlChars(
-            validated.overallExpectedResult || validated.expectedResult || validated.expected || ''
-        );
-        const cleanPreconditions = (Array.isArray(validated.preconditions)
-            ? validated.preconditions
-            : (validated.preconditions ? String(validated.preconditions).split(/\n+/) : [])
-        ).map(p => stripControlChars(String(p || '').trim())).filter(Boolean);
-        const cleanSteps = validated.steps.map((s, idx) => {
-            const stExp = stripControlChars(s.expectedResult || s.expected || '');
-            const stRef = stripControlChars(s.testDataReference || s.data || '');
-            return {
-                stepNumber: idx + 1,
-                action: stripControlChars(s.action),
-                expected: stExp,
-                expectedResult: stExp,
-                data: stRef,
-                testDataReference: stRef
-            };
-        });
+
+        const hasExpectedPayload = validated.overallExpectedResult !== undefined
+            || validated.expectedResult !== undefined
+            || validated.expected !== undefined;
+        const cleanExpected = hasExpectedPayload
+            ? stripControlChars(validated.overallExpectedResult || validated.expectedResult || validated.expected || '')
+            : (currentCase.overallExpectedResult || currentCase.expectedResult || currentCase.expected || '');
+
+        const cleanPreconditions = validated.preconditions !== undefined
+            ? (Array.isArray(validated.preconditions)
+                ? validated.preconditions
+                : (validated.preconditions ? String(validated.preconditions).split(/\n+/) : [])
+            ).map(p => stripControlChars(String(p || '').trim())).filter(Boolean)
+            : (Array.isArray(currentCase.preconditions) ? [...currentCase.preconditions] : []);
+
+        const cleanSteps = validated.steps !== undefined
+            ? validated.steps.map((s, idx) => {
+                const stExp = stripControlChars(s.expectedResult || s.expected || '');
+                const stRef = stripControlChars(s.testDataReference || s.data || '');
+                return {
+                    stepNumber: idx + 1,
+                    action: stripControlChars(s.action),
+                    expected: stExp,
+                    expectedResult: stExp,
+                    data: stRef,
+                    testDataReference: stRef
+                };
+            })
+            : (Array.isArray(currentCase.steps) ? JSON.parse(JSON.stringify(currentCase.steps)) : []);
+
         const rawTestDataInput = validated.testDataStructured !== undefined
             ? validated.testDataStructured
-            : (validated.testData !== undefined ? validated.testData : (currentCase.testDataStructured || currentCase.testData));
-        const { testDataStructured, testDataSummary } = normalizeStructuredTestData(rawTestDataInput, cleanSteps);
-        const nextTestingMethod = validated.testingMethod
-            ? normalizeTestingMethod({ testingMethod: validated.testingMethod }, validated.type)
-            : normalizeTestingMethod(currentCase, validated.type);
-        const nextTypeDisplay = CANONICAL_TYPE_DISPLAY[validated.type] || validated.type;
-        const nextPriorityDisplay = formatPriorityDisplay(validated.priority);
+            : (validated.testData !== undefined ? validated.testData : (currentCase.testDataStructured || currentCase.test_data || currentCase.testData));
+        const { testDataStructured, testDataSummary } = (validated.testDataStructured !== undefined || validated.testData !== undefined || validated.steps !== undefined)
+            ? normalizeStructuredTestData(rawTestDataInput, cleanSteps)
+            : {
+                testDataStructured: Array.isArray(currentCase.testDataStructured) ? currentCase.testDataStructured : (Array.isArray(currentCase.test_data) ? currentCase.test_data : []),
+                testDataSummary: currentCase.testData || ''
+            };
+
+        const nextTestingMethod = validated.testingMethod !== undefined
+            ? normalizeTestingMethod({ testingMethod: validated.testingMethod }, nextCanonicalType)
+            : normalizeTestingMethod(currentCase, nextCanonicalType);
+        const nextPriorityDisplay = validated.priority !== undefined
+            ? formatPriorityDisplay(validated.priority)
+            : (currentCase.priority || 'Medium');
+        const nextSeverity = validated.severity !== undefined
+            ? validated.severity
+            : (currentCase.severity || 'Major');
         const cleanRationale = validated.rationale !== undefined
             ? stripControlChars(validated.rationale || '')
             : (currentCase.rationale || '');
+        const nextTags = validated.tags !== undefined
+            ? [...new Set(validated.tags.map(t => stripControlChars(t)).filter(Boolean))]
+            : (Array.isArray(currentCase.tags) ? [...currentCase.tags] : []);
 
         let resolvedReqObjs = null;
-        let resolvedReqIds = currentCase.requirement_ids || [];
-        let requirementReferences = currentCase.requirementReferences || [];
+        let resolvedReqIds = (currentCase.requirement_ids || []).filter(r => r && String(r).toLowerCase() !== 'unlinked');
+        let requirementReferences = Array.isArray(currentCase.requirementReferences) ? [...currentCase.requirementReferences] : [];
         const hasReqPayload = validated.requirement_ids !== undefined || validated.requirementReferences !== undefined;
         if (hasReqPayload) {
-            const wsId = access.session?.workspaceId || access.session?.workspace_id || currentCase.workspace_id || null;
             const resolved = this.resolveValidatedRequirementLinks(
                 currentCase.suite_id,
-                wsId,
+                workspaceId,
                 userId,
                 validated.requirement_ids || [],
-                validated.requirementReferences || []
+                validated.requirementReferences || [],
+                session
             );
             resolvedReqObjs = resolved.resolvedReqObjs;
             resolvedReqIds = resolved.resolvedReqIds;
             requirementReferences = resolved.requirementReferences;
         }
 
-        // Content change comparison (everything except tags)
+        // Content hash comparison (tags & reviewStatus do not alter test definition content)
         const oldContentHash = computeContentHash(currentCase);
         const newCandidate = {
             title: cleanTitle,
@@ -1090,7 +1326,7 @@ class CaseReviewService {
             type: nextTypeDisplay,
             testingMethod: nextTestingMethod,
             priority: nextPriorityDisplay,
-            severity: validated.severity,
+            severity: nextSeverity,
             preconditions: cleanPreconditions,
             steps: cleanSteps,
             testDataStructured,
@@ -1100,11 +1336,13 @@ class CaseReviewService {
         };
         const newContentHash = computeContentHash(newCandidate);
 
-        const contentChanged = oldContentHash !== newContentHash;
-        const tagsChanged = JSON.stringify(currentCase.tags || []) !== JSON.stringify(validated.tags || []);
+        const idChanged = nextCaseId !== previousCaseId;
+        const contentChanged = oldContentHash !== newContentHash || idChanged;
+        const tagsChanged = JSON.stringify(currentCase.tags || []) !== JSON.stringify(nextTags);
+        const requestedReviewStatus = validated.reviewStatus ?? validated.approval_status;
+        const reviewStatusChanged = requestedReviewStatus !== undefined && requestedReviewStatus !== currentCase.approval_status;
 
-        // If completely unchanged, return 200 without creating a new version
-        if (!contentChanged && !tagsChanged && !hasReqPayload) {
+        if (!contentChanged && !tagsChanged && !reviewStatusChanged && !hasReqPayload) {
             return {
                 success: true,
                 data: currentCase,
@@ -1113,21 +1351,7 @@ class CaseReviewService {
             };
         }
 
-        // If only tags changed and content is identical
-        if (!contentChanged && tagsChanged) {
-            currentCase.tags = validated.tags;
-            currentCase.updated_at = new Date().toISOString();
-            supabaseService.inMemoryTestCases.set(currentCase.id, currentCase);
-            await this.syncCaseToSession(currentCase.suite_id, currentCase);
-            return {
-                success: true,
-                data: currentCase,
-                warnings,
-                versionCreated: false
-            };
-        }
-
-        // LAST_LINK Rule validation
+        // LAST_LINK Rule validation when removing all requirements on an edit
         if (hasReqPayload) {
             const previousLinks = (currentCase.requirement_ids || []).filter(r => r && r !== 'Unlinked');
             const newLinks = resolvedReqIds;
@@ -1139,17 +1363,109 @@ class CaseReviewService {
             }
         }
 
-        // Content changed: create version snapshot and advance version in ONE transaction
-        const previousVersion = currentCase.version;
-        const newVersion = previousVersion + 1;
+        // Snapshot prior state for full rollback safety across stores
+        const beforeCaseSnapshot = JSON.parse(JSON.stringify(currentCase));
+        const beforeLinks = Array.from(supabaseService.inMemoryRequirementTestCases.entries())
+            .filter(([, v]) => String(v.suite_id) === String(currentCase.suite_id) && String(v.case_id) === String(previousCaseId))
+            .map(([k, v]) => [k, { ...v }]);
         const now = new Date().toISOString();
 
-        // 1. Snapshot previous version
+        // Handle non-content updates (tags-only or explicit reviewStatus update) inside transaction without bumping content version
+        if (!contentChanged) {
+            try {
+                if (tagsChanged) {
+                    currentCase.tags = nextTags;
+                }
+                if (reviewStatusChanged) {
+                    if (requestedReviewStatus === 'rejected') {
+                        const rReason = stripControlChars(validated.rejectedReason || validated.rejected_reason || '').trim();
+                        if (rReason.length < 5) {
+                            const err = new Error('Rejection reason must be between 5 and 500 characters');
+                            err.statusCode = 400;
+                            err.code = 'INVALID_REASON';
+                            throw err;
+                        }
+                        currentCase.approval_status = 'rejected';
+                        currentCase.rejected_reason = rReason;
+                        currentCase.approved_by = null;
+                        currentCase.approved_at = null;
+                        currentCase.approved_version = null;
+                    } else if (requestedReviewStatus === 'approved') {
+                        currentCase.approval_status = 'approved';
+                        currentCase.approved_by = userId;
+                        currentCase.approved_at = now;
+                        currentCase.approved_version = currentCase.version;
+                        currentCase.rejected_reason = null;
+                        currentCase.stale_reason = null;
+                    } else {
+                        currentCase.approval_status = 'pending';
+                        currentCase.approved_by = null;
+                        currentCase.approved_at = null;
+                        currentCase.approved_version = null;
+                        currentCase.rejected_reason = null;
+                    }
+                }
+                currentCase.updated_at = now;
+                this._storeCaseInMemory(currentCase);
+                const syncedSuiteData = await this.syncCaseToSession(currentCase.suite_id, currentCase, { throwOnError: true });
+
+                if (supabaseService.isAvailable && supabaseService.sessionsTableAvailable !== false) {
+                    const { supabase } = require('../config/supabase');
+                    const { error: rpcErr } = await supabase.rpc('edit_test_case_atomic', {
+                        p_case_id: currentCase.id,
+                        p_suite_id: currentCase.suite_id,
+                        p_expected_version: currentCase.version,
+                        p_updates: {
+                            version: currentCase.version,
+                            tags: currentCase.tags,
+                            approval_status: currentCase.approval_status,
+                            approved_by: currentCase.approved_by,
+                            approved_at: currentCase.approved_at,
+                            approved_version: currentCase.approved_version,
+                            rejected_reason: currentCase.rejected_reason,
+                            stale_reason: currentCase.stale_reason
+                        },
+                        p_previous_snapshot: null,
+                        p_requirement_links: null,
+                        p_event: null,
+                        p_suite_data: syncedSuiteData
+                    });
+                    if (rpcErr && rpcErr.code !== '42883' && rpcErr.code !== 'PGRST202') {
+                        if (String(rpcErr.message || '').includes('CASE_CHANGED')) {
+                            const conflictErr = new Error('Case was modified concurrently.');
+                            conflictErr.statusCode = 409;
+                            conflictErr.code = 'CASE_CHANGED';
+                            throw conflictErr;
+                        }
+                        if (!String(rpcErr.message || '').includes('CASE_NOT_FOUND')) {
+                            throw new Error(rpcErr.message);
+                        }
+                    }
+                }
+
+                return {
+                    success: true,
+                    data: currentCase,
+                    warnings,
+                    versionCreated: false
+                };
+            } catch (txErr) {
+                Object.assign(currentCase, beforeCaseSnapshot);
+                this._storeCaseInMemory(beforeCaseSnapshot);
+                await this.syncCaseToSession(beforeCaseSnapshot.suite_id, beforeCaseSnapshot).catch(() => {});
+                throw txErr;
+            }
+        }
+
+        // Content changed: create immutable version snapshot and persist atomically
+        const previousVersion = currentCase.version;
+        const newVersion = previousVersion + 1;
         const snapshotRecord = {
-            id: `ver_${currentCase.id}_${previousVersion}`,
-            case_id: currentCase.id,
+            id: `ver_${previousCaseId}_${previousVersion}`,
+            case_id: previousCaseId,
             version: previousVersion,
             snapshot: {
+                id: previousCaseId,
                 title: currentCase.title,
                 description: currentCase.description || '',
                 type: currentCase.type,
@@ -1173,97 +1489,197 @@ class CaseReviewService {
             created_by: userId,
             created_at: now
         };
-        supabaseService.inMemoryCaseVersions.set(snapshotRecord.id, snapshotRecord);
 
-        // 2. Update case fields
         const previousApprovalStatus = currentCase.approval_status;
-        currentCase.version = newVersion;
-        currentCase.title = cleanTitle;
-        currentCase.description = cleanDescription;
-        currentCase.type = nextTypeDisplay;
-        currentCase.canonicalType = validated.type;
-        currentCase.testingMethod = nextTestingMethod;
-        currentCase.testing_method = nextTestingMethod;
-        currentCase.priority = nextPriorityDisplay;
-        currentCase.severity = validated.severity;
-        currentCase.preconditions = cleanPreconditions;
-        currentCase.steps = cleanSteps;
-        currentCase.testData = testDataSummary;
-        currentCase.testDataStructured = testDataStructured;
-        currentCase.test_data = testDataStructured;
-        currentCase.expected = cleanExpected;
-        currentCase.expectedResult = cleanExpected;
-        currentCase.overallExpectedResult = cleanExpected;
-        currentCase.rationale = cleanRationale;
-        currentCase.tags = validated.tags || currentCase.tags || [];
-        currentCase.content_hash = newContentHash;
-        currentCase.source = 'edited';
-        // Reset approval strictly to 'pending' on any content change
-        currentCase.approval_status = 'pending';
-        currentCase.approved_by = null;
-        currentCase.approved_at = null;
-        currentCase.approved_version = null;
-        currentCase.stale_reason = null;
-        currentCase.updated_at = now;
+        const updatedCaseObj = {
+            ...currentCase,
+            id: nextCaseId,
+            key: nextCaseId,
+            version: newVersion,
+            title: cleanTitle,
+            description: cleanDescription,
+            type: nextTypeDisplay,
+            canonicalType: nextCanonicalType,
+            testingMethod: nextTestingMethod,
+            testing_method: nextTestingMethod,
+            priority: nextPriorityDisplay,
+            severity: nextSeverity,
+            preconditions: cleanPreconditions,
+            steps: cleanSteps,
+            testData: testDataSummary,
+            testDataStructured,
+            test_data: testDataStructured,
+            expected: cleanExpected,
+            expectedResult: cleanExpected,
+            overallExpectedResult: cleanExpected,
+            rationale: cleanRationale,
+            tags: nextTags,
+            content_hash: newContentHash,
+            source: 'edited',
+            // Reset approval strictly to 'pending' on any substantive content change
+            approval_status: 'pending',
+            approved_by: null,
+            approved_at: null,
+            approved_version: null,
+            rejected_reason: null,
+            stale_reason: null,
+            created_at: currentCase.created_at || now,
+            updated_at: now
+        };
 
-        // 3. Update requirement links if supplied & recompute completeness
         if (hasReqPayload && resolvedReqObjs) {
-            for (const [k, v] of supabaseService.inMemoryRequirementTestCases.entries()) {
-                if (v.case_id === currentCase.id) {
-                    supabaseService.inMemoryRequirementTestCases.delete(k);
-                }
-            }
-            for (const reqObj of resolvedReqObjs) {
-                const linkId = `rtc_${reqObj.id}_${currentCase.id}`;
-                supabaseService.inMemoryRequirementTestCases.set(linkId, {
-                    id: linkId,
-                    requirement_id: reqObj.id,
-                    case_id: currentCase.id,
-                    suite_id: currentCase.suite_id,
-                    rationale: 'Updated via case edit',
-                    created_at: now
-                });
-            }
-            currentCase.requirement_ids = resolvedReqIds;
-            currentCase.requirementIds = resolvedReqIds;
-            currentCase.requirementId = resolvedReqIds[0] || 'Unlinked';
-            currentCase.requirementReferences = requirementReferences;
-            currentCase.requirement_references = requirementReferences;
+            updatedCaseObj.requirement_ids = resolvedReqIds;
+            updatedCaseObj.requirementIds = resolvedReqIds;
+            updatedCaseObj.requirementId = resolvedReqIds[0] || 'Unlinked';
+            updatedCaseObj.requirementReferences = requirementReferences;
+            updatedCaseObj.requirement_references = requirementReferences;
         }
 
-        const editedCompleteness = validateGeneratedCaseCompleteness(currentCase);
-        currentCase.completenessStatus = editedCompleteness.completenessStatus;
-        currentCase.completeness_status = editedCompleteness.completenessStatus;
-        currentCase.missingFields = editedCompleteness.missingFields;
-        currentCase.missing_fields = editedCompleteness.missingFields;
-        currentCase.completenessIndicators = editedCompleteness.indicators;
+        const editedCompleteness = validateGeneratedCaseCompleteness(updatedCaseObj);
+        updatedCaseObj.completenessStatus = editedCompleteness.completenessStatus;
+        updatedCaseObj.completeness_status = editedCompleteness.completenessStatus;
+        updatedCaseObj.missingFields = editedCompleteness.missingFields;
+        updatedCaseObj.missing_fields = editedCompleteness.missingFields;
+        updatedCaseObj.completenessIndicators = editedCompleteness.indicators;
 
-        supabaseService.inMemoryTestCases.set(currentCase.id, currentCase);
-        await this.syncCaseToSession(currentCase.suite_id, currentCase);
+        const nextLinkRecords = (hasReqPayload && resolvedReqObjs)
+            ? resolvedReqObjs.map(reqObj => ({
+                id: `rtc_${reqObj.id}_${nextCaseId}`,
+                requirement_id: reqObj.id,
+                case_id: nextCaseId,
+                suite_id: updatedCaseObj.suite_id,
+                rationale: 'Updated via case edit',
+                created_at: now
+            }))
+            : null;
 
-        // Record edit event
-        await supabaseService.recordCaseEvent({
-            userId,
-            suiteId: currentCase.suite_id,
-            caseId: currentCase.id,
-            type: 'edit',
-            source: 'live',
-            metadata: {
-                previousVersion,
-                newVersion,
-                previousApprovalStatus,
-                newApprovalStatus: 'pending',
-                unlinkedConfirmed: Boolean(validated.confirmUnlinked),
-                actor: userId
+        try {
+            // Apply version snapshot + requirement links + case update
+            supabaseService.inMemoryCaseVersions.set(snapshotRecord.id, snapshotRecord);
+
+            if (nextLinkRecords !== null) {
+                for (const [k, v] of supabaseService.inMemoryRequirementTestCases.entries()) {
+                    if (String(v.suite_id) === String(updatedCaseObj.suite_id) && String(v.case_id) === String(previousCaseId)) {
+                        supabaseService.inMemoryRequirementTestCases.delete(k);
+                    }
+                }
+                for (const linkRec of nextLinkRecords) {
+                    supabaseService.inMemoryRequirementTestCases.set(linkRec.id, linkRec);
+                }
             }
-        }).catch(() => {});
 
-        return {
-            success: true,
-            data: currentCase,
-            warnings,
-            versionCreated: true
-        };
+            this._storeCaseInMemory(updatedCaseObj, { previousCaseId });
+            const syncedSuiteData = await this.syncCaseToSession(updatedCaseObj.suite_id, updatedCaseObj, {
+                previousCaseId,
+                throwOnError: true
+            });
+
+            // Persist atomically to Supabase PostgreSQL tables via RPC when configured
+            if (supabaseService.isAvailable && supabaseService.sessionsTableAvailable !== false) {
+                const { supabase } = require('../config/supabase');
+                const { error: rpcErr } = await supabase.rpc('edit_test_case_atomic', {
+                    p_case_id: previousCaseId,
+                    p_suite_id: updatedCaseObj.suite_id,
+                    p_expected_version: previousVersion,
+                    p_updates: {
+                        key: updatedCaseObj.key,
+                        title: updatedCaseObj.title,
+                        description: updatedCaseObj.description,
+                        type: updatedCaseObj.type,
+                        testing_method: updatedCaseObj.testing_method,
+                        priority: updatedCaseObj.priority,
+                        severity: updatedCaseObj.severity,
+                        preconditions: updatedCaseObj.preconditions,
+                        steps: updatedCaseObj.steps,
+                        test_data: updatedCaseObj.testDataStructured,
+                        expected: updatedCaseObj.expected,
+                        tags: updatedCaseObj.tags,
+                        requirement_references: updatedCaseObj.requirementReferences,
+                        completeness_status: updatedCaseObj.completenessStatus,
+                        missing_fields: updatedCaseObj.missingFields,
+                        rationale: updatedCaseObj.rationale,
+                        approval_status: 'pending',
+                        approved_by: null,
+                        approved_at: null,
+                        approved_version: null,
+                        rejected_reason: null,
+                        stale_reason: null,
+                        version: newVersion,
+                        content_hash: newContentHash,
+                        source: 'edited',
+                        change_type: snapshotRecord.change_type,
+                        actor_id: userId
+                    },
+                    p_previous_snapshot: snapshotRecord.snapshot,
+                    p_requirement_links: nextLinkRecords,
+                    p_event: {
+                        user_id: userId,
+                        type: 'edit',
+                        source: 'live',
+                        metadata: { previousVersion, newVersion, actor: userId }
+                    },
+                    p_suite_data: syncedSuiteData
+                });
+
+                if (rpcErr && rpcErr.code !== '42883' && rpcErr.code !== 'PGRST202') {
+                    if (String(rpcErr.message || '').includes('CASE_CHANGED')) {
+                        const conflictErr = new Error(`Case was modified concurrently (expected v${previousVersion})`);
+                        conflictErr.statusCode = 409;
+                        conflictErr.code = 'CASE_CHANGED';
+                        throw conflictErr;
+                    }
+                    if (!String(rpcErr.message || '').includes('CASE_NOT_FOUND')) {
+                        throw new Error(rpcErr.message);
+                    }
+                }
+            }
+
+            await supabaseService.recordCaseEvent({
+                userId,
+                suiteId: updatedCaseObj.suite_id,
+                caseId: updatedCaseObj.id,
+                type: 'edit',
+                source: 'live',
+                metadata: sanitizeLogData({
+                    previousVersion,
+                    newVersion,
+                    previousApprovalStatus,
+                    newApprovalStatus: 'pending',
+                    unlinkedConfirmed: Boolean(validated.confirmUnlinked),
+                    actor: userId
+                })
+            }).catch(() => {});
+
+            return {
+                success: true,
+                data: updatedCaseObj,
+                warnings,
+                versionCreated: true
+            };
+        } catch (txErr) {
+            // Full transactional rollback across all in-memory stores & suiteData
+            supabaseService.inMemoryCaseVersions.delete(snapshotRecord.id);
+            if (nextLinkRecords !== null) {
+                for (const [k, v] of supabaseService.inMemoryRequirementTestCases.entries()) {
+                    if (String(v.suite_id) === String(beforeCaseSnapshot.suite_id)
+                        && (String(v.case_id) === String(nextCaseId) || String(v.case_id) === String(previousCaseId))) {
+                        supabaseService.inMemoryRequirementTestCases.delete(k);
+                    }
+                }
+                for (const [lk, lv] of beforeLinks) {
+                    supabaseService.inMemoryRequirementTestCases.set(lk, lv);
+                }
+            }
+            if (nextCaseId !== previousCaseId) {
+                supabaseService.inMemoryTestCases.delete(nextCaseId);
+                supabaseService.inMemoryTestCasesBySuite.delete(`${beforeCaseSnapshot.suite_id}:${nextCaseId}`);
+            }
+            this._storeCaseInMemory(beforeCaseSnapshot);
+            await this.syncCaseToSession(beforeCaseSnapshot.suite_id, beforeCaseSnapshot, {
+                previousCaseId: nextCaseId
+            }).catch(() => {});
+            throw txErr;
+        }
     }
 
     /**
@@ -1348,14 +1764,21 @@ class CaseReviewService {
             version: prevVersion,
             snapshot: {
                 title: currentCase.title,
+                description: currentCase.description || '',
                 type: currentCase.type,
+                testingMethod: currentCase.testingMethod || 'manual',
                 priority: currentCase.priority,
                 severity: currentCase.severity,
                 preconditions: currentCase.preconditions,
                 steps: currentCase.steps,
+                testData: currentCase.testData || '',
+                testDataStructured: currentCase.testDataStructured || [],
                 expected: currentCase.expected,
+                expectedResult: currentCase.expectedResult || currentCase.expected || '',
                 tags: currentCase.tags,
-                requirement_ids: currentCase.requirement_ids
+                requirement_ids: currentCase.requirement_ids,
+                requirementReferences: currentCase.requirementReferences || [],
+                rationale: currentCase.rationale || ''
             },
             change_type: 'edited',
             created_by: userId,
@@ -1367,14 +1790,26 @@ class CaseReviewService {
         const targetSnap = versionEntry.snapshot;
         currentCase.version = nextVersion;
         currentCase.title = targetSnap.title;
+        if (targetSnap.description !== undefined) currentCase.description = targetSnap.description;
         currentCase.type = targetSnap.type;
+        if (targetSnap.testingMethod !== undefined) {
+            currentCase.testingMethod = targetSnap.testingMethod;
+            currentCase.testing_method = targetSnap.testingMethod;
+        }
         currentCase.priority = targetSnap.priority;
         currentCase.severity = targetSnap.severity;
         currentCase.preconditions = targetSnap.preconditions || [];
         currentCase.steps = targetSnap.steps || [];
-        currentCase.expected = targetSnap.expected || '';
-        currentCase.expectedResult = targetSnap.expected || '';
+        currentCase.testData = targetSnap.testData || '';
+        currentCase.testDataStructured = targetSnap.testDataStructured || [];
+        currentCase.test_data = currentCase.testDataStructured;
+        currentCase.expected = targetSnap.expected || targetSnap.expectedResult || '';
+        currentCase.expectedResult = currentCase.expected;
+        currentCase.overallExpectedResult = currentCase.expected;
         currentCase.tags = targetSnap.tags || [];
+        if (Array.isArray(targetSnap.requirement_ids)) currentCase.requirement_ids = targetSnap.requirement_ids;
+        if (Array.isArray(targetSnap.requirementReferences)) currentCase.requirementReferences = targetSnap.requirementReferences;
+        if (targetSnap.rationale !== undefined) currentCase.rationale = targetSnap.rationale;
         currentCase.approval_status = 'pending';
         currentCase.approved_by = null;
         currentCase.approved_at = null;
@@ -1384,8 +1819,8 @@ class CaseReviewService {
         currentCase.content_hash = computeContentHash(currentCase);
         currentCase.updated_at = now;
 
-        supabaseService.inMemoryTestCases.set(currentCase.id, currentCase);
-        await this.syncCaseToSession(currentCase.suite_id, currentCase);
+        this._storeCaseInMemory(currentCase);
+        await this.syncCaseToSession(currentCase.suite_id, currentCase, { throwOnError: true });
 
         await supabaseService.recordCaseEvent({
             userId,
@@ -1670,7 +2105,7 @@ Return ONLY valid JSON matching this schema:
         currentCase.content_hash = computeContentHash(currentCase);
         currentCase.updated_at = now;
 
-        supabaseService.inMemoryTestCases.set(currentCase.id, currentCase);
+        this._storeCaseInMemory(currentCase);
         await this.syncCaseToSession(currentCase.suite_id, currentCase);
 
         await supabaseService.recordCaseEvent({
@@ -1961,11 +2396,12 @@ Return ONLY valid JSON matching this schema:
                 .filter(rtc => rtc.requirement_id === r.id || rtc.requirement_id === r.key);
 
             for (const link of links) {
-                const tc = supabaseService.inMemoryTestCases.get(link.case_id);
+                const tc = supabaseService.inMemoryTestCasesBySuite?.get(`${r.suite_id}:${link.case_id}`)
+                    || supabaseService.inMemoryTestCases.get(link.case_id);
                 if (tc) {
                     tc.stale_reason = 'requirement_changed';
                     tc.updated_at = now;
-                    supabaseService.inMemoryTestCases.set(tc.id, tc);
+                    this._storeCaseInMemory(tc);
                     await this.syncCaseToSession(tc.suite_id, tc);
 
                     await supabaseService.recordCaseEvent({
@@ -2221,7 +2657,9 @@ Return ONLY valid JSON matching this schema:
         const { extractValidTestCasesFromSession } = require('../utils/testCaseManagement.validation');
         const extractedCases = extractValidTestCasesFromSession(session);
         const cases = extractedCases.map(tc => {
-            const mem = supabaseService.inMemoryTestCases.get(String(tc.id));
+            const directMem = supabaseService.inMemoryTestCases.get(String(tc.id));
+            const mem = supabaseService.inMemoryTestCasesBySuite?.get(`${suiteId}:${tc.id}`)
+                || (directMem && String(directMem.suite_id) === String(suiteId) ? directMem : null);
             const raw = tc.raw || tc;
             const approval_status = mem?.approval_status || qualityMetricsService.getCaseApprovalStatus(tc);
             const reqIds = (mem?.requirement_ids && mem.requirement_ids.length > 0)
@@ -2334,7 +2772,7 @@ Return ONLY valid JSON matching this schema:
                 updated_at: mem?.updated_at || tc.updatedAt
             };
             if (!mem) {
-                supabaseService.inMemoryTestCases.set(caseObj.id, caseObj);
+                this._storeCaseInMemory(caseObj);
             }
             return caseObj;
         });

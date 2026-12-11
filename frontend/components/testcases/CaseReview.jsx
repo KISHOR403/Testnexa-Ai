@@ -692,6 +692,7 @@ export const CaseReview = ({
             onRefresh?.();
         } catch (err) {
             setActionError(err.message || 'Could not create test case.');
+            throw err;
         } finally {
             setIsSavingEdit(false);
         }
@@ -711,13 +712,14 @@ export const CaseReview = ({
             setLocalCases(prev => prev.map(c => c.id === target.id ? {
                 ...c,
                 ...(updated || payload),
-                approval_status: 'pending'
+                approval_status: updated?.approval_status ?? c.approval_status
             } : c));
             setEditingCaseId(null);
             setStatusAnnouncement(`Updated ${target.id}.`);
             onRefresh?.();
         } catch (err) {
             setActionError(err.message || 'Could not save test case edits.');
+            throw err;
         } finally {
             setIsSavingEdit(false);
         }

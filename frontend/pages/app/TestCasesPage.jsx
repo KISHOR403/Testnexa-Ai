@@ -960,13 +960,19 @@ const TestCasesPage = () => {
                 testDescription: payload.description || '',
                 type: payload.type || payload.category || 'Functional',
                 priority: payload.priority || 'Medium',
-                executionMethod: payload.executionType || payload.executionMethod || 'manual',
-                executionType: payload.executionType || payload.executionMethod || 'manual',
+                severity: oldCase?.severity || payload.severity || 'Major',
+                executionMethod: payload.testingMethod || payload.executionType || payload.executionMethod || 'manual',
+                executionType: payload.testingMethod || payload.executionType || payload.executionMethod || 'manual',
+                testingMethod: payload.testingMethod || payload.executionType || payload.executionMethod || 'manual',
                 status: desiredStatus || payload.status || 'Draft',
-                requirementId: payload.requirementId || '',
+                requirementId: payload.requirementId || (Array.isArray(payload.requirement_ids) ? payload.requirement_ids[0] || '' : ''),
+                requirement_ids: Array.isArray(payload.requirement_ids) ? payload.requirement_ids : (payload.requirementId ? [payload.requirementId] : []),
                 preconditions: Array.isArray(payload.preconditions) ? payload.preconditions : (payload.preconditions ? String(payload.preconditions).split('\n').filter(Boolean) : []),
                 steps: Array.isArray(payload.steps) ? payload.steps : [],
+                testDataStructured: Array.isArray(payload.testDataStructured) ? payload.testDataStructured : [],
                 expectedResult: payload.expectedResult || '',
+                overallExpectedResult: payload.overallExpectedResult || payload.expectedResult || '',
+                tags: Array.isArray(payload.tags) ? payload.tags : [],
                 automationMapping: payload.automationMapping || null,
                 updatedAt: new Date().toISOString(),
                 createdAt: oldCase?.createdAt || new Date().toISOString()
@@ -978,9 +984,9 @@ const TestCasesPage = () => {
                     const createdRes = await caseReviewService.createCase(sId, {
                         ...payloadCase,
                         testCaseId: payload.id || undefined,
-                        testingMethod: payloadCase.executionMethod,
-                        requirement_ids: payloadCase.requirementId ? [payloadCase.requirementId] : [],
-                        testDataStructured: Array.isArray(payload.testDataStructured) ? payload.testDataStructured : []
+                        testingMethod: payloadCase.testingMethod,
+                        requirement_ids: payloadCase.requirement_ids,
+                        testDataStructured: payloadCase.testDataStructured
                     });
                     createdRecord = createdRes?.data || createdRes;
                 } catch (apiErr) {
@@ -1010,7 +1016,53 @@ const TestCasesPage = () => {
                 setSuiteId(sId);
                 setSelectedKey(`${sId}:${safeCategory}:${finalCase.id}`);
             } else {
-                await patchCase(targetSession, oldCase, payloadCase);
+                let updatedViaApi = false;
+                try {
+                    const updatedData = await caseReviewService.updateCase(oldCase.id, {
+                        title: payloadCase.title,
+                        description: payloadCase.description,
+                        type: payloadCase.type,
+                        testingMethod: payloadCase.testingMethod,
+                        priority: payloadCase.priority,
+                        severity: payloadCase.severity,
+                        preconditions: payloadCase.preconditions,
+                        steps: payloadCase.steps.map((s, idx) => ({
+                            stepNumber: idx + 1,
+                            action: s.action,
+                            expected: s.expectedResult || s.expected,
+                            expectedResult: s.expectedResult || s.expected,
+                            data: s.testDataReference || s.testData || s.data || '',
+                            testDataReference: s.testDataReference || s.testData || s.data || ''
+                        })),
+                        testDataStructured: payloadCase.testDataStructured,
+                        expectedResult: payloadCase.expectedResult,
+                        overallExpectedResult: payloadCase.overallExpectedResult,
+                        requirement_ids: payloadCase.requirement_ids,
+                        tags: payloadCase.tags,
+                        confirmUnlinked: payloadCase.requirement_ids.length === 0
+                    }, {
+                        version: oldCase.raw?.version || oldCase.version || 1,
+                        confirmUnlinked: payloadCase.requirement_ids.length === 0
+                    });
+                    if (updatedData?.id) {
+                        const syncedCase = { ...payloadCase, ...updatedData };
+                        const nextSuiteData = { ...sData };
+                        CATEGORY_KEYS.forEach(cat => {
+                            if (Array.isArray(nextSuiteData[cat])) {
+                                nextSuiteData[cat] = nextSuiteData[cat].map(c => getCaseId(c) === oldCase.id ? { ...c, ...syncedCase } : c);
+                            }
+                        });
+                        setSessions(prev => prev.map(s => String(s.id || s._id) === sId ? { ...s, suiteData: nextSuiteData } : s));
+                        updatedViaApi = true;
+                    }
+                } catch (editApiErr) {
+                    if (editApiErr?.status === 409 || editApiErr?.status === 403 || editApiErr?.status === 400) {
+                        throw editApiErr;
+                    }
+                }
+                if (!updatedViaApi) {
+                    await patchCase(targetSession, oldCase, payloadCase);
+                }
                 triggerToast(`Updated test case ${payloadCase.id}`);
                 setEditorOpen(false);
             }

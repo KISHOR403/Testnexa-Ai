@@ -111,6 +111,75 @@ const undoApprovalSchema = Joi.object({
     caseIds: Joi.array().items(Joi.string().trim()).min(1).optional()
 }).or('batchId', 'caseIds');
 
+const PLACEHOLDER_RE = /^<[a-z0-9_.-]+>$/i;
+
+function isPlaceholderValue(val) {
+    return typeof val === 'string' && PLACEHOLDER_RE.test(val.trim());
+}
+
+function validateStructuredDataValue(obj, helpers) {
+    const dt = String(obj?.dataType || 'string').trim().toLowerCase();
+    const cls = String(obj?.classification || 'valid').trim().toLowerCase();
+    const raw = obj?.value;
+
+    if (raw === null || raw === undefined) return obj;
+    if (typeof raw !== 'string') {
+        return helpers.error('any.invalid', { message: 'Test data value must be a string' });
+    }
+    const trimmed = raw.trim();
+    if (!trimmed || isPlaceholderValue(trimmed) || cls === 'invalid' || cls === 'empty') {
+        return obj;
+    }
+
+    if (dt === 'json' || dt === 'object' || dt === 'array') {
+        try {
+            JSON.parse(trimmed);
+        } catch (_) {
+            return helpers.message(`Test data "${obj.name}" with dataType "${dt}" must be valid JSON`);
+        }
+    } else if (dt === 'number' || dt === 'integer' || dt === 'float') {
+        if (!Number.isFinite(Number(trimmed))) {
+            return helpers.message(`Test data "${obj.name}" with dataType "${dt}" must be a valid number`);
+        }
+    } else if (dt === 'boolean') {
+        if (!['true', 'false'].includes(trimmed.toLowerCase())) {
+            return helpers.message(`Test data "${obj.name}" with dataType "boolean" must be true or false`);
+        }
+    }
+
+    return obj;
+}
+
+function validateStepSequence(steps, helpers) {
+    if (!Array.isArray(steps)) return steps;
+    const explicitNumbers = steps
+        .map(s => s?.stepNumber)
+        .filter(n => n !== undefined && n !== null);
+    if (explicitNumbers.length > 0 && new Set(explicitNumbers).size !== explicitNumbers.length) {
+        return helpers.message('Test steps contain duplicate stepNumber values');
+    }
+    return steps;
+}
+
+function sanitizeLogData(input) {
+    if (!input || typeof input !== 'object') return input;
+    const redactedKeys = new Set([
+        'testData', 'testDataStructured', 'test_data', 'password', 'token',
+        'secret', 'authorization', 'steps', 'preconditions', 'rejected_reason', 'rejectedReason'
+    ]);
+    const out = {};
+    for (const [k, v] of Object.entries(input)) {
+        if (redactedKeys.has(k)) {
+            out[k] = Array.isArray(v) ? `[${v.length} items redacted]` : '[redacted]';
+        } else if (v && typeof v === 'object' && !Array.isArray(v)) {
+            out[k] = sanitizeLogData(v);
+        } else {
+            out[k] = v;
+        }
+    }
+    return out;
+}
+
 // 4. Test Step item schema
 const stepItemSchema = Joi.object({
     stepNumber: Joi.number().integer().min(1).max(100).optional(),
@@ -123,10 +192,10 @@ const stepItemSchema = Joi.object({
 
 const testDataItemSchema = Joi.object({
     name: Joi.string().trim().min(1).max(120).required(),
-    value: Joi.string().trim().max(500).allow('', null).required(),
-    dataType: Joi.string().trim().max(40).default('string'),
+    value: Joi.string().trim().max(2000).allow('', null).required(),
+    dataType: Joi.string().trim().valid('string', 'number', 'integer', 'float', 'boolean', 'json', 'object', 'array', 'email', 'date', 'url').default('string'),
     classification: Joi.string().trim().valid('valid', 'invalid', 'boundary', 'empty', 'sample', 'reference').default('valid')
-});
+}).custom(validateStructuredDataValue);
 
 const requirementReferenceItemSchema = Joi.object({
     requirementId: Joi.string().trim().min(1).max(80).required(),
@@ -163,22 +232,30 @@ const normalizeSeverityInput = (val, helpers) => {
     return found;
 };
 
-// 5. Case Edit / Proposal Schema
-const caseEditSchema = Joi.object({
+const normalizeReviewStatusInput = (val, helpers) => {
+    const norm = String(val || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (norm === 'needs_review' || norm === 'pending') return 'pending';
+    if (norm === 'approved' || norm === 'ready') return 'approved';
+    if (norm === 'rejected') return 'rejected';
+    return helpers.error('any.invalid');
+};
+
+const commonEditableFields = {
     version: Joi.number().integer().min(1).optional(),
+    suiteId: Joi.string().trim().min(2).max(120).optional(),
     testCaseId: Joi.string().trim().min(3).max(64).pattern(/^[A-Za-z0-9_-]+$/).optional(),
-    title: Joi.string().trim().min(5).max(140).required(),
+    title: Joi.string().trim().min(5).max(140),
     description: Joi.string().trim().max(2000).allow('', null).optional(),
-    type: Joi.string().trim().custom(normalizeTypeInput).required(),
+    type: Joi.string().trim().custom(normalizeTypeInput),
     category: Joi.string().trim().optional(),
     testingMethod: Joi.string().trim().lowercase().valid(...TESTING_METHOD_ALLOWLIST).optional(),
-    priority: Joi.string().trim().custom(normalizePriorityInput).required(),
-    severity: Joi.string().trim().custom(normalizeSeverityInput).default('Major'),
+    priority: Joi.string().trim().custom(normalizePriorityInput),
+    severity: Joi.string().trim().custom(normalizeSeverityInput).optional(),
     preconditions: Joi.alternatives().try(
         Joi.array().items(Joi.string().trim().max(300)).max(15),
         Joi.string().trim().max(600).allow('')
     ).optional(),
-    steps: Joi.array().items(stepItemSchema).min(1).max(30).required(),
+    steps: Joi.array().items(stepItemSchema).min(1).max(30).custom(validateStepSequence),
     testData: Joi.alternatives().try(
         Joi.array().items(testDataItemSchema).max(30),
         Joi.string().trim().max(2000).allow('', null)
@@ -191,12 +268,27 @@ const caseEditSchema = Joi.object({
     requirement_ids: Joi.array().items(Joi.string().trim()).max(15).optional(),
     requirementReferences: Joi.array().items(requirementReferenceItemSchema).max(15).optional(),
     rationale: Joi.string().trim().max(300).allow('', null).optional(),
+    reviewStatus: Joi.string().trim().custom(normalizeReviewStatusInput).optional(),
+    approval_status: Joi.string().trim().custom(normalizeReviewStatusInput).optional(),
+    rejectedReason: Joi.string().trim().max(500).allow('', null).optional(),
+    rejected_reason: Joi.string().trim().max(500).allow('', null).optional(),
     confirmUnlinked: Joi.boolean().optional()
+};
+
+// 5. Case Edit / Proposal Schema (Full PUT update)
+const caseEditSchema = Joi.object({
+    ...commonEditableFields,
+    title: commonEditableFields.title.required(),
+    type: commonEditableFields.type.required(),
+    priority: commonEditableFields.priority.required(),
+    steps: commonEditableFields.steps.required()
 });
+
+// 5a. Case Partial Update Schema (PATCH update — preserves omitted fields)
+const casePatchSchema = Joi.object(commonEditableFields).min(1);
 
 // 5b. Manual Test Case Create Schema
 const caseCreateSchema = caseEditSchema.keys({
-    suiteId: Joi.string().trim().min(2).max(120).optional(),
     id: Joi.string().trim().min(3).max(64).pattern(/^[A-Za-z0-9_-]+$/).optional(),
     key: Joi.string().trim().min(3).max(64).pattern(/^[A-Za-z0-9_-]+$/).optional(),
     severity: Joi.string().trim().custom(normalizeSeverityInput).default('Major'),
@@ -248,10 +340,12 @@ module.exports = {
     containsHtml,
     detectCredentialWarnings,
     sanitizeAndValidateStrings,
+    sanitizeLogData,
     approvalSchema,
     approveRemainingSchema,
     undoApprovalSchema,
     caseEditSchema,
+    casePatchSchema,
     caseCreateSchema,
     regeneratePreviewSchema,
     regenerateApplySchema,

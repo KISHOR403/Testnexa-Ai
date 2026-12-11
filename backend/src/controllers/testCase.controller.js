@@ -265,6 +265,31 @@ const getTestCaseById = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Test case ID is required.' });
         }
 
+        const caseReviewService = require('../services/caseReview.service');
+        const detailed = await caseReviewService.getCaseWithDetails(id, userId, suiteId || null);
+        if (detailed) {
+            const access = await caseReviewService.resolveSuiteAccess(detailed.suite_id, req.user);
+            if (access.error) {
+                return res.status(access.status || 404).json({
+                    success: false,
+                    code: access.error,
+                    message: access.message || `Test case ${id} not found.`
+                });
+            }
+            const execMap = await getLatestExecutionsMap(null, userId);
+            const match = execMap[`${detailed.suite_id}:${detailed.id}`];
+            const payload = {
+                ...detailed,
+                suiteId: detailed.suite_id,
+                expectedResult: detailed.expectedResult || detailed.overallExpectedResult || detailed.expected || '',
+                overallExpectedResult: detailed.overallExpectedResult || detailed.expectedResult || detailed.expected || '',
+                testDataStructured: detailed.testDataStructured || detailed.test_data || [],
+                executionStatus: match ? match.status : 'not_executed',
+                latestExecution: match || null
+            };
+            return res.json({ success: true, data: payload });
+        }
+
         const sessionRes = await supabaseService.listSessions({
             userId,
             page: 1,

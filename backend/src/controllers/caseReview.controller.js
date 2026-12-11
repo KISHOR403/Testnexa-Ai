@@ -156,19 +156,22 @@ exports.createCase = async (req, res) => {
 
 /**
  * PUT /api/v1/cases/:id
- * Versioned test case edit with optimistic concurrency (If-Match or body.version)
+ * Versioned full test case edit with optimistic concurrency (If-Match or body.version)
  */
 exports.editCase = async (req, res) => {
     try {
         if (!checkBodySize(req, res)) return;
         const { id } = req.params;
         const ifMatch = req.headers?.['if-match'];
+        const suiteId = req.query?.suiteId || req.body?.suiteId || null;
 
         const result = await caseReviewService.editTestCase({
             caseId: id,
+            suiteId,
             ifMatchVersion: ifMatch,
-            payload: req.body,
-            user: req.user
+            payload: req.body || {},
+            user: req.user,
+            isPartial: false
         });
 
         return res.status(200).json(result);
@@ -177,6 +180,38 @@ exports.editCase = async (req, res) => {
         const code = err.code || 'SERVER_ERROR';
         const payload = { success: false, code, message: err.message };
         if (err.currentCase) payload.currentCase = err.currentCase;
+        if (err.conflict) payload.conflict = err.conflict;
+        return res.status(status).json(payload);
+    }
+};
+
+/**
+ * PATCH /api/v1/cases/:id
+ * Versioned partial test case update preserving omitted fields
+ */
+exports.patchCase = async (req, res) => {
+    try {
+        if (!checkBodySize(req, res)) return;
+        const { id } = req.params;
+        const ifMatch = req.headers?.['if-match'];
+        const suiteId = req.query?.suiteId || req.body?.suiteId || null;
+
+        const result = await caseReviewService.editTestCase({
+            caseId: id,
+            suiteId,
+            ifMatchVersion: ifMatch,
+            payload: req.body || {},
+            user: req.user,
+            isPartial: true
+        });
+
+        return res.status(200).json(result);
+    } catch (err) {
+        const status = err.statusCode || 500;
+        const code = err.code || 'SERVER_ERROR';
+        const payload = { success: false, code, message: err.message };
+        if (err.currentCase) payload.currentCase = err.currentCase;
+        if (err.conflict) payload.conflict = err.conflict;
         return res.status(status).json(payload);
     }
 };

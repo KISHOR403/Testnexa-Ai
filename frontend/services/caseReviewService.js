@@ -171,6 +171,28 @@ export const caseReviewService = {
         return res.data;
     },
 
+    patchCase: async (caseId, partialPayload, { version, confirmUnlinked = false } = {}) => {
+        const headers = getHeaders();
+        if (version !== undefined && version !== null) {
+            headers['If-Match'] = String(version);
+        }
+
+        const bodyData = {
+            ...partialPayload,
+            ...(version !== undefined ? { version } : {}),
+            ...(confirmUnlinked ? { confirmUnlinked: true } : {})
+        };
+
+        const response = await fetch(`${API_BASE_URL}/cases/${encodeURIComponent(caseId)}`, {
+            method: 'PATCH',
+            headers,
+            credentials: 'include',
+            body: JSON.stringify(bodyData)
+        });
+        const res = await handleResponse(response);
+        return res.data;
+    },
+
 
     /**
      * Get version history for a test case

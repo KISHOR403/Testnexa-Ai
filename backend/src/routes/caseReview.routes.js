@@ -22,6 +22,7 @@ router.patch('/:id/approval', protect, caseReviewController.updateApproval);
 
 // Step 4: Versioned Edit & History
 router.put('/:id', protect, caseReviewController.editCase);
+router.patch('/:id', protect, caseReviewController.patchCase);
 router.get('/:id/versions', protect, caseReviewController.getVersions);
 router.post('/:id/versions/:v/restore', protect, caseReviewController.restoreVersion);
 

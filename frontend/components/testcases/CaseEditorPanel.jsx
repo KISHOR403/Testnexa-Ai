@@ -92,6 +92,8 @@ export const CaseEditorPanel = ({
     const [touched, setTouched] = useState({});
     const [errors, setErrors] = useState({});
     const [newTagInput, setNewTagInput] = useState('');
+    const [tagWarning, setTagWarning] = useState('');
+    const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
     const [reqSearch, setReqSearch] = useState('');
     const [reqDropdownOpen, setReqDropdownOpen] = useState(false);
     const [confirmUnlinkModal, setConfirmUnlinkModal] = useState(false);
@@ -134,6 +136,7 @@ export const CaseEditorPanel = ({
             }
             case 'expectedResult': {
                 const e = String(value || '').trim();
+                if (!e) return 'Overall expected result is required.';
                 if (e.length > 600) return 'Expected result must not exceed 600 characters.';
                 if (/<[^>]*>/.test(e)) return 'HTML tags are not allowed.';
                 return null;
@@ -147,7 +150,20 @@ export const CaseEditorPanel = ({
                     const exp = String(st.expected || '').trim();
                     if (!act) return `Step ${i + 1} action cannot be empty.`;
                     if (act.length < 1 || act.length > 400) return `Step ${i + 1} action must be 1..400 chars.`;
-                    if (exp && exp.length > 400) return `Step ${i + 1} expected must be <= 400 chars.`;
+                    if (!exp) return `Step ${i + 1} expected result cannot be empty.`;
+                    if (exp.length > 400) return `Step ${i + 1} expected must be <= 400 chars.`;
+                }
+                return null;
+            }
+            case 'testDataStructured': {
+                if (!Array.isArray(value)) return null;
+                for (let i = 0; i < value.length; i++) {
+                    const row = value[i];
+                    const hasName = String(row.name || '').trim().length > 0;
+                    const hasVal = String(row.value ?? '').trim().length > 0;
+                    if (hasName !== hasVal) {
+                        return `Data item ${i + 1} requires both a name and a value.`;
+                    }
                 }
                 return null;
             }
@@ -172,6 +188,17 @@ export const CaseEditorPanel = ({
         document.addEventListener('mousedown', handleOutsideClick);
         return () => document.removeEventListener('mousedown', handleOutsideClick);
     }, []);
+
+    // Warn on browser navigation when unsaved changes exist
+    useEffect(() => {
+        if (!isDirty) return;
+        const handleBeforeUnload = (e) => {
+            e.preventDefault();
+            e.returnValue = '';
+        };
+        window.addEventListener('beforeunload', handleBeforeUnload);
+        return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+    }, [isDirty]);
 
     // Unsaved changes guard on Escape
     useEffect(() => {
@@ -209,7 +236,20 @@ export const CaseEditorPanel = ({
         setFormData(prev => ({ ...prev, preconditions: updated }));
     };
 
+    const movePrecondition = (idx, direction) => {
+        const targetIdx = idx + direction;
+        if (targetIdx < 0 || targetIdx >= formData.preconditions.length) return;
+        const updated = [...formData.preconditions];
+        const [moved] = updated.splice(idx, 1);
+        updated.splice(targetIdx, 0, moved);
+        setFormData(prev => ({ ...prev, preconditions: updated }));
+    };
+
     const removePrecondition = (idx) => {
+        const currentText = String(formData.preconditions[idx] || '').trim();
+        if (currentText && !window.confirm(`Remove precondition "${currentText.slice(0, 60)}"?`)) {
+            return;
+        }
         setFormData(prev => ({
             ...prev,
             preconditions: prev.preconditions.filter((_, i) => i !== idx)
@@ -272,7 +312,16 @@ export const CaseEditorPanel = ({
     // Tag handlers
     const addTag = (tag) => {
         const clean = tag.trim().replace(/^#/, '').slice(0, 30);
-        if (!clean || formData.tags.includes(clean) || formData.tags.length >= 10) return;
+        setTagWarning('');
+        if (!clean) return;
+        if (formData.tags.some(t => t.toLowerCase() === clean.toLowerCase())) {
+            setTagWarning(`Tag "#${clean}" already exists.`);
+            return;
+        }
+        if (formData.tags.length >= 10) {
+            setTagWarning('Maximum 10 tags allowed.');
+            return;
+        }
         setFormData(prev => ({ ...prev, tags: [...prev.tags, clean] }));
         setNewTagInput('');
     };
@@ -322,19 +371,23 @@ export const CaseEditorPanel = ({
     // Submit handler
     const handleSubmit = async (e) => {
         e?.preventDefault();
+        if (isSaving) return;
+        setSaveSuccessMsg('');
 
         // Run validation across all fields
         const titleErr = validateField('title', formData.title);
         const stepsErr = validateField('steps', formData.steps);
         const expErr = validateField('expectedResult', formData.expectedResult);
+        const dataErr = validateField('testDataStructured', formData.testDataStructured);
 
-        if (titleErr || stepsErr || expErr) {
+        if (titleErr || stepsErr || expErr || dataErr) {
             setErrors({
                 title: titleErr,
                 steps: stepsErr,
-                expectedResult: expErr
+                expectedResult: expErr,
+                testDataStructured: dataErr
             });
-            setTouched({ title: true, steps: true, expectedResult: true });
+            setTouched({ title: true, steps: true, expectedResult: true, testDataStructured: true });
             return;
         }
 
@@ -364,6 +417,7 @@ export const CaseEditorPanel = ({
                 overallExpectedResult: formData.expectedResult,
                 version: testCase?.version || 1
             });
+            setSaveSuccessMsg('Changes saved and persisted.');
         } catch (err) {
             if (err.status === 409 || err.code === 'CASE_CHANGED') {
                 const latestCase = err.data?.currentCase || err.data?.latestCase;
@@ -378,6 +432,10 @@ export const CaseEditorPanel = ({
     };
 
     const isApprovedBaseline = String(testCase?.approval_status || testCase?.status || '').toLowerCase() === 'approved';
+    const reviewStatusLabel = isCreateMode
+        ? 'Pending Review'
+        : (String(testCase?.approval_status || 'pending').charAt(0).toUpperCase() + String(testCase?.approval_status || 'pending').slice(1));
+    const methodBadgeLabel = formData.testingMethod === 'api' ? 'API' : formData.testingMethod === 'automated' ? 'Automated' : 'Manual';
 
     return (
         <div className="tn-case-editor">
@@ -385,8 +443,11 @@ export const CaseEditorPanel = ({
             <div className="tn-case-editor__header">
                 <div className="tn-case-editor__meta">
                     <span className="tn-tc-id-lg">{isCreateMode ? (formData.testCaseId || 'NEW CASE') : testCase.id}</span>
-                    {!isCreateMode && <span className="tn-version-badge">v{testCase.version || 1}</span>}
-                    <span className="tn-editor-mode-tag">{isCreateMode ? 'New Test Case' : 'Editing'}</span>
+                    <span className="tn-editor-mode-tag">{isCreateMode ? 'Create Test Case' : `Editing · v${testCase.version || 1}`}</span>
+                    <span className="tn-editor-meta-pill">{formData.type || 'Functional'}</span>
+                    <span className="tn-editor-meta-pill">{formData.priority || 'Medium'}</span>
+                    <span className="tn-editor-meta-pill">{methodBadgeLabel}</span>
+                    <span className="tn-editor-meta-pill">{reviewStatusLabel}</span>
                 </div>
                 <button
                     type="button"
@@ -514,16 +575,17 @@ export const CaseEditorPanel = ({
                     </div>
                     <textarea
                         id="case-edit-description"
-                        rows={2}
+                        rows={3}
                         value={formData.description}
                         onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                         placeholder="Scope and objective of this test case..."
                         maxLength={2000}
                     />
+                    <p className="tn-field-helper">Describe test scope, boundary conditions, or scenario context.</p>
                 </div>
 
-                {/* Classification Controls Grid */}
-                <div className="tn-form-grid-3" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+                {/* Classification Controls Grid (Responsive: 4 -> 2 -> 1 cols) */}
+                <div className="tn-form-grid-4">
                     <div className="tn-form-group">
                         <label htmlFor="case-edit-type">Category</label>
                         <select
@@ -600,28 +662,51 @@ export const CaseEditorPanel = ({
                         <div className="tn-editor-preconditions-list">
                             {formData.preconditions.map((item, idx) => (
                                 <div key={idx} className="tn-precondition-edit-row">
-                                    <span className="tn-step-bullet">•</span>
+                                    <span className="tn-step-bullet">{String(idx + 1).padStart(2, '0')}</span>
                                     <input
                                         type="text"
                                         value={item}
                                         placeholder="e.g. User account is active in staging database"
                                         maxLength={300}
                                         onChange={(e) => updatePrecondition(idx, e.target.value)}
+                                        aria-label={`Precondition ${idx + 1}`}
                                     />
-                                    <button
-                                        type="button"
-                                        className="tn-btn-icon"
-                                        onClick={() => removePrecondition(idx)}
-                                        aria-label="Remove precondition"
-                                        title="Remove"
-                                    >
-                                        <Trash2 size={13} />
-                                    </button>
+                                    <div className="tn-row-controls">
+                                        <button
+                                            type="button"
+                                            className="tn-btn-icon"
+                                            disabled={idx === 0}
+                                            onClick={() => movePrecondition(idx, -1)}
+                                            aria-label={`Move precondition ${idx + 1} up`}
+                                            title="Move up"
+                                        >
+                                            <ArrowUp size={12} />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="tn-btn-icon"
+                                            disabled={idx === formData.preconditions.length - 1}
+                                            onClick={() => movePrecondition(idx, 1)}
+                                            aria-label={`Move precondition ${idx + 1} down`}
+                                            title="Move down"
+                                        >
+                                            <ArrowDown size={12} />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="tn-btn-icon tn-btn-icon--danger"
+                                            onClick={() => removePrecondition(idx)}
+                                            aria-label={`Remove precondition ${idx + 1}`}
+                                            title="Remove precondition"
+                                        >
+                                            <Trash2 size={13} />
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                         </div>
                     ) : (
-                        <p className="tn-empty-hint">No preconditions defined. Click "+ Add Precondition" to specify setup requirements.</p>
+                        <p className="tn-field-helper">No preconditions defined. Click "+ Add Precondition" to specify required starting state.</p>
                     )}
                 </div>
 
@@ -650,7 +735,7 @@ export const CaseEditorPanel = ({
                             <div key={idx} className="tn-editor-step-card">
                                 <div className="tn-step-card__top">
                                     <div className="tn-step-card__num">
-                                        <span>{String(idx + 1).padStart(2, '0')}</span>
+                                        <span>Step {String(idx + 1).padStart(2, '0')}</span>
                                     </div>
                                     <div className="tn-step-card__controls">
                                         <button
@@ -659,7 +744,7 @@ export const CaseEditorPanel = ({
                                             disabled={idx === 0}
                                             onClick={() => moveStep(idx, -1)}
                                             title="Move step up"
-                                            aria-label="Move up"
+                                            aria-label={`Move step ${idx + 1} up`}
                                         >
                                             <ArrowUp size={12} />
                                         </button>
@@ -669,7 +754,7 @@ export const CaseEditorPanel = ({
                                             disabled={idx === formData.steps.length - 1}
                                             onClick={() => moveStep(idx, 1)}
                                             title="Move step down"
-                                            aria-label="Move down"
+                                            aria-label={`Move step ${idx + 1} down`}
                                         >
                                             <ArrowDown size={12} />
                                         </button>
@@ -678,8 +763,8 @@ export const CaseEditorPanel = ({
                                             className="tn-btn-icon tn-btn-icon--danger"
                                             disabled={formData.steps.length <= 1}
                                             onClick={() => removeStep(idx)}
-                                            title="Remove step"
-                                            aria-label="Remove step"
+                                            title="Delete step"
+                                            aria-label={`Remove step ${idx + 1}`}
                                         >
                                             <Trash2 size={13} />
                                         </button>
@@ -688,30 +773,40 @@ export const CaseEditorPanel = ({
 
                                 <div className="tn-step-card__inputs">
                                     <div className="tn-input-field">
-                                        <span className="tn-sublabel">Action <span className="tn-required">*</span></span>
-                                        <input
-                                            type="text"
+                                        <label htmlFor={`step-action-${idx}`} className="tn-sublabel">
+                                            Action <span className="tn-required">*</span>
+                                        </label>
+                                        <textarea
+                                            id={`step-action-${idx}`}
+                                            rows={2}
                                             required
                                             value={st.action}
-                                            placeholder="User action to execute..."
+                                            placeholder={`Describe exact action for step ${idx + 1}...`}
                                             maxLength={400}
                                             onChange={(e) => updateStep(idx, 'action', e.target.value)}
                                             onBlur={() => handleBlur('steps')}
                                         />
                                     </div>
                                     <div className="tn-input-field">
-                                        <span className="tn-sublabel">Expected Result <span className="tn-required">*</span></span>
-                                        <input
-                                            type="text"
+                                        <label htmlFor={`step-expected-${idx}`} className="tn-sublabel">
+                                            Expected Result <span className="tn-required">*</span>
+                                        </label>
+                                        <textarea
+                                            id={`step-expected-${idx}`}
+                                            rows={2}
                                             value={st.expected}
-                                            placeholder="Concrete outcome for this step..."
+                                            placeholder="Concrete, observable outcome after this action..."
                                             maxLength={400}
                                             onChange={(e) => updateStep(idx, 'expected', e.target.value)}
+                                            onBlur={() => handleBlur('steps')}
                                         />
                                     </div>
                                     <div className="tn-input-field">
-                                        <span className="tn-sublabel">Test Data Reference</span>
+                                        <label htmlFor={`step-data-${idx}`} className="tn-sublabel">
+                                            Test Data Reference
+                                        </label>
                                         <input
+                                            id={`step-data-${idx}`}
                                             type="text"
                                             value={st.data}
                                             placeholder="e.g. <valid_email> or payload key"
@@ -736,34 +831,40 @@ export const CaseEditorPanel = ({
                         )}
                     </div>
                     {formData.testDataStructured.length === 0 ? (
-                        <p style={{ fontSize: '12px', color: 'var(--text-3)', margin: 0 }}>
-                            No structured test data added yet. Add illustrative/placeholder input sets (valid, invalid, boundary, empty).
+                        <p className="tn-field-helper">
+                            No structured test data added yet. Add illustrative/placeholder input sets (valid, invalid, boundary, empty, JSON).
                         </p>
                     ) : (
-                        <div className="tn-editor-preconditions-list" style={{ gap: '8px' }}>
+                        <div className="tn-data-editor-table">
+                            <div className="tn-data-editor-head">
+                                <span>Data Name</span>
+                                <span>Value</span>
+                                <span>Data Type</span>
+                                <span>Classification</span>
+                                <span aria-hidden="true" />
+                            </div>
                             {formData.testDataStructured.map((d, dIdx) => (
-                                <div key={dIdx} className="tn-precondition-edit-row" style={{ flexWrap: 'wrap', gap: '6px' }}>
+                                <div key={dIdx} className="tn-data-editor-row">
                                     <input
                                         type="text"
                                         placeholder="Name (e.g. Email)"
+                                        aria-label={`Data name ${dIdx + 1}`}
                                         value={d.name}
                                         maxLength={120}
                                         onChange={(e) => updateTestDataRow(dIdx, 'name', e.target.value)}
-                                        style={{ flex: '1 1 130px' }}
                                     />
-                                    <input
-                                        type="text"
-                                        placeholder="Value / Placeholder (e.g. <valid_email>)"
+                                    <textarea
+                                        rows={d.dataType === 'json' || d.dataType === 'object' ? 2 : 1}
+                                        placeholder='Value / Placeholder (e.g. <valid_email> or {"key":"val"})'
+                                        aria-label={`Data value ${dIdx + 1}`}
                                         value={d.value}
-                                        maxLength={400}
+                                        maxLength={500}
                                         onChange={(e) => updateTestDataRow(dIdx, 'value', e.target.value)}
-                                        style={{ flex: '2 1 180px' }}
                                     />
                                     <select
                                         aria-label={`Data type ${dIdx + 1}`}
                                         value={d.dataType}
                                         onChange={(e) => updateTestDataRow(dIdx, 'dataType', e.target.value)}
-                                        style={{ flex: '0 1 95px' }}
                                     >
                                         <option value="string">string</option>
                                         <option value="number">number</option>
@@ -775,7 +876,6 @@ export const CaseEditorPanel = ({
                                         aria-label={`Classification ${dIdx + 1}`}
                                         value={d.classification}
                                         onChange={(e) => updateTestDataRow(dIdx, 'classification', e.target.value)}
-                                        style={{ flex: '0 1 110px' }}
                                     >
                                         <option value="valid">valid</option>
                                         <option value="invalid">invalid</option>
@@ -789,6 +889,7 @@ export const CaseEditorPanel = ({
                                         className="tn-btn-icon tn-btn-icon--danger"
                                         onClick={() => removeTestDataRow(dIdx)}
                                         aria-label={`Remove test data item ${dIdx + 1}`}
+                                        title="Remove data item"
                                     >
                                         <Trash2 size={13} />
                                     </button>
@@ -796,12 +897,17 @@ export const CaseEditorPanel = ({
                             ))}
                         </div>
                     )}
+                    {touched.testDataStructured && errors.testDataStructured && (
+                        <span className="tn-field-error">{errors.testDataStructured}</span>
+                    )}
                 </div>
 
                 {/* Overall Expected Result */}
                 <div className="tn-form-group">
                     <div className="tn-form-label-row">
-                        <label htmlFor="case-edit-expected">Expected Result</label>
+                        <label htmlFor="case-edit-expected">
+                            Overall Expected Result <span className="tn-required">*</span>
+                        </label>
                         <span className="tn-char-counter">{formData.expectedResult.length}/600</span>
                     </div>
                     <textarea
@@ -810,112 +916,148 @@ export const CaseEditorPanel = ({
                         value={formData.expectedResult}
                         onChange={(e) => setFormData(prev => ({ ...prev, expectedResult: e.target.value }))}
                         onBlur={() => handleBlur('expectedResult')}
-                        placeholder="System behaves strictly as defined in requirement specification."
+                        placeholder="Measurable final application outcome after all steps complete..."
                         maxLength={600}
                         className={touched.expectedResult && errors.expectedResult ? 'is-invalid' : ''}
                     />
+                    <p className="tn-field-helper">Overall end-of-test acceptance outcome (kept distinct from individual step expectations).</p>
                     {touched.expectedResult && errors.expectedResult && (
                         <span className="tn-field-error">{errors.expectedResult}</span>
                     )}
                 </div>
 
-                {/* Requirement Links (Searchable multi-select) */}
+                {/* Requirement Traceability (Searchable multi-select with titles & status) */}
                 <div className="tn-form-group" ref={dropdownRef}>
                     <div className="tn-form-label-row">
-                        <label>Linked Requirements ({formData.requirement_ids.length}/10)</label>
+                        <label>Requirement Traceability ({formData.requirement_ids.length}/10)</label>
                     </div>
 
-                    <div className="tn-req-chips-wrap">
-                        {formData.requirement_ids.map(reqId => (
-                            <span key={reqId} className="tn-req-pill-editable">
-                                <code>{reqId}</code>
-                                <button
-                                    type="button"
-                                    onClick={() => handleRequestRemoveRequirement(reqId)}
-                                    title={`Unlink ${reqId}`}
-                                    aria-label={`Unlink ${reqId}`}
-                                >
-                                    <X size={11} />
-                                </button>
-                            </span>
-                        ))}
-
-                        {formData.requirement_ids.length < 10 && (
-                            <div className="tn-req-picker-anchor">
-                                <button
-                                    type="button"
-                                    className="tn-req-picker-btn"
-                                    onClick={() => setReqDropdownOpen(prev => !prev)}
-                                >
-                                    <Plus size={11} /> Link Requirement
-                                </button>
-
-                                {reqDropdownOpen && (
-                                    <div className="tn-req-picker-dropdown">
-                                        <div className="tn-req-search-box">
-                                            <Search size={13} />
-                                            <input
-                                                type="text"
-                                                placeholder="Search requirement key or title..."
-                                                value={reqSearch}
-                                                onChange={(e) => setReqSearch(e.target.value)}
-                                                autoFocus
-                                            />
+                    {formData.requirement_ids.length === 0 ? (
+                        <div className="tn-req-trace-row">
+                            <div className="tn-req-trace-row__info">
+                                <code>Unlinked</code>
+                                <span className="tn-req-trace-row__title">No originating requirement linked to this test case.</span>
+                            </div>
+                            <span className="tn-editor-meta-pill">Unlinked</span>
+                        </div>
+                    ) : (
+                        <div className="tn-req-trace-list">
+                            {formData.requirement_ids.map(reqId => {
+                                const reqObj = suiteRequirements.find(r => (r.key || r.id) === reqId);
+                                return (
+                                    <div key={reqId} className="tn-req-trace-row">
+                                        <div className="tn-req-trace-row__info">
+                                            <code>{reqId}</code>
+                                            {reqObj?.title && (
+                                                <span className="tn-req-trace-row__title">{reqObj.title}</span>
+                                            )}
                                         </div>
-                                        <div className="tn-req-picker-list">
-                                            {suiteRequirements
-                                                .filter(r => {
-                                                    const key = r.key || r.id;
-                                                    if (formData.requirement_ids.includes(key)) return false;
-                                                    const term = reqSearch.toLowerCase();
-                                                    return !term || `${key} ${r.title || ''}`.toLowerCase().includes(term);
-                                                })
-                                                .map(r => {
-                                                    const key = r.key || r.id;
-                                                    return (
-                                                        <button
-                                                            key={key}
-                                                            type="button"
-                                                            className="tn-req-picker-item"
-                                                            onClick={() => handleAddRequirement(key)}
-                                                        >
-                                                            <code>{key}</code>
-                                                            <span>{r.title}</span>
-                                                        </button>
-                                                    );
-                                                })}
+                                        <div className="tn-row-controls">
+                                            <span className="tn-editor-meta-pill">Linked</span>
+                                            <button
+                                                type="button"
+                                                className="tn-btn-icon tn-btn-icon--danger"
+                                                onClick={() => handleRequestRemoveRequirement(reqId)}
+                                                title={`Unlink ${reqId}`}
+                                                aria-label={`Unlink ${reqId}`}
+                                            >
+                                                <X size={12} />
+                                            </button>
                                         </div>
                                     </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {formData.requirement_ids.length < 10 && (
+                        <div className="tn-req-picker-anchor">
+                            <button
+                                type="button"
+                                className="tn-req-picker-btn"
+                                onClick={() => setReqDropdownOpen(prev => !prev)}
+                            >
+                                <Plus size={12} /> Link Requirement
+                            </button>
+
+                            {reqDropdownOpen && (
+                                <div className="tn-req-picker-dropdown">
+                                    <div className="tn-req-search-box">
+                                        <Search size={13} />
+                                        <input
+                                            type="text"
+                                            placeholder="Search requirement key or title..."
+                                            value={reqSearch}
+                                            onChange={(e) => setReqSearch(e.target.value)}
+                                            autoFocus
+                                        />
+                                    </div>
+                                    <div className="tn-req-picker-list">
+                                        {suiteRequirements
+                                            .filter(r => {
+                                                const key = r.key || r.id;
+                                                if (formData.requirement_ids.includes(key)) return false;
+                                                const term = reqSearch.toLowerCase();
+                                                return !term || `${key} ${r.title || ''}`.toLowerCase().includes(term);
+                                            })
+                                            .map(r => {
+                                                const key = r.key || r.id;
+                                                return (
+                                                    <button
+                                                        key={key}
+                                                        type="button"
+                                                        className="tn-req-picker-item"
+                                                        onClick={() => handleAddRequirement(key)}
+                                                    >
+                                                        <code>{key}</code>
+                                                        <span>{r.title}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        {suiteRequirements.filter(r => !formData.requirement_ids.includes(r.key || r.id)).length === 0 && (
+                                            <div className="tn-field-helper" style={{ padding: '8px 10px' }}>
+                                                All workspace requirements in this suite are already linked.
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 {/* Tags */}
                 <div className="tn-form-group">
-                    <label>Tags ({formData.tags.length}/10)</label>
+                    <div className="tn-form-label-row">
+                        <label htmlFor="case-edit-tag-input">Tags ({formData.tags.length}/10)</label>
+                    </div>
                     <div className="tn-tag-input-row">
-                        <div className="tn-tag-list">
-                            {formData.tags.map(tag => (
-                                <span key={tag} className="tn-tag-editable">
-                                    <span>#{tag}</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => removeTag(tag)}
-                                        aria-label={`Remove tag ${tag}`}
-                                    >
-                                        <X size={10} />
-                                    </button>
-                                </span>
-                            ))}
-                        </div>
+                        {formData.tags.length > 0 && (
+                            <div className="tn-tag-list">
+                                {formData.tags.map(tag => (
+                                    <span key={tag} className="tn-tag-editable">
+                                        <span>#{tag}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => removeTag(tag)}
+                                            aria-label={`Remove tag ${tag}`}
+                                        >
+                                            <X size={10} />
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
                         {formData.tags.length < 10 && (
                             <input
+                                id="case-edit-tag-input"
                                 type="text"
-                                placeholder="Add tag and press Enter..."
+                                placeholder="Add tag and press Enter (e.g. smoke, regression)..."
                                 value={newTagInput}
-                                onChange={(e) => setNewTagInput(e.target.value)}
+                                onChange={(e) => {
+                                    setNewTagInput(e.target.value);
+                                    if (tagWarning) setTagWarning('');
+                                }}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter') {
                                         e.preventDefault();
@@ -926,6 +1068,7 @@ export const CaseEditorPanel = ({
                                 className="tn-tag-inline-input"
                             />
                         )}
+                        {tagWarning && <span className="tn-field-error">{tagWarning}</span>}
                     </div>
                 </div>
 
@@ -935,6 +1078,13 @@ export const CaseEditorPanel = ({
                         <div className="tn-approval-reset-warning">
                             <AlertCircle size={13} />
                             <span>Saving will reset approval to <strong>Pending</strong>.</span>
+                        </div>
+                    )}
+
+                    {saveSuccessMsg && (
+                        <div className="tn-form-success" role="status">
+                            <Check size={13} />
+                            <span>{saveSuccessMsg}</span>
                         </div>
                     )}
 
@@ -966,7 +1116,7 @@ export const CaseEditorPanel = ({
                             disabled={isSaving || !isDirty}
                         >
                             <Check size={14} />
-                            <span>{isSaving ? 'Saving…' : 'Save changes'}</span>
+                            <span>{isSaving ? 'Saving…' : isCreateMode ? 'Create Test Case' : 'Save Changes'}</span>
                         </button>
                     </div>
                 </div>

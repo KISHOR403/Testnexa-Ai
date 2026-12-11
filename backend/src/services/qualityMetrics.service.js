@@ -94,6 +94,7 @@ const extractNormalizedRequirements = (session, testCases = []) => {
 
     const addReq = (id, title, category = 'Functional', priority = 'Medium', explicitCases = [], source = 'derived', source_quote = '', description = '') => {
         const cleanId = String(id || '').trim();
+        if (cleanId.toLowerCase() === 'unlinked') return;
         const cleanTitle = String(title || cleanId || 'Requirement specification').trim();
         if (!cleanId && !cleanTitle) return;
 
@@ -145,7 +146,7 @@ const extractNormalizedRequirements = (session, testCases = []) => {
     testCases.forEach(tc => {
         const raw = tc.raw || tc;
         const reqId = String(tc.requirementId || tc.reqId || raw.requirementId || raw.reqId || '').trim();
-        if (reqId) {
+        if (reqId && reqId.toLowerCase() !== 'unlinked') {
             const key = reqId;
             if (!requirementsMap.has(key)) {
                 // Inferred requirements are strictly marked 'derived'

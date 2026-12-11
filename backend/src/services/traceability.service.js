@@ -163,7 +163,7 @@ const getExecutionStatusMap = async (suiteId, userId) => {
             sort: 'newest'
         });
 
-        const runs = runsResult.runs || [];
+        const runs = (runsResult.runs || []).filter(r => !suiteId || String(r.suiteId || r.suite_id || '') === String(suiteId));
         for (const run of runs) {
             const runCases = await supabaseService.getRunCases(run.id).catch(() => []);
             for (const rc of runCases) {
