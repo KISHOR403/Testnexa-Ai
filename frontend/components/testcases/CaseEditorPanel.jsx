@@ -19,38 +19,69 @@ const checkCredentialWarning = (text) => {
 };
 
 export const CaseEditorPanel = ({
-    testCase,
+    testCase = null,
+    mode = null,
     suiteRequirements = [],
     onSave,
     onCancel,
     isSaving = false
 }) => {
+    const isCreateMode = mode === 'create' || !testCase || !testCase.id;
+
     // Current server baseline
     const initialSnapshot = useMemo(() => {
         const rawSteps = Array.isArray(testCase?.steps) && testCase.steps.length > 0
-            ? testCase.steps.map(s => typeof s === 'object' && s !== null
-                ? { action: String(s.action || s.step || ''), expected: String(s.expected || ''), data: String(s.data || s.testData || '') }
-                : { action: String(s), expected: '', data: '' })
-            : [{ action: '', expected: '', data: '' }];
+            ? testCase.steps.map((s, idx) => typeof s === 'object' && s !== null
+                ? {
+                    stepNumber: Number(s.stepNumber || s.step || idx + 1) || (idx + 1),
+                    action: String(s.action || s.step || ''),
+                    expected: String(s.expectedResult || s.expected || ''),
+                    data: String(s.testDataReference || s.data || s.testData || '')
+                }
+                : { stepNumber: idx + 1, action: String(s), expected: '', data: '' })
+            : [{ stepNumber: 1, action: '', expected: '', data: '' }];
 
         const rawPreconditions = Array.isArray(testCase?.preconditions)
             ? testCase.preconditions.map(String)
             : (testCase?.preconditions ? [String(testCase.preconditions)] : []);
 
         const rawReqIds = Array.isArray(testCase?.requirement_ids) && testCase.requirement_ids.length > 0
-            ? testCase.requirement_ids.map(String)
-            : (testCase?.requirementId ? [String(testCase.requirementId)] : (testCase?.reqId ? [String(testCase.reqId)] : []));
+            ? testCase.requirement_ids.filter(r => r && r !== 'Unlinked').map(String)
+            : (testCase?.requirementId && testCase.requirementId !== 'Unlinked'
+                ? [String(testCase.requirementId)]
+                : (testCase?.reqId && testCase.reqId !== 'Unlinked' ? [String(testCase.reqId)] : []));
+
+        const rawStructuredData = Array.isArray(testCase?.testDataStructured) && testCase.testDataStructured.length > 0
+            ? testCase.testDataStructured.map(d => ({
+                name: String(d.name || ''),
+                value: String(d.value ?? ''),
+                dataType: String(d.dataType || 'string'),
+                classification: String(d.classification || 'valid')
+            }))
+            : (Array.isArray(testCase?.test_data) && testCase.test_data.length > 0
+                ? testCase.test_data.map(d => ({
+                    name: String(d.name || ''),
+                    value: String(d.value ?? ''),
+                    dataType: String(d.dataType || 'string'),
+                    classification: String(d.classification || 'valid')
+                }))
+                : []);
 
         const rawTags = Array.isArray(testCase?.tags) ? testCase.tags.map(String) : [];
 
         return {
+            testCaseId: String(testCase?.id || testCase?.key || ''),
             title: String(testCase?.title || ''),
+            description: String(testCase?.description || ''),
             type: String(testCase?.type || 'Functional'),
+            testingMethod: String(testCase?.testingMethod || testCase?.testing_method || (String(testCase?.type || '').toLowerCase() === 'api' ? 'api' : 'manual')),
             priority: String(testCase?.priority || 'Medium'),
             severity: String(testCase?.severity || 'Major'),
             preconditions: rawPreconditions,
             steps: rawSteps,
-            expectedResult: String(testCase?.expectedResult || testCase?.expected || ''),
+            testDataStructured: rawStructuredData,
+            expectedResult: String(testCase?.expectedResult || testCase?.overallExpectedResult || testCase?.expected || ''),
+            rationale: String(testCase?.rationale || ''),
             tags: rawTags,
             requirement_ids: rawReqIds,
             version: testCase?.version || 1
@@ -190,7 +221,28 @@ export const CaseEditorPanel = ({
         if (formData.steps.length >= 30) return;
         setFormData(prev => ({
             ...prev,
-            steps: [...prev.steps, { action: '', expected: '', data: '' }]
+            steps: [...prev.steps, { stepNumber: prev.steps.length + 1, action: '', expected: '', data: '' }]
+        }));
+    };
+
+    const addTestDataRow = () => {
+        if (formData.testDataStructured.length >= 30) return;
+        setFormData(prev => ({
+            ...prev,
+            testDataStructured: [...prev.testDataStructured, { name: '', value: '', dataType: 'string', classification: 'valid' }]
+        }));
+    };
+
+    const updateTestDataRow = (idx, field, val) => {
+        const updated = [...formData.testDataStructured];
+        updated[idx] = { ...updated[idx], [field]: val };
+        setFormData(prev => ({ ...prev, testDataStructured: updated }));
+    };
+
+    const removeTestDataRow = (idx) => {
+        setFormData(prev => ({
+            ...prev,
+            testDataStructured: prev.testDataStructured.filter((_, i) => i !== idx)
         }));
     };
 
@@ -287,8 +339,29 @@ export const CaseEditorPanel = ({
         }
 
         try {
+            const formattedSteps = formData.steps.map((st, idx) => ({
+                stepNumber: idx + 1,
+                action: String(st.action || '').trim(),
+                expected: String(st.expected || '').trim(),
+                expectedResult: String(st.expected || '').trim(),
+                data: String(st.data || '').trim(),
+                testDataReference: String(st.data || '').trim()
+            }));
+            const validStructuredData = (formData.testDataStructured || [])
+                .filter(d => String(d.name || '').trim().length > 0 || String(d.value ?? '').trim().length > 0)
+                .map(d => ({
+                    name: String(d.name || 'Input').trim(),
+                    value: String(d.value ?? ''),
+                    dataType: String(d.dataType || 'string').trim(),
+                    classification: String(d.classification || 'valid').trim()
+                }));
             await onSave({
                 ...formData,
+                testCaseId: isCreateMode ? (String(formData.testCaseId || '').trim() || undefined) : testCase.id,
+                steps: formattedSteps,
+                testDataStructured: validStructuredData,
+                testData: validStructuredData,
+                overallExpectedResult: formData.expectedResult,
                 version: testCase?.version || 1
             });
         } catch (err) {
@@ -311,9 +384,9 @@ export const CaseEditorPanel = ({
             {/* Header */}
             <div className="tn-case-editor__header">
                 <div className="tn-case-editor__meta">
-                    <span className="tn-tc-id-lg">{testCase.id}</span>
-                    <span className="tn-version-badge">v{testCase.version || 1}</span>
-                    <span className="tn-editor-mode-tag">Editing</span>
+                    <span className="tn-tc-id-lg">{isCreateMode ? (formData.testCaseId || 'NEW CASE') : testCase.id}</span>
+                    {!isCreateMode && <span className="tn-version-badge">v{testCase.version || 1}</span>}
+                    <span className="tn-editor-mode-tag">{isCreateMode ? 'New Test Case' : 'Editing'}</span>
                 </div>
                 <button
                     type="button"
@@ -395,6 +468,22 @@ export const CaseEditorPanel = ({
             {/* Form Body */}
             <form onSubmit={handleSubmit} className="tn-case-editor__body">
                 {/* Title */}
+                {isCreateMode && (
+                    <div className="tn-form-group">
+                        <div className="tn-form-label-row">
+                            <label htmlFor="case-edit-id">Test Case ID (Optional — auto-generated if empty)</label>
+                        </div>
+                        <input
+                            id="case-edit-id"
+                            type="text"
+                            value={formData.testCaseId}
+                            onChange={(e) => setFormData(prev => ({ ...prev, testCaseId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') }))}
+                            placeholder="e.g. TC_LOGIN_004"
+                            maxLength={64}
+                        />
+                    </div>
+                )}
+
                 <div className="tn-form-group">
                     <div className="tn-form-label-row">
                         <label htmlFor="case-edit-title">
@@ -409,7 +498,7 @@ export const CaseEditorPanel = ({
                         value={formData.title}
                         onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
                         onBlur={() => handleBlur('title')}
-                        placeholder="e.g. Verify user login with valid credentials"
+                        placeholder="e.g. Verify login fails when an incorrect password is entered"
                         maxLength={140}
                         className={touched.title && errors.title ? 'is-invalid' : ''}
                     />
@@ -418,10 +507,25 @@ export const CaseEditorPanel = ({
                     )}
                 </div>
 
+                <div className="tn-form-group">
+                    <div className="tn-form-label-row">
+                        <label htmlFor="case-edit-description">Overview / Description</label>
+                        <span className="tn-char-counter">{formData.description.length}/2000</span>
+                    </div>
+                    <textarea
+                        id="case-edit-description"
+                        rows={2}
+                        value={formData.description}
+                        onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                        placeholder="Scope and objective of this test case..."
+                        maxLength={2000}
+                    />
+                </div>
+
                 {/* Classification Controls Grid */}
-                <div className="tn-form-grid-3">
+                <div className="tn-form-grid-3" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
                     <div className="tn-form-group">
-                        <label htmlFor="case-edit-type">Type</label>
+                        <label htmlFor="case-edit-type">Category</label>
                         <select
                             id="case-edit-type"
                             value={formData.type}
@@ -430,8 +534,22 @@ export const CaseEditorPanel = ({
                             <option value="Functional">Functional</option>
                             <option value="Negative">Negative</option>
                             <option value="Edge Case">Edge Case</option>
+                            <option value="Non-Functional">Non-Functional</option>
                             <option value="Security">Security</option>
                             <option value="API">API</option>
+                        </select>
+                    </div>
+
+                    <div className="tn-form-group">
+                        <label htmlFor="case-edit-method">Testing Method</label>
+                        <select
+                            id="case-edit-method"
+                            value={formData.testingMethod}
+                            onChange={(e) => setFormData(prev => ({ ...prev, testingMethod: e.target.value }))}
+                        >
+                            <option value="manual">Manual</option>
+                            <option value="automated">Automated</option>
+                            <option value="api">API</option>
                         </select>
                     </div>
 
@@ -443,6 +561,7 @@ export const CaseEditorPanel = ({
                             onChange={(e) => setFormData(prev => ({ ...prev, priority: e.target.value }))}
                         >
                             <option value="High">High</option>
+                            <option value="Medium-High">Medium-High</option>
                             <option value="Medium">Medium</option>
                             <option value="Low">Low</option>
                         </select>
@@ -581,21 +700,21 @@ export const CaseEditorPanel = ({
                                         />
                                     </div>
                                     <div className="tn-input-field">
-                                        <span className="tn-sublabel">Expected Outcome</span>
+                                        <span className="tn-sublabel">Expected Result <span className="tn-required">*</span></span>
                                         <input
                                             type="text"
                                             value={st.expected}
-                                            placeholder="Expected UI or system state..."
+                                            placeholder="Concrete outcome for this step..."
                                             maxLength={400}
                                             onChange={(e) => updateStep(idx, 'expected', e.target.value)}
                                         />
                                     </div>
                                     <div className="tn-input-field">
-                                        <span className="tn-sublabel">Test Data (Optional)</span>
+                                        <span className="tn-sublabel">Test Data Reference</span>
                                         <input
                                             type="text"
                                             value={st.data}
-                                            placeholder="e.g. username=test@example.com"
+                                            placeholder="e.g. <valid_email> or payload key"
                                             maxLength={400}
                                             onChange={(e) => updateStep(idx, 'data', e.target.value)}
                                         />
@@ -604,6 +723,79 @@ export const CaseEditorPanel = ({
                             </div>
                         ))}
                     </div>
+                </div>
+
+                {/* Structured Test Data */}
+                <div className="tn-form-group">
+                    <div className="tn-form-label-row">
+                        <label>Structured Test Data ({formData.testDataStructured.length}/30)</label>
+                        {formData.testDataStructured.length < 30 && (
+                            <button type="button" className="tn-link-btn" onClick={addTestDataRow}>
+                                <Plus size={12} /> Add Data Item
+                            </button>
+                        )}
+                    </div>
+                    {formData.testDataStructured.length === 0 ? (
+                        <p style={{ fontSize: '12px', color: 'var(--text-3)', margin: 0 }}>
+                            No structured test data added yet. Add illustrative/placeholder input sets (valid, invalid, boundary, empty).
+                        </p>
+                    ) : (
+                        <div className="tn-editor-preconditions-list" style={{ gap: '8px' }}>
+                            {formData.testDataStructured.map((d, dIdx) => (
+                                <div key={dIdx} className="tn-precondition-edit-row" style={{ flexWrap: 'wrap', gap: '6px' }}>
+                                    <input
+                                        type="text"
+                                        placeholder="Name (e.g. Email)"
+                                        value={d.name}
+                                        maxLength={120}
+                                        onChange={(e) => updateTestDataRow(dIdx, 'name', e.target.value)}
+                                        style={{ flex: '1 1 130px' }}
+                                    />
+                                    <input
+                                        type="text"
+                                        placeholder="Value / Placeholder (e.g. <valid_email>)"
+                                        value={d.value}
+                                        maxLength={400}
+                                        onChange={(e) => updateTestDataRow(dIdx, 'value', e.target.value)}
+                                        style={{ flex: '2 1 180px' }}
+                                    />
+                                    <select
+                                        aria-label={`Data type ${dIdx + 1}`}
+                                        value={d.dataType}
+                                        onChange={(e) => updateTestDataRow(dIdx, 'dataType', e.target.value)}
+                                        style={{ flex: '0 1 95px' }}
+                                    >
+                                        <option value="string">string</option>
+                                        <option value="number">number</option>
+                                        <option value="boolean">boolean</option>
+                                        <option value="json">json</option>
+                                        <option value="object">object</option>
+                                    </select>
+                                    <select
+                                        aria-label={`Classification ${dIdx + 1}`}
+                                        value={d.classification}
+                                        onChange={(e) => updateTestDataRow(dIdx, 'classification', e.target.value)}
+                                        style={{ flex: '0 1 110px' }}
+                                    >
+                                        <option value="valid">valid</option>
+                                        <option value="invalid">invalid</option>
+                                        <option value="boundary">boundary</option>
+                                        <option value="empty">empty</option>
+                                        <option value="sample">sample</option>
+                                        <option value="reference">reference</option>
+                                    </select>
+                                    <button
+                                        type="button"
+                                        className="tn-btn-icon tn-btn-icon--danger"
+                                        onClick={() => removeTestDataRow(dIdx)}
+                                        aria-label={`Remove test data item ${dIdx + 1}`}
+                                    >
+                                        <Trash2 size={13} />
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 {/* Overall Expected Result */}

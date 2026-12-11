@@ -122,3 +122,19 @@ When `Accept: text/event-stream` or `stream: true` is sent to `POST /api/v1/ai/g
 - `metrics`: canonical counts from `qualityMetrics.service.js` (`docs/METRICS.md`): `totalCount`, `pendingCount`, `approvedCount`, `rejectedCount`, `linkedCount`, `uncoveredCount`, `linkedPct`, `verifiedPct`, `byType`, `byPriority`
 
 Both the wizard **Review** stage (`WorkspacePage.jsx`) and the **Suite Detail** page (`TestSuiteDetailPage.jsx`) consume this single endpoint.
+
+## 11. Professional QA 6-Element Structure & Completeness Validation
+
+Every newly generated or manually authored test case supports and validates the six mandatory elements:
+1. **ID & Title (`Overview`)**: `id`/`key`, descriptive `title`, `description`, `category`, `priority`, `testingMethod` (`manual` | `automated` | `api`).
+2. **Preconditions**: concrete starting requirements (`VAGUE_PRECONDITION_REGEX` strips vague fillers like `"Application should be working"`).
+3. **Test Steps**: ordered atomic `steps[]` containing `{ stepNumber, action, expectedResult, testDataReference }`.
+4. **Test Data**: structured `testDataStructured[]` (`{ name, value, dataType, classification }`) normalized alongside placeholder sanitization (`normalizeStructuredTestData`).
+5. **Expected Result**: measurable overall expected outcome (`VAGUE_EXPECTED_RESULT_REGEX` detects non-actionable fillers like `"It should work"`).
+6. **Requirement Traceability**: `requirementReferences[]` (`{ requirementId, requirementTitle, sourceDocumentId, sourceLocation, traceabilityStatus: 'Linked' | 'Unlinked' }`); omits invented IDs by explicitly marking missing links as `'Unlinked'`.
+
+### Non-Fabrication Completeness Gate (`validateGeneratedCaseCompleteness`)
+- Incomplete AI outputs are never backfilled with invented preconditions, invented expected text, or fabricated requirement links.
+- Cases missing required elements are persisted with `completenessStatus: 'Needs Review'`, populated `missingFields[]`, and UI indicators (`Needs Review`, `Missing Preconditions`, `Missing Test Data`, `Unlinked Requirement`, or `Complete`).
+- Manual case creation (`POST /api/v1/cases`, `POST /api/v1/suites/:id/cases`) enforces workspace-scoped `DUPLICATE_CASE_ID` (`409`) uniqueness and cross-workspace requirement link rejection (`403 CROSS_WORKSPACE_REFERENCE`).
+

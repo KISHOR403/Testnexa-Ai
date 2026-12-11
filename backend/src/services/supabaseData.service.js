@@ -534,15 +534,22 @@ class SupabaseDataService {
                     workspace_id: workspaceId,
                     key: tc.key || tc.id,
                     title: tc.title,
+                    description: tc.description || tc.testDescription || '',
                     type: tc.type,
                     priority: tc.priority || 'Medium',
                     severity: tc.severity || 'Major',
+                    testing_method: tc.testing_method || tc.testingMethod || (String(tc.type || '').toLowerCase() === 'api' ? 'api' : 'manual'),
                     preconditions: tc.preconditions || [],
                     steps: tc.steps || [],
+                    test_data: Array.isArray(tc.test_data) ? tc.test_data : (Array.isArray(tc.testDataStructured) ? tc.testDataStructured : []),
                     expected: tc.expectedResult || tc.expected || '',
                     tags: tc.tags || [],
+                    requirement_references: Array.isArray(tc.requirement_references) ? tc.requirement_references : (Array.isArray(tc.requirementReferences) ? tc.requirementReferences : []),
+                    completeness_status: tc.completeness_status || tc.completenessStatus || 'Complete',
+                    missing_fields: Array.isArray(tc.missing_fields) ? tc.missing_fields : (Array.isArray(tc.missingFields) ? tc.missingFields : []),
                     content_hash: contentHashFor(tc),
-                    rationale: tc.rationale || ''
+                    rationale: tc.rationale || '',
+                    created_by: userId || null
                 }));
 
                 const rpcLinks = [];
@@ -697,23 +704,49 @@ class SupabaseDataService {
 
         for (const tc of cases) {
             const cid = String(tc.id);
+            const structuredData = Array.isArray(tc.testData)
+                ? tc.testData
+                : (Array.isArray(tc.testDataStructured)
+                    ? tc.testDataStructured
+                    : (Array.isArray(tc.test_data) ? tc.test_data : []));
+            const reqRefs = Array.isArray(tc.requirementReferences)
+                ? tc.requirementReferences
+                : (Array.isArray(tc.requirement_references) ? tc.requirement_references : []);
+            const missingFields = Array.isArray(tc.missingFields)
+                ? tc.missingFields
+                : (Array.isArray(tc.missing_fields) ? tc.missing_fields : []);
+            const completenessStatus = tc.completenessStatus || tc.completeness_status || (missingFields.length > 0 ? 'Needs Review' : 'Complete');
+            const testingMethod = tc.testingMethod || tc.testing_method || (String(tc.type || '').toLowerCase() === 'api' ? 'api' : 'manual');
+
             const caseRecord = {
                 id: cid,
                 suite_id: suiteId,
                 workspace_id: workspaceId,
                 user_id: userId,
+                created_by: tc.createdBy || tc.created_by || userId || null,
                 key: cid,
                 title: tc.title,
+                description: tc.description || tc.testDescription || '',
                 type: tc.type,
                 canonicalType: tc.canonicalType,
                 priority: tc.priority || 'Medium',
                 severity: tc.severity || 'Major',
+                testingMethod,
+                testing_method: testingMethod,
                 preconditions: tc.preconditions || [],
                 testData: tc.testData || '',
+                testDataStructured: structuredData,
+                test_data: structuredData,
                 steps: tc.steps || [],
                 expected: tc.expectedResult || tc.expected || '',
                 expectedResult: tc.expectedResult || tc.expected || '',
                 tags: tc.tags || [],
+                requirementReferences: reqRefs,
+                requirement_references: reqRefs,
+                completenessStatus,
+                completeness_status: completenessStatus,
+                missingFields,
+                missing_fields: missingFields,
                 approval_status: 'pending',
                 approved_by: null,
                 approved_at: null,
@@ -721,7 +754,7 @@ class SupabaseDataService {
                 rejected_reason: null,
                 version: 1,
                 content_hash: contentHashFor(tc),
-                source: 'generated',
+                source: tc.source || 'generated',
                 stale_reason: null,
                 rationale: tc.rationale || '',
                 requirementId: tc.requirementId,
@@ -739,14 +772,22 @@ class SupabaseDataService {
                 version: 1,
                 snapshot: {
                     title: caseRecord.title,
+                    description: caseRecord.description,
                     type: caseRecord.type,
                     priority: caseRecord.priority,
                     severity: caseRecord.severity,
+                    testingMethod: caseRecord.testingMethod,
                     preconditions: caseRecord.preconditions,
                     steps: caseRecord.steps,
+                    testData: caseRecord.testData,
+                    testDataStructured: caseRecord.testDataStructured,
                     expected: caseRecord.expected,
+                    expectedResult: caseRecord.expectedResult,
                     tags: caseRecord.tags,
                     requirement_ids: caseRecord.requirement_ids,
+                    requirementReferences: caseRecord.requirementReferences,
+                    completenessStatus: caseRecord.completenessStatus,
+                    missingFields: caseRecord.missingFields,
                     rationale: caseRecord.rationale
                 },
                 change_type: 'created',
@@ -3273,16 +3314,24 @@ class SupabaseDataService {
             const caseSnapshot = {
                 id: caseId,
                 title: c.title || 'Untitled Test Case',
+                description: c.description || '',
                 testScenario: c.testScenario || c.scenario || '',
                 module: c.module || 'General',
                 type: c.type || 'Functional',
+                testingMethod: c.testingMethod || c.testing_method || (String(c.type || '').toLowerCase() === 'api' ? 'api' : 'manual'),
                 priority: c.priority || 'Medium',
                 severity: c.severity || 'Major',
-                preconditions: c.preconditions || '',
-                testData: c.testData || 'N/A',
+                preconditions: Array.isArray(c.preconditions) ? c.preconditions : (c.preconditions ? [c.preconditions] : []),
+                testData: c.testData || '',
+                testDataStructured: Array.isArray(c.testDataStructured) ? c.testDataStructured : (Array.isArray(c.test_data) ? c.test_data : []),
                 steps: Array.isArray(c.steps) ? JSON.parse(JSON.stringify(c.steps)) : [],
-                expectedResult: c.expectedResult || c.expected || '',
-                requirementId: c.requirementId || c.reqId || '',
+                expectedResult: c.expectedResult || c.overallExpectedResult || c.expected || '',
+                requirementId: c.requirementId || c.reqId || 'Unlinked',
+                requirement_ids: Array.isArray(c.requirement_ids) ? c.requirement_ids : [],
+                requirementReferences: Array.isArray(c.requirementReferences) ? c.requirementReferences : [],
+                completenessStatus: c.completenessStatus || c.completeness_status || 'Complete',
+                approval_status: c.approval_status || 'pending',
+                rationale: c.rationale || '',
                 automationMapping
             };
 
@@ -7852,7 +7901,9 @@ class SupabaseDataService {
         }
 
         const run = this.inMemoryTestRuns.get(rid);
-        if (run && (!wid || run.workspace_id === wid)) return run;
+        if (run && (!wid || (run.workspace_id || run.workspaceId) === wid)) {
+            return run.workspaceId ? run : this._formatTestRun(run);
+        }
         return null;
     }
 

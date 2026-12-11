@@ -51,19 +51,21 @@ Rules:
   * TC_API_* must have type "API"
   * TC_NF_* must have type "Non-Functional"
 
-STRICT TEST CASE SCHEMA — Every test case object MUST have exactly these fields:
+STRICT TEST CASE SCHEMA — Every test case object MUST contain all 6 mandatory elements:
 - "id": string (e.g. "TC_FUNC_001", "TC_NEG_002")
-- "testScenario": string (high-level functionality being tested, e.g. "User Authentication", "Payment Processing")
-- "module": string (the feature module this test belongs to, e.g. "Login", "Payment", "Registration")
-- "title": string (concise test case title)
+- "testScenario": string (high-level functionality being tested)
+- "module": string (feature module name)
+- "title": string (concise actionable test case title)
+- "description": string (scope summary)
 - "type": string (one of: "Functional", "Negative", "Edge", "Security", "API", "Non-Functional")
-- "priority": string (one of: "High", "Medium", "Low")
-- "severity": string (impact if test fails, one of: "Critical", "Major", "Minor", "Trivial". Note: Standard happy-path functional flows MUST use "Major" or "Minor"; reserve "Critical" strictly for security vulnerabilities, data corruption, or total outage)
-- "preconditions": string (pre-conditions that must be met before execution)
-- "testData": string (specific input values needed for execution using placeholders, e.g. "Email: <test_user_email>, Password: <valid_password>")
-- "steps": array of strings (ordered execution steps)
-- "expectedResult": string (unambiguous pass/fail criteria)
-- "requirementId": string (traceability ID linking back to the requirement, e.g. "REQ_001")`;
+- "testingMethod": string ("manual", "automated", or "api")
+- "priority": string (one of: "High", "Medium-High", "Medium", "Low")
+- "severity": string ("Critical", "Major", "Minor", "Trivial")
+- "preconditions": array of strings (concrete prerequisites; NEVER "Application should be working")
+- "testData": array of objects {"name": string, "value": string, "dataType": string, "classification": "valid|invalid|boundary|empty|sample|reference"}
+- "steps": array of objects {"stepNumber": number, "action": string, "expectedResult": string, "testDataReference": string}
+- "expectedResult": string (measurable overall outcome; NEVER vague like "It should work")
+- "requirementId": string (canonical requirement ID, or "Unlinked" if none exists)`;
 
 // ============================================
 // 1️⃣ FUNCTIONAL TEST FOCUS PROMPT

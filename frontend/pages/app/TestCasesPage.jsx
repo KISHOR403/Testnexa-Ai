@@ -11,6 +11,7 @@ import {
     SlidersHorizontal, Layers3, Unlink, Link2, AlertCircle
 } from 'lucide-react';
 import { sessionService, testCaseService } from '../../services/sessionService';
+import { caseReviewService } from '../../services/caseReviewService';
 import { executionService } from '../../services/executionService';
 import { DataLoadingState } from '../../components/loading';
 import TestCaseEditorModal from '../../components/testcases/TestCaseEditorModal';
@@ -972,16 +973,42 @@ const TestCasesPage = () => {
             };
 
             if (editorMode === 'create' || !oldCase) {
-                const nextSuiteData = { ...sData };
-                nextSuiteData[safeCategory] = [...(nextSuiteData[safeCategory] || []), payloadCase];
-                const res = await sessionService.update(sId, { suiteData: nextSuiteData });
-                if (!res.success) throw new Error(res.message || 'Failed to create test case.');
+                let createdRecord = null;
+                try {
+                    const createdRes = await caseReviewService.createCase(sId, {
+                        ...payloadCase,
+                        testCaseId: payload.id || undefined,
+                        testingMethod: payloadCase.executionMethod,
+                        requirement_ids: payloadCase.requirementId ? [payloadCase.requirementId] : [],
+                        testDataStructured: Array.isArray(payload.testDataStructured) ? payload.testDataStructured : []
+                    });
+                    createdRecord = createdRes?.data || createdRes;
+                } catch (apiErr) {
+                    if (apiErr?.code === 'DUPLICATE_CASE_ID' || apiErr?.status === 409) {
+                        throw apiErr;
+                    }
+                    // Fallback to session update only if suite has no caseReview endpoint support
+                    const existingIds = new Set(
+                        CATEGORY_KEYS.flatMap(k => Array.isArray(sData[k]) ? sData[k] : []).map(c => String(c.id || c.testCaseId || '').toLowerCase())
+                    );
+                    if (existingIds.has(String(payloadCase.id).toLowerCase())) {
+                        throw new Error(`Test case ID '${payloadCase.id}' already exists in this suite.`);
+                    }
+                    const nextSuiteData = { ...sData };
+                    nextSuiteData[safeCategory] = [...(nextSuiteData[safeCategory] || []), payloadCase];
+                    const res = await sessionService.update(sId, { suiteData: nextSuiteData });
+                    if (!res.success) throw new Error(res.message || 'Failed to create test case.');
+                    createdRecord = payloadCase;
+                }
 
+                const finalCase = createdRecord || payloadCase;
+                const nextSuiteData = { ...sData };
+                nextSuiteData[safeCategory] = [...(nextSuiteData[safeCategory] || []).filter(c => String(c.id || c.testCaseId) !== String(finalCase.id)), finalCase];
                 setSessions(prev => prev.map(s => String(s.id || s._id) === sId ? { ...s, suiteData: nextSuiteData } : s));
-                triggerToast(`Created test case ${payloadCase.id}`);
+                triggerToast(`Created test case ${finalCase.id}`);
                 setEditorOpen(false);
                 setSuiteId(sId);
-                setSelectedKey(`${sId}:${safeCategory}:${payloadCase.id}`);
+                setSelectedKey(`${sId}:${safeCategory}:${finalCase.id}`);
             } else {
                 await patchCase(targetSession, oldCase, payloadCase);
                 triggerToast(`Updated test case ${payloadCase.id}`);

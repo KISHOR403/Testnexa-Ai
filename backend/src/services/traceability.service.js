@@ -165,7 +165,7 @@ const getExecutionStatusMap = async (suiteId, userId) => {
 
         const runs = runsResult.runs || [];
         for (const run of runs) {
-            const runCases = await supabaseService.listRunCases(run.id).catch(() => []);
+            const runCases = await supabaseService.getRunCases(run.id).catch(() => []);
             for (const rc of runCases) {
                 const cid = String(rc.testCaseId || rc.id);
                 if (!execMap.has(cid)) {
@@ -202,7 +202,8 @@ const buildTraceabilityRows = (requirements, testCases, execMap) => {
         const linkedTests = linkedCases.map(tc => {
             const cid = String(tc.id);
             const exec = execMap.get(cid);
-            const status = exec?.status || (tc.executionStatus === 'executed' ? 'passed' : 'not_run');
+            // A linked test is NEVER verified/executed without an actual completed execution record
+            const status = exec?.status || 'not_run';
             return {
                 id: cid,
                 testCaseId: cid,
@@ -346,6 +347,12 @@ const getTraceabilitySummary = async (suiteId, userId) => {
             approvedCount: 0,
             pendingCount: 0,
             rejectedCount: 0,
+            linkedCases: 0,
+            readyCases: 0,
+            executedCases: 0,
+            passedCases: 0,
+            failedCases: 0,
+            unexecutedCases: 0,
             coveragePercent: 0,
             updatedAt: null,
             sessions: []
@@ -365,6 +372,24 @@ const getTraceabilitySummary = async (suiteId, userId) => {
         .sort()
         .reverse()[0] || null;
 
+    // Distinguish linkedCases, readyCases, executedCases, passedCases, failedCases, unexecutedCases
+    const linkedCasesCount = allCases.filter(c => {
+        const rid = c.requirementId;
+        const rids = Array.isArray(c.requirement_ids) ? c.requirement_ids : [];
+        return Boolean((rid && rid !== 'Unlinked') || rids.some(r => r && r !== 'Unlinked'));
+    }).length;
+    const readyCasesCount = allCases.filter(c => (c.completenessStatus || 'Complete') === 'Complete' && (c.is_approved || c.approval_status === 'approved' || c.lifecycle === 'ready')).length;
+    let executedCasesCount = 0;
+    let passedCasesCount = 0;
+    let failedCasesCount = 0;
+    allCases.forEach(c => {
+        const st = execMap.get(String(c.id))?.status || 'not_run';
+        if (EXECUTED_STATUSES.has(st) && st !== 'not_run') executedCasesCount++;
+        if (st === 'passed') passedCasesCount++;
+        if (['failed', 'timed_out', 'infrastructure_error'].includes(st)) failedCasesCount++;
+    });
+    const unexecutedCasesCount = Math.max(0, allCases.length - executedCasesCount);
+
     return {
         suiteId: suiteId || (sessions.length === 1 ? (sessions[0].id || sessions[0]._id) : 'all'),
         ...rowMetrics,
@@ -382,6 +407,12 @@ const getTraceabilitySummary = async (suiteId, userId) => {
         approvedCount: canonicalMetrics.approvedCount,
         pendingCount: canonicalMetrics.pendingCount,
         rejectedCount: canonicalMetrics.rejectedCount,
+        linkedCases: linkedCasesCount,
+        readyCases: readyCasesCount,
+        executedCases: executedCasesCount,
+        passedCases: passedCasesCount,
+        failedCases: failedCasesCount,
+        unexecutedCases: unexecutedCasesCount,
         updatedAt: latestUpdated,
         sessions,
         allCases,

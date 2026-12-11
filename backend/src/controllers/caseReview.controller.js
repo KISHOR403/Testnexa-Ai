@@ -131,6 +131,30 @@ exports.undoApproval = async (req, res) => {
 };
 
 /**
+ * POST /api/v1/cases  and  POST /api/v1/suites/:id/cases
+ * Create a manual test case with full 6-element validation & ID uniqueness
+ */
+exports.createCase = async (req, res) => {
+    try {
+        if (!checkBodySize(req, res)) return;
+        const suiteId = req.params?.id || req.body?.suiteId;
+        const result = await caseReviewService.createTestCase({
+            suiteId,
+            payload: req.body || {},
+            user: req.user
+        });
+        return res.status(201).json(result);
+    } catch (err) {
+        const status = err.statusCode || 500;
+        return res.status(status).json({
+            success: false,
+            code: err.code || 'SERVER_ERROR',
+            message: err.message
+        });
+    }
+};
+
+/**
  * PUT /api/v1/cases/:id
  * Versioned test case edit with optimistic concurrency (If-Match or body.version)
  */

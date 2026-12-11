@@ -66,6 +66,7 @@ router.get('/:id/export/playwright', optionalProtect, handleExportSuite);
 
 // Suite Review, Requirements & Review Actions
 router.get('/:id/review', optionalProtect, caseReviewController.getSuiteReview);
+router.post('/:id/cases', protect, caseReviewController.createCase);
 router.get('/:id/requirements', protect, caseReviewController.getSuiteRequirements);
 router.post('/:id/approve-remaining', protect, caseReviewController.approveRemaining);
 

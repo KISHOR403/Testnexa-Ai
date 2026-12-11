@@ -464,11 +464,17 @@ exports.recordExecution = async (req, res) => {
 
         // Validate completion rules and derive status via Centralized Status Engine
         const caseSteps = runCase.caseSnapshot?.steps || [];
+        const resolvedStepOutcomes = (stepOutcomes && Object.keys(stepOutcomes).length > 0)
+            ? stepOutcomes
+            : (Array.isArray(req.body.steps) && req.body.steps.length > 0
+                ? Object.fromEntries(req.body.steps.map((s, idx) => [idx, s?.status || 'pending']))
+                : {});
         const validation = executionStatusEngine.validateCompletionRequest({
             steps: caseSteps,
-            stepOutcomes: stepOutcomes || {},
+            stepOutcomes: resolvedStepOutcomes,
             requestedStatus: status,
-            actualResult: actualResult || ''
+            actualResult: actualResult || '',
+            requireActualResult: executorType === 'manual'
         });
 
         if (!validation.isValid && executorType === 'manual') {

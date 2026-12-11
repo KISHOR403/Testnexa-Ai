@@ -12,8 +12,9 @@ const testCaseController = require('../controllers/testCase.controller');
 
 const router = express.Router();
 
-// Existing test case listing and retrieval
+// Existing test case listing, creation and retrieval
 router.get('/', protect, testCaseController.listTestCases);
+router.post('/', protect, caseReviewController.createCase);
 router.get('/:id', protect, testCaseController.getTestCaseById);
 
 // Step 3: Approval

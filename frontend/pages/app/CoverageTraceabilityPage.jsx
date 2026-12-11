@@ -766,6 +766,16 @@ const CoverageTraceabilityPage = ({ view = 'traceability' }) => {
                     </button>
                 </div>
 
+                {/* Case-level Execution & Readiness Distinction */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', fontSize: '12px', color: 'var(--text-3)', marginTop: '10px', paddingTop: '8px', borderTop: '1px solid var(--line)' }}>
+                    <span>Linked cases: <strong style={{ color: 'var(--text-1)' }}>{summary?.linkedCases ?? 0}</strong></span>
+                    <span>Ready cases: <strong style={{ color: 'var(--text-1)' }}>{summary?.readyCases ?? 0}</strong></span>
+                    <span>Executed cases: <strong style={{ color: 'var(--text-1)' }}>{summary?.executedCases ?? 0}</strong></span>
+                    <span>Passed cases: <strong style={{ color: 'var(--text-1)' }}>{summary?.passedCases ?? 0}</strong></span>
+                    <span>Failed cases: <strong style={{ color: 'var(--text-1)' }}>{summary?.failedCases ?? 0}</strong></span>
+                    <span>Unexecuted cases: <strong style={{ color: 'var(--text-1)' }}>{summary?.unexecutedCases ?? 0}</strong></span>
+                </div>
+
                 {/* ─── Segmented Coverage Bar with Hatched Shades ─── */}
                 <div className="trace-segmented-bar-wrapper">
                     <div

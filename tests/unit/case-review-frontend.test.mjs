@@ -213,6 +213,26 @@ describe('Suite Detail Review & Test Case Actions', () => {
             assert.equal(interceptedCalls.length, 1);
             assert.ok(interceptedCalls[0].url.includes('approved=only'));
         });
+
+        it('createCase issues POST to /suites/:id/cases with 6-element payload', async () => {
+            const payload = {
+                testCaseId: 'TC_LOGIN_004',
+                title: 'Verify login fails when incorrect password is entered',
+                type: 'Negative',
+                testingMethod: 'manual',
+                priority: 'High',
+                preconditions: ['User has an active account'],
+                steps: [{ stepNumber: 1, action: 'Enter invalid password', expectedResult: 'Error shown', testDataReference: '<invalid_password>' }],
+                testDataStructured: [{ name: 'Password', value: '<invalid_password>', dataType: 'string', classification: 'invalid' }],
+                expectedResult: 'Invalid credentials error displayed',
+                requirement_ids: ['REQ_LOGIN_001']
+            };
+            await caseReviewService.createCase('suite-42', payload);
+            assert.equal(interceptedCalls.length, 1);
+            assert.equal(interceptedCalls[0].options.method, 'POST');
+            assert.ok(interceptedCalls[0].url.endsWith('/suites/suite-42/cases'));
+            assert.deepEqual(JSON.parse(interceptedCalls[0].options.body), payload);
+        });
     });
 
     describe('4. Credential Detection Warning Pattern', () => {

@@ -137,6 +137,18 @@ export const caseReviewService = {
     /**
      * Edit a test case with optimistic concurrency guard
      */
+    createCase: async (suiteId, payload) => {
+        const response = await fetch(`${API_BASE_URL}/suites/${encodeURIComponent(suiteId)}/cases`, {
+            method: 'POST',
+            headers: getHeaders(),
+            credentials: 'include',
+            body: JSON.stringify(payload)
+        });
+        const res = await handleResponse(response);
+        return res.data;
+    },
+
+
     updateCase: async (caseId, payload, { version, confirmUnlinked = false } = {}) => {
         const headers = getHeaders();
         if (version !== undefined && version !== null) {

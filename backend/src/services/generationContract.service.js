@@ -852,36 +852,258 @@ function inferStepDataPlaceholder(actionText = '', fallbackTestData = '') {
 /**
  * Ensures every step carries placeholder-only `data` and never realistic credentials.
  */
-function normalizeAndValidateSteps(tc) {
-    const rawSteps = Array.isArray(tc.steps) ? tc.steps : [];
-    const fallbackData = sanitizePlaceholderString(String(tc.testData || ''));
+const VAGUE_PRECONDITION_REGEX = /^(?:application|app|system|site|website|software|platform|server)\s+(?:should\s+be|must\s+be|is)\s+(?:working|running|up|available|online|live|functional)\.?$|^(?:none|n\/?a|no\s+preconditions?)\.?$/i;
 
-    return rawSteps.map((step) => {
-        if (typeof step === 'string') {
-            const cleanAction = sanitizePlaceholderString(step.trim());
-            return {
-                action: cleanAction,
-                expected: sanitizePlaceholderString(tc.expectedResult || 'Expected behavior observed'),
-                data: inferStepDataPlaceholder(cleanAction, fallbackData)
-            };
-        }
-        const action = sanitizePlaceholderString(String(step?.action || step?.step || '').trim());
-        const expected = sanitizePlaceholderString(String(step?.expected || step?.result || '').trim());
-        const rawData = sanitizePlaceholderString(String(step?.data || '').trim());
-        const data = rawData && /<[a-z0-9_]+>/i.test(rawData)
-            ? rawData
-            : inferStepDataPlaceholder(action, rawData || fallbackData);
-        return { action, expected, data };
-    }).filter(s => s.action.length > 0);
+const VAGUE_EXPECTED_RESULT_REGEX = /^(?:it\s+should\s+work|the\s+system\s+responds?\s+correctly|system\s+works?\s+correctly|login\s+should\s+fail|should\s+(?:work|succeed|fail|pass)|no\s+error\s+should\s+occur|works?\s+as\s+expected|system\s+satisfies\s+the\s+requirement\s+outcome\.?)\.?$/i;
+
+function normalizeTestingMethod(tc = {}, canonicalType = 'functional') {
+    const raw = String(tc.testingMethod || tc.testing_method || tc.executionMethod || tc.executionType || '').trim().toLowerCase();
+    if (['manual', 'automated', 'api'].includes(raw)) return raw;
+    if (canonicalType === 'api') return 'api';
+    if (tc.automationMapping && typeof tc.automationMapping === 'object') return 'automated';
+    return 'manual';
+}
+
+function classifyTestDataValue(name = '', value = '') {
+    const combined = `${name} ${value}`.toLowerCase();
+    if (value === '' || value === '""' || value === null || /\b(empty|null|blank|missing|none)\b/.test(combined)) return 'empty';
+    if (/\b(boundary|min|max|limit|char|length|255|256|overflow|zero|negative_num)\b/.test(combined)) return 'boundary';
+    if (/\b(invalid|wrong|malformed|expired|bad|unauthorized|locked|out_of_stock|sql|xss|injection)\b/.test(combined)) return 'invalid';
+    if (/\b(ref|token|env|secret|config|key|session)\b/.test(combined) || /^<[a-z0-9_]+>$/.test(String(value).trim())) return 'sample';
+    return 'valid';
 }
 
 /**
- * Enforces complete case contract:
+ * Normalizes both array-based structured testData[] and string-based testData into
+ * canonical { testDataStructured, testDataSummary }. Never fabricates values when absent.
+ */
+function normalizeStructuredTestData(rawTestData, steps = []) {
+    const items = [];
+    const seen = new Set();
+
+    const pushItem = (entry) => {
+        if (!entry || typeof entry !== 'object') return;
+        const name = String(entry.name || entry.field || entry.key || '').trim();
+        const rawVal = entry.value !== undefined && entry.value !== null ? String(entry.value) : '';
+        const value = sanitizePlaceholderString(rawVal.trim());
+        if (!name && !value) return;
+        const normName = name || 'Input';
+        const dedupeKey = `${normName.toLowerCase()}::${value.toLowerCase()}`;
+        if (seen.has(dedupeKey)) return;
+        seen.add(dedupeKey);
+        items.push({
+            name: normName,
+            value,
+            dataType: String(entry.dataType || entry.type || 'string').trim().toLowerCase() || 'string',
+            classification: ['valid', 'invalid', 'boundary', 'empty', 'reference', 'sample'].includes(String(entry.classification || '').toLowerCase())
+                ? String(entry.classification).toLowerCase()
+                : classifyTestDataValue(normName, value)
+        });
+    };
+
+    if (Array.isArray(rawTestData)) {
+        rawTestData.forEach(item => {
+            if (typeof item === 'string') {
+                const colonIdx = item.indexOf(':');
+                if (colonIdx > 0) {
+                    pushItem({ name: item.slice(0, colonIdx), value: item.slice(colonIdx + 1) });
+                } else {
+                    pushItem({ name: 'Input', value: item });
+                }
+            } else {
+                pushItem(item);
+            }
+        });
+    } else if (typeof rawTestData === 'string' && rawTestData.trim()) {
+        const cleaned = sanitizePlaceholderString(rawTestData.trim());
+        cleaned.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean).forEach(part => {
+            const colonIdx = part.indexOf(':');
+            if (colonIdx > 0) {
+                pushItem({ name: part.slice(0, colonIdx), value: part.slice(colonIdx + 1) });
+            } else {
+                pushItem({ name: part.replace(/[<>]/g, '').replace(/_/g, ' '), value: part });
+            }
+        });
+    }
+
+    // Incorporate explicit step-level data references when present
+    if (Array.isArray(steps)) {
+        for (const st of steps) {
+            const ref = sanitizePlaceholderString(String(st?.testDataReference || st?.data || st?.testData || '').trim());
+            if (ref && ref !== '<ui_action>') {
+                pushItem({ name: ref.replace(/[<>]/g, '').replace(/_/g, ' ') || 'Step Input', value: ref });
+            }
+        }
+    }
+
+    const summary = items.length > 0
+        ? items.map(it => (it.name && it.name.toLowerCase() !== it.value.replace(/[<>]/g, '').replace(/_/g, ' ').toLowerCase()
+            ? `${it.name}: ${it.value}`
+            : it.value)).join(', ')
+        : (typeof rawTestData === 'string' ? sanitizePlaceholderString(rawTestData.trim()) : '');
+
+    return { testDataStructured: items, testDataSummary: summary };
+}
+
+function normalizeRequirementReferences(resolvedReqIds = [], activeRequirements = [], tc = {}) {
+    const reqByKey = new Map((activeRequirements || []).map(r => [r.key, r]));
+    const explicitRefs = Array.isArray(tc.requirementReferences) ? tc.requirementReferences
+        : (Array.isArray(tc.requirement_references) ? tc.requirement_references : []);
+    const explicitById = new Map(explicitRefs.filter(r => r && r.requirementId).map(r => [String(r.requirementId), r]));
+
+    if (!Array.isArray(resolvedReqIds) || resolvedReqIds.length === 0) {
+        return [{
+            requirementId: 'Unlinked',
+            requirementTitle: 'Unlinked',
+            acceptanceCriterionRef: tc.acceptanceCriterionRef || '',
+            sourceDocumentId: tc.sourceDocumentId || null,
+            sourceLocation: tc.sourceLocation || '',
+            traceabilityStatus: 'Unlinked'
+        }];
+    }
+
+    return resolvedReqIds.map(reqKey => {
+        const reqObj = reqByKey.get(reqKey);
+        const explicit = explicitById.get(reqKey);
+        return {
+            requirementId: reqKey,
+            requirementTitle: reqObj?.title || explicit?.requirementTitle || reqKey,
+            acceptanceCriterionRef: explicit?.acceptanceCriterionRef || (reqObj?.isAcceptanceCriterion ? reqKey : ''),
+            sourceDocumentId: explicit?.sourceDocumentId || reqObj?.sourceDocumentId || null,
+            sourceLocation: explicit?.sourceLocation || reqObj?.sourceLocation || reqObj?.source_quote || '',
+            traceabilityStatus: 'Linked'
+        };
+    });
+}
+
+function requiresExplicitTestData(tc = {}) {
+    const blob = `${tc.title || ''} ${tc.description || ''} ${(tc.steps || []).map(s => s.action || '').join(' ')}`.toLowerCase();
+    return /\b(enter|type|input|email|password|username|form|payload|json|api|request|boundary|search|filter|quantity|price|card|token|parameter|submit|field)\b/.test(blob);
+}
+
+/**
+ * Server-side completeness validator per QA standards.
+ * Identifies missing mandatory fields without fabricating defaults.
+ */
+function validateGeneratedCaseCompleteness(tc = {}) {
+    const missingFields = [];
+    const indicators = [];
+
+    const idVal = String(tc.id || tc.key || tc.testCaseId || '').trim();
+    const titleVal = String(tc.title || '').trim();
+    if (!idVal || !titleVal || titleVal.length < 5) {
+        missingFields.push('missing_title_or_id');
+    }
+
+    const preList = Array.isArray(tc.preconditions)
+        ? tc.preconditions.map(p => String(p || '').trim()).filter(p => p && !VAGUE_PRECONDITION_REGEX.test(p))
+        : (typeof tc.preconditions === 'string' && tc.preconditions.trim() && !VAGUE_PRECONDITION_REGEX.test(tc.preconditions.trim())
+            ? [tc.preconditions.trim()]
+            : []);
+    if (preList.length === 0) {
+        missingFields.push('missing_preconditions');
+        indicators.push('Missing Preconditions');
+    }
+
+    const stepsList = Array.isArray(tc.steps) ? tc.steps : [];
+    const validActionSteps = stepsList.filter(s => s && String(s.action || '').trim().length > 0);
+    if (validActionSteps.length === 0) {
+        missingFields.push('missing_steps');
+    } else if (validActionSteps.some(s => {
+        const stExp = String(s.expected || s.expectedResult || '').trim();
+        return !stExp || VAGUE_EXPECTED_RESULT_REGEX.test(stExp);
+    })) {
+        missingFields.push('missing_step_expected');
+    }
+
+    const overallExp = String(tc.expectedResult || tc.overallExpectedResult || tc.expected || '').trim();
+    if (!overallExp || VAGUE_EXPECTED_RESULT_REGEX.test(overallExp)) {
+        missingFields.push('missing_expected_result');
+    }
+
+    const structuredData = Array.isArray(tc.testDataStructured) ? tc.testDataStructured : (Array.isArray(tc.test_data) ? tc.test_data : []);
+    const summaryData = typeof tc.testData === 'string' ? tc.testData.trim() : '';
+    const hasStepData = validActionSteps.some(s => {
+        const d = String(s.testDataReference || s.data || '').trim();
+        return Boolean(d && d !== '<ui_action>');
+    });
+    if (structuredData.length === 0 && !summaryData && !hasStepData && requiresExplicitTestData(tc)) {
+        missingFields.push('missing_test_data');
+        indicators.push('Missing Test Data');
+    }
+
+    const reqIds = Array.isArray(tc.requirement_ids) ? tc.requirement_ids.filter(id => id && id !== 'Unlinked') : [];
+    const reqRefs = Array.isArray(tc.requirementReferences) ? tc.requirementReferences : [];
+    const hasLinkedRef = reqIds.length > 0 || reqRefs.some(r => r && r.requirementId && r.requirementId !== 'Unlinked' && r.traceabilityStatus !== 'Unlinked');
+    if (!hasLinkedRef) {
+        missingFields.push('unlinked_requirement');
+        indicators.push('Unlinked Requirement');
+    }
+
+    const completenessStatus = missingFields.length === 0 ? 'Complete' : 'Needs Review';
+    if (completenessStatus === 'Complete') {
+        indicators.unshift('Complete');
+    } else {
+        indicators.unshift('Needs Review');
+    }
+
+    return {
+        completenessStatus,
+        missingFields,
+        indicators: [...new Set(indicators)]
+    };
+}
+
+/**
+ * Ensures every step carries ordered stepNumber, action, expectedResult, and placeholder-only data/testDataReference.
+ * Never fabricates missing step expected outcomes on incomplete structured steps.
+ */
+function normalizeAndValidateSteps(tc) {
+    const rawSteps = Array.isArray(tc.steps) ? tc.steps : [];
+    const fallbackData = typeof tc.testData === 'string' ? sanitizePlaceholderString(tc.testData) : '';
+
+    return rawSteps.map((step, idx) => {
+        const stepNumber = Number(step?.stepNumber || step?.step || idx + 1) || (idx + 1);
+        if (typeof step === 'string') {
+            const cleanAction = sanitizePlaceholderString(step.trim());
+            const dataToken = inferStepDataPlaceholder(cleanAction, fallbackData);
+            return {
+                stepNumber,
+                action: cleanAction,
+                expected: '',
+                expectedResult: '',
+                data: dataToken,
+                testDataReference: dataToken
+            };
+        }
+        const action = sanitizePlaceholderString(String(step?.action || step?.step || '').trim());
+        const rawExpected = String(step?.expectedResult ?? step?.expected ?? step?.result ?? '').trim();
+        const expected = rawExpected ? sanitizePlaceholderString(rawExpected) : '';
+        const rawRef = sanitizePlaceholderString(String(step?.testDataReference || step?.testData || step?.data || '').trim());
+        const data = rawRef && /<[a-z0-9_]+>/i.test(rawRef)
+            ? rawRef
+            : (rawRef || inferStepDataPlaceholder(action, fallbackData));
+        return {
+            stepNumber,
+            action,
+            expected,
+            expectedResult: expected,
+            data,
+            testDataReference: String(step?.testDataReference || rawRef || data || '').trim()
+        };
+    }).filter(s => s.action.length > 0).map((s, idx) => ({ ...s, stepNumber: idx + 1 }));
+}
+
+/**
+ * Enforces complete 6-element QA case contract without fabricating missing data:
  * - Canonical type & ID prefix
- * - Canonical requirementId / requirement_ids (REQ_<SUITE>_<NNN>)
+ * - Canonical requirementId / requirement_ids (REQ_<SUITE>_<NNN>) or explicit 'Unlinked'
+ * - Preconditions (filters vague noise; leaves empty if incomplete rather than inventing)
+ * - Ordered steps[] ({ stepNumber, action, expected, expectedResult, data, testDataReference })
+ * - Structured testData[] ({ name, value, dataType, classification })
  * - Rationale <= 300 chars
  * - Deterministic priority & severity
- * - Placeholder-only step test data
+ * - Strict completenessStatus ('Complete' | 'Needs Review') & missingFields[]
  */
 function enforceTestCaseContract(tc, {
     suiteSlug = 'SUITE',
@@ -889,7 +1111,8 @@ function enforceTestCaseContract(tc, {
     activeRequirements = [],
     legacyKeyMap = new Map(),
     confirmedText = '',
-    acceptedAssumptions = []
+    acceptedAssumptions = [],
+    allowUnlinked = false
 } = {}) {
     const canonicalType = normalizeCanonicalTestType(tc);
     const prefix = CANONICAL_PREFIX_MAP[canonicalType] || 'TC_FUNC';
@@ -901,7 +1124,7 @@ function enforceTestCaseContract(tc, {
     const reqKeys = new Set(activeRequirements.map(r => r.key));
     const resolveReqKey = (candidate) => {
         const raw = String(candidate || '').trim();
-        if (!raw) return null;
+        if (!raw || raw.toLowerCase() === 'unlinked') return null;
         if (reqKeys.has(raw)) return raw;
         if (legacyKeyMap.has(raw)) return legacyKeyMap.get(raw);
         const normalized = normalizeRequirementKey(raw, suiteSlug, 1);
@@ -912,15 +1135,17 @@ function enforceTestCaseContract(tc, {
     const rawReqRefs = [
         ...(Array.isArray(tc.requirement_ids) ? tc.requirement_ids : []),
         ...(Array.isArray(tc.requirementIds) ? tc.requirementIds : []),
+        ...(Array.isArray(tc.requirementReferences) ? tc.requirementReferences.map(r => r?.requirementId) : []),
         tc.requirementId,
         tc.reqId,
         tc.requirementRef
     ].filter(Boolean);
 
-    let resolvedReqIds = [...new Set(rawReqRefs.map(resolveReqKey).filter(Boolean))];
+    const explicitlyUnlinked = String(tc.requirementId || '').trim().toLowerCase() === 'unlinked';
+    let resolvedReqIds = explicitlyUnlinked ? [] : [...new Set(rawReqRefs.map(resolveReqKey).filter(Boolean))];
 
-    // Semantic match if AI omitted or mismatched requirementId
-    if (resolvedReqIds.length === 0 && activeRequirements.length > 0) {
+    // Semantic match ONLY when activeRequirements exist and case wasn't explicitly marked Unlinked
+    if (resolvedReqIds.length === 0 && !explicitlyUnlinked && !allowUnlinked && activeRequirements.length > 0) {
         const tcText = `${tc.title || ''} ${tc.testScenario || ''} ${tc.expectedResult || ''}`.toLowerCase();
         let bestReq = activeRequirements[0];
         let bestScore = -1;
@@ -934,57 +1159,78 @@ function enforceTestCaseContract(tc, {
         }
         if (bestReq && bestScore > 0) {
             resolvedReqIds = [bestReq.key];
-        } else {
+        } else if (activeRequirements.length === 1) {
             resolvedReqIds = [activeRequirements[0].key];
         }
     }
 
-    const primaryReqKey = resolvedReqIds[0] || formatRequirementKey(suiteSlug, 1);
+    const primaryReqKey = resolvedReqIds[0] || 'Unlinked';
     const linkedReqObjs = activeRequirements.filter(r => resolvedReqIds.includes(r.key));
+    const requirementReferences = normalizeRequirementReferences(resolvedReqIds, activeRequirements, tc);
 
     const { priority, severity } = derivePriorityAndSeverity({ ...tc, canonicalType }, linkedReqObjs);
 
     let steps = normalizeAndValidateSteps(tc);
-    const testData = sanitizePlaceholderString(
-        String(tc.testData || steps.map(s => s.data).filter(Boolean).join(', ') || '<valid_input>')
-    );
-    const preconditions = Array.isArray(tc.preconditions)
-        ? tc.preconditions.map(p => sanitizePlaceholderString(String(p)))
-        : (tc.preconditions ? [sanitizePlaceholderString(String(tc.preconditions))] : []);
-    let expectedResult = sanitizePlaceholderString(String(tc.expectedResult || tc.expected || 'System satisfies the requirement outcome.'));
+    const { testDataStructured, testDataSummary } = normalizeStructuredTestData(tc.testData ?? tc.test_data, steps);
 
-    // Enforce single observable expected result (no hedges/alternatives) on both case and steps
-    if (!validateExpectedOutcome(expectedResult).valid) {
+    const rawPreconditions = Array.isArray(tc.preconditions)
+        ? tc.preconditions
+        : (tc.preconditions ? String(tc.preconditions).split(/\n+/) : []);
+    const preconditions = rawPreconditions
+        .map(p => sanitizePlaceholderString(String(p || '').trim()))
+        .filter(p => p.length > 0 && !VAGUE_PRECONDITION_REGEX.test(p));
+
+    const rawExpected = String(tc.overallExpectedResult || tc.expectedResult || tc.expected || '').trim();
+    let expectedResult = rawExpected ? sanitizePlaceholderString(rawExpected) : '';
+
+    // Repair hedged outcomes only when a non-empty outcome exists; never fabricate one from nothing
+    if (expectedResult && !validateExpectedOutcome(expectedResult).valid) {
         expectedResult = repairHedgedOutcome(expectedResult);
     }
-    steps = steps.map(st => ({
-        ...st,
-        expected: validateExpectedOutcome(st.expected).valid ? st.expected : repairHedgedOutcome(st.expected)
-    }));
+    steps = steps.map(st => {
+        const stExp = st.expected && !validateExpectedOutcome(st.expected).valid
+            ? repairHedgedOutcome(st.expected)
+            : st.expected;
+        return {
+            ...st,
+            expected: stExp,
+            expectedResult: stExp
+        };
+    });
 
     const primaryReqObj = linkedReqObjs[0] || activeRequirements.find(r => r.key === primaryReqKey) || null;
     const rawRationale = String(tc.rationale || tc.reason || '').trim();
     const rationaleValid = validateRationale(rawRationale, [primaryReqKey, ...resolvedReqIds]).valid;
     const rationaleBase = rationaleValid ? rawRationale : buildSpecificRationale(tc, primaryReqObj);
     const rationale = rationaleBase.length > 300 ? `${rationaleBase.slice(0, 297)}...` : rationaleBase;
+    const testingMethod = normalizeTestingMethod(tc, canonicalType);
+    const description = String(tc.description || tc.testDescription || '').trim();
 
     const baseContracted = {
         ...tc,
         id,
         key: id,
         title: String(tc.title || tc.testScenario || `Test Case ${id}`).trim().slice(0, 140),
+        description,
         type: CANONICAL_TYPE_DISPLAY[canonicalType] || 'Functional',
         canonicalType,
         priority,
         severity,
+        testingMethod,
+        testing_method: testingMethod,
         preconditions,
-        testData,
+        testData: testDataSummary,
+        testDataStructured,
+        test_data: testDataStructured,
         steps,
         expectedResult,
+        overallExpectedResult: expectedResult,
         expected: expectedResult,
         requirementId: primaryReqKey,
         requirementIds: resolvedReqIds,
         requirement_ids: resolvedReqIds,
+        requirementReferences,
+        requirement_references: requirementReferences,
         rationale,
         approval_status: 'pending',
         is_approved: false,
@@ -993,7 +1239,17 @@ function enforceTestCaseContract(tc, {
         version: 1
     };
 
-    return validateAndCleanThresholdsAndSpecifics(baseContracted, confirmedText, acceptedAssumptions);
+    const cleaned = validateAndCleanThresholdsAndSpecifics(baseContracted, confirmedText, acceptedAssumptions);
+    const completeness = validateGeneratedCaseCompleteness(cleaned);
+
+    return {
+        ...cleaned,
+        completenessStatus: completeness.completenessStatus,
+        completeness_status: completeness.completenessStatus,
+        missingFields: completeness.missingFields,
+        missing_fields: completeness.missingFields,
+        completenessIndicators: completeness.indicators
+    };
 }
 
 /**
@@ -1100,6 +1356,10 @@ module.exports = {
     derivePriorityAndSeverity,
     hasRealisticCredentials,
     sanitizePlaceholderString,
+    normalizeTestingMethod,
+    normalizeStructuredTestData,
+    normalizeRequirementReferences,
+    validateGeneratedCaseCompleteness,
     normalizeAndValidateSteps,
     enforceTestCaseContract,
     evaluateCoverageAndDepth

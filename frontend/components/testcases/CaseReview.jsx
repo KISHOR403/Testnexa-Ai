@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import {
     Check, X, Edit3, RefreshCw, MoreHorizontal, AlertTriangle, HelpCircle,
     FileText, Shield, Zap, AlertCircle, GitBranch, ChevronRight, ChevronDown, ArrowDown,
-    RotateCcw, PanelRightOpen, Maximize2, Minimize2
+    RotateCcw, PanelRightOpen, Maximize2, Minimize2, Plus
 } from 'lucide-react';
 import { caseReviewService } from '../../services/caseReviewService';
 import { normalizeRequirementKey } from '../../utils/testSuiteSelectors';
@@ -58,6 +58,237 @@ function getTypeIcon(canonicalType) {
     return FileText;
 }
 
+const VAGUE_PRECONDITION_UI_RE = /^(?:application|app|system|site|website|software|platform)\s+(?:should\s+be|is)\s+(?:working|running|up|available|online)\.?$|^(?:none|n\/?a)\.?$/i;
+const VAGUE_EXPECTED_UI_RE = /^(?:it\s+should\s+work|the\s+system\s+responds?\s+correctly|login\s+should\s+fail|no\s+error\s+should\s+occur|works?\s+as\s+expected|system\s+satisfies\s+the\s+requirement\s+outcome\.?)\.?$/i;
+
+function getTestingMethodLabel(tc, canonicalType) {
+    const raw = String(tc?.testingMethod || tc?.testing_method || tc?.method || '').trim().toLowerCase();
+    if (raw === 'automated') return 'Automated';
+    if (raw === 'api' || canonicalType === 'api') return 'API';
+    return 'Manual';
+}
+
+function getExecutionOutcomeLabel(tc) {
+    const raw = String(tc?.executionStatus || tc?.execution_status || tc?.lastExecutionStatus || '').trim().toLowerCase();
+    if (!raw || raw === 'not_executed' || raw === 'not_run' || raw === 'unexecuted') return 'Unexecuted';
+    if (raw === 'passed') return 'Passed';
+    if (raw === 'failed') return 'Failed';
+    if (raw === 'blocked') return 'Blocked';
+    if (raw === 'skipped') return 'Skipped';
+    if (raw === 'in_progress') return 'In Progress';
+    return 'Unexecuted';
+}
+
+function deriveCaseCompletenessIndicators(tc) {
+    if (Array.isArray(tc?.completenessIndicators) && tc.completenessIndicators.length > 0) {
+        return tc.completenessIndicators;
+    }
+    const indicators = [];
+    const preList = Array.isArray(tc?.preconditions)
+        ? tc.preconditions.map(p => String(p || '').trim()).filter(p => p && !VAGUE_PRECONDITION_UI_RE.test(p))
+        : (typeof tc?.preconditions === 'string' && tc.preconditions.trim() && !VAGUE_PRECONDITION_UI_RE.test(tc.preconditions.trim())
+            ? [tc.preconditions.trim()]
+            : []);
+    if (preList.length === 0) indicators.push('Missing Preconditions');
+
+    const stepsList = Array.isArray(tc?.steps) ? tc.steps : [];
+    const structuredData = Array.isArray(tc?.testDataStructured) ? tc.testDataStructured : (Array.isArray(tc?.test_data) ? tc.test_data : []);
+    const summaryData = typeof tc?.testData === 'string' ? tc.testData.trim() : '';
+    const hasStepData = stepsList.some(s => {
+        const ref = typeof s === 'object' ? String(s.testDataReference || s.data || s.testData || '').trim() : '';
+        return Boolean(ref && ref !== '<ui_action>');
+    });
+    const needsData = /\b(enter|type|input|email|password|username|form|payload|json|api|request|boundary|search|filter|submit)\b/i.test(
+        `${tc?.title || ''} ${stepsList.map(s => typeof s === 'object' ? s.action : s).join(' ')}`
+    );
+    if (structuredData.length === 0 && !summaryData && !hasStepData && needsData) {
+        indicators.push('Missing Test Data');
+    }
+
+    const overallExp = String(tc?.expectedResult || tc?.overallExpectedResult || tc?.expected || '').trim();
+    const hasIncompleteSteps = stepsList.length === 0 || stepsList.some(s => {
+        if (typeof s !== 'object' || !s) return true;
+        const stExp = String(s.expectedResult || s.expected || '').trim();
+        return !String(s.action || '').trim() || !stExp || VAGUE_EXPECTED_UI_RE.test(stExp);
+    });
+
+    const reqIds = Array.isArray(tc?.requirement_ids) ? tc.requirement_ids.filter(r => r && r !== 'Unlinked') : [];
+    const singleReq = tc?.requirementId && tc.requirementId !== 'Unlinked' ? tc.requirementId : null;
+    if (reqIds.length === 0 && !singleReq) {
+        indicators.push('Unlinked Requirement');
+    }
+
+    const isIncomplete = indicators.length > 0 || !overallExp || VAGUE_EXPECTED_UI_RE.test(overallExp) || hasIncompleteSteps || tc?.completenessStatus === 'Needs Review';
+    if (isIncomplete) {
+        return ['Needs Review', ...indicators];
+    }
+    return ['Complete'];
+}
+
+function CaseSixElementDetail({ tc, suiteSlug, requirementsList, onSelectRequirement }) {
+    const canonicalType = canonicalizeCaseType(tc);
+    const testingMethod = getTestingMethodLabel(tc, canonicalType);
+    const indicators = deriveCaseCompletenessIndicators(tc);
+    const preconditions = Array.isArray(tc.preconditions)
+        ? tc.preconditions.filter(Boolean)
+        : (tc.preconditions ? [String(tc.preconditions)] : []);
+    const steps = Array.isArray(tc.steps) ? tc.steps : [];
+    const structuredData = Array.isArray(tc.testDataStructured) && tc.testDataStructured.length > 0
+        ? tc.testDataStructured
+        : (Array.isArray(tc.test_data) ? tc.test_data : []);
+    const rawExpected = String(tc.expectedResult || tc.overallExpectedResult || tc.expected || '').trim();
+    const reqRefs = Array.isArray(tc.requirementReferences) && tc.requirementReferences.length > 0
+        ? tc.requirementReferences
+        : (Array.isArray(tc.requirement_ids) && tc.requirement_ids.length > 0
+            ? tc.requirement_ids.map(rk => {
+                const match = requirementsList.find(r => r.key === rk || r.id === rk);
+                return {
+                    requirementId: rk,
+                    requirementTitle: match?.title || rk,
+                    sourceLocation: match?.source_quote || '',
+                    traceabilityStatus: rk === 'Unlinked' ? 'Unlinked' : 'Linked'
+                };
+            })
+            : (tc.requirementId && tc.requirementId !== 'Unlinked'
+                ? [{ requirementId: tc.requirementId, requirementTitle: tc.requirementId, sourceLocation: '', traceabilityStatus: 'Linked' }]
+                : [{ requirementId: 'Unlinked', requirementTitle: 'No originating requirement linked', sourceLocation: '', traceabilityStatus: 'Unlinked' }]));
+
+    return (
+        <div className="tn-cr-six-sections" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* 1. Test Case Overview */}
+            <section className="tn-cr-section">
+                <div className="tn-cr-section__heading">1. Test Case Overview</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', fontSize: '12px', color: 'var(--text-2)', marginBottom: tc.description || tc.rationale ? 6 : 0 }}>
+                    <span>Method: <strong style={{ color: 'var(--text-1)' }}>{testingMethod}</strong></span>
+                    <span>·</span>
+                    <span>Priority: <strong style={{ color: 'var(--text-1)' }}>{tc.priority || 'Medium'}</strong></span>
+                    <span>·</span>
+                    <span>Severity: <strong style={{ color: 'var(--text-1)' }}>{tc.severity || 'Major'}</strong></span>
+                    <span>·</span>
+                    <span>Completeness: <strong style={{ color: 'var(--text-1)' }}>{indicators.join(' · ')}</strong></span>
+                </div>
+                {tc.description && (
+                    <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--text-2)', lineHeight: 1.5 }}>{tc.description}</p>
+                )}
+                {tc.rationale && (
+                    <div className="tn-cr-rationale">
+                        <strong>Rationale:</strong> {tc.rationale}
+                    </div>
+                )}
+            </section>
+
+            {/* 2. Preconditions */}
+            <section className="tn-cr-section">
+                <div className="tn-cr-section__heading">2. Preconditions</div>
+                {preconditions.length > 0 ? (
+                    <ul className="tn-cr-preconditions-list">
+                        {preconditions.map((p, idx) => <li key={idx}>{p}</li>)}
+                    </ul>
+                ) : (
+                    <div className="tn-cr-missing-note">Missing preconditions — edit this case to specify required starting state.</div>
+                )}
+            </section>
+
+            {/* 3. Test Steps */}
+            <section className="tn-cr-section">
+                <div className="tn-cr-section__heading">3. Test Steps ({steps.length})</div>
+                {steps.length > 0 ? (
+                    <div className="tn-cr-steps-table">
+                        <div className="tn-cr-steps-table__head">
+                            <span>#</span>
+                            <span>Action</span>
+                            <span>Expected Result</span>
+                            <span>Test Data Ref</span>
+                        </div>
+                        {steps.map((st, idx) => {
+                            const isObj = typeof st === 'object' && st !== null;
+                            const stepNum = isObj ? (st.stepNumber || st.step || idx + 1) : (idx + 1);
+                            const actionText = isObj ? (st.action || st.step || '') : String(st);
+                            const dataRef = isObj ? (st.testDataReference || st.data || st.testData || '') : '';
+                            const expectedText = isObj ? (st.expectedResult || st.expected || '') : '';
+                            return (
+                                <div key={idx} className="tn-cr-steps-table__row">
+                                    <span className="tn-cr-step__num">{String(stepNum).padStart(2, '0')}</span>
+                                    <span className="tn-cr-step__action">{actionText || '—'}</span>
+                                    <span className="tn-cr-step__expected">{expectedText || <span className="tn-cr-missing-note">Missing step expected result</span>}</span>
+                                    <span className="tn-cr-step__data">{dataRef ? <code>{typeof dataRef === 'string' ? dataRef : JSON.stringify(dataRef)}</code> : '—'}</span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <div className="tn-cr-missing-note">Missing test steps — add at least one actionable step.</div>
+                )}
+            </section>
+
+            {/* 4. Test Data */}
+            <section className="tn-cr-section">
+                <div className="tn-cr-section__heading">4. Test Data</div>
+                {structuredData.length > 0 ? (
+                    <div className="tn-cr-data-list">
+                        {structuredData.map((d, dIdx) => (
+                            <div key={dIdx} className="tn-cr-data-item">
+                                <span style={{ fontWeight: 600, color: 'var(--text-1)' }}>{d.name}:</span>
+                                <code>{String(d.value ?? '')}</code>
+                                <span className="tn-cr-meta-tag">{d.dataType || 'string'} · {d.classification || 'valid'}</span>
+                            </div>
+                        ))}
+                    </div>
+                ) : tc.testData ? (
+                    <div style={{ fontSize: '13px', color: 'var(--text-2)' }}>
+                        <code>{typeof tc.testData === 'string' ? tc.testData : JSON.stringify(tc.testData)}</code>
+                    </div>
+                ) : (
+                    <div className="tn-cr-missing-note">No test data specified.</div>
+                )}
+            </section>
+
+            {/* 5. Expected Result */}
+            <section className="tn-cr-section">
+                <div className="tn-cr-section__heading">5. Expected Result</div>
+                {rawExpected ? (
+                    <div className="tn-cr-expected-footer" style={{ paddingTop: 0, borderTop: 'none' }}>
+                        {rawExpected}
+                    </div>
+                ) : (
+                    <div className="tn-cr-missing-note">Missing overall expected result — needs review.</div>
+                )}
+            </section>
+
+            {/* 6. Requirement Traceability */}
+            <section className="tn-cr-section">
+                <div className="tn-cr-section__heading">6. Requirement Traceability</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {reqRefs.map((ref, rIdx) => {
+                        const isUnlinked = !ref.requirementId || ref.requirementId === 'Unlinked' || ref.traceabilityStatus === 'Unlinked';
+                        const canonicalKey = isUnlinked ? 'Unlinked' : normalizeRequirementKey(String(ref.requirementId), suiteSlug, rIdx + 1);
+                        return (
+                            <div key={rIdx} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
+                                {isUnlinked ? (
+                                    <span className="tn-cr-meta-tag">Unlinked Requirement</span>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className="tn-cr-req-pill"
+                                        onClick={() => onSelectRequirement?.(canonicalKey)}
+                                    >
+                                        {canonicalKey}
+                                    </button>
+                                )}
+                                <span style={{ color: 'var(--text-2)' }}>{ref.requirementTitle || ''}</span>
+                                {ref.sourceLocation && (
+                                    <span style={{ color: 'var(--text-3)' }}>· {ref.sourceLocation}</span>
+                                )}
+                                <span className="tn-cr-meta-tag">{isUnlinked ? 'Unlinked' : 'Linked'}</span>
+                            </div>
+                        );
+                    })}
+                </div>
+            </section>
+        </div>
+    );
+}
+
 /**
  * Shared <CaseReview> Component
  * Single review UI used identically inside both the Workspace Wizard (Stage 4 Review)
@@ -84,6 +315,7 @@ export const CaseReview = ({
     const [panelCaseId, setPanelCaseId] = useState(null);
     const [openAssumptionCaseId, setOpenAssumptionCaseId] = useState(null);
     const [editingCaseId, setEditingCaseId] = useState(null);
+    const [isCreatingCase, setIsCreatingCase] = useState(false);
     const [isSavingEdit, setIsSavingEdit] = useState(false);
     const [regeneratingCase, setRegeneratingCase] = useState(null);
     const [regenerateInitialInstruction, setRegenerateInitialInstruction] = useState('');
@@ -443,6 +675,28 @@ export const CaseReview = ({
         }
     }, [undoBanner, onRefresh]);
 
+    const handleCreateCase = useCallback(async (payload) => {
+        if (!suiteId) return;
+        setIsSavingEdit(true);
+        setActionError('');
+        try {
+            const created = await caseReviewService.createCase(suiteId, payload);
+            const caseObj = created?.data || created;
+            if (caseObj?.id) {
+                setLocalCases(prev => [...prev, caseObj]);
+                setFocusedCaseId(caseObj.id);
+                setExpandedIds(prev => new Set([...prev, caseObj.id]));
+                setStatusAnnouncement(`Created ${caseObj.id}.`);
+            }
+            setIsCreatingCase(false);
+            onRefresh?.();
+        } catch (err) {
+            setActionError(err.message || 'Could not create test case.');
+        } finally {
+            setIsSavingEdit(false);
+        }
+    }, [suiteId, onRefresh]);
+
     const handleSaveEdit = useCallback(async (payload) => {
         const target = localCases.find(c => c.id === (payload.id || editingCaseId));
         if (!target) return;
@@ -731,6 +985,17 @@ export const CaseReview = ({
 
                 {filteredCases.length > 0 && (
                     <div className="tn-cr-expand-controls">
+                        {suiteId && canManage && (
+                            <button
+                                type="button"
+                                className="tn-cr-btn"
+                                onClick={() => setIsCreatingCase(true)}
+                                title="Create new manual test case"
+                            >
+                                <Plus size={12} />
+                                <span>New test case</span>
+                            </button>
+                        )}
                         <button
                             type="button"
                             className="tn-cr-btn"
@@ -752,6 +1017,18 @@ export const CaseReview = ({
                     </div>
                 )}
             </div>
+
+            {isCreatingCase && (
+                <div style={{ marginBottom: '12px' }}>
+                    <CaseEditorPanel
+                        mode="create"
+                        suiteRequirements={requirementsList}
+                        isSaving={isSavingEdit}
+                        onSave={handleCreateCase}
+                        onCancel={() => setIsCreatingCase(false)}
+                    />
+                </div>
+            )}
 
             {isVirtualized && (
                 <div className="tn-cr-virtual-bar" role="region" aria-label="Virtualized window controls">
@@ -839,9 +1116,17 @@ export const CaseReview = ({
                                             const showCardActions = (isFocused || isExpanded) && canManage && !isEditing;
                                             const canonicalType = canonicalizeCaseType(tc);
                                             const TypeIcon = getTypeIcon(canonicalType);
+                                            const methodLabel = getTestingMethodLabel(tc, canonicalType);
+                                            const execOutcomeLabel = getExecutionOutcomeLabel(tc);
+                                            const completenessTags = deriveCaseCompletenessIndicators(tc);
+                                            const primaryIncompleteTag = completenessTags[0] === 'Needs Review'
+                                                ? (completenessTags[1] || 'Needs Review')
+                                                : null;
                                             const reqKeys = Array.isArray(tc.requirement_ids) && tc.requirement_ids.length > 0
-                                                ? tc.requirement_ids
-                                                : (tc.requirementId || tc.reqId ? [tc.requirementId || tc.reqId] : []);
+                                                ? tc.requirement_ids.filter(rk => rk && rk !== 'Unlinked')
+                                                : (tc.requirementId && tc.requirementId !== 'Unlinked'
+                                                    ? [tc.requirementId]
+                                                    : (tc.reqId && tc.reqId !== 'Unlinked' ? [tc.reqId] : []));
                                             const caseAssumptionIds = Array.isArray(tc.assumptionIds) ? tc.assumptionIds : [];
                                             const matchedAssumptions = caseAssumptionIds.map(aid =>
                                                 suiteAssumptionsList.find(a => String(a.id) === String(aid)) || { id: aid, text: aid, reason: '' }
@@ -866,7 +1151,7 @@ export const CaseReview = ({
                                                     }}
                                                     className={`tn-cr-card ${isExpanded ? 'is-expanded' : ''} ${isApproved ? 'is-approved' : ''} ${isRejected ? 'is-rejected' : ''} ${isFocused ? 'is-focused' : ''}`}
                                                 >
-                                                    {/* Compact Row Header: checkbox, ID, title, type icon, risk tag, approval pill, assumption tag, req key */}
+                                                    {/* Compact Row Header: ID, title, category, priority, testing method, review status, execution outcome, completeness indicator */}
                                                     <div className="tn-cr-compact-row">
                                                         <input
                                                             type="checkbox"
@@ -879,14 +1164,28 @@ export const CaseReview = ({
                                                         {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                                                         <span className="tn-cr-case-id">{tc.id}</span>
                                                         <span className="tn-cr-row-title">{tc.title}</span>
-                                                        <span className="tn-cr-meta-tag" title={`Type: ${getTypeDisplayLabel(canonicalType)}`}>
+                                                        <span className="tn-cr-meta-tag" title={`Category: ${getTypeDisplayLabel(canonicalType)}`}>
                                                             <TypeIcon size={11} />
                                                             <span>{getTypeDisplayLabel(canonicalType)}</span>
                                                         </span>
                                                         <span className={`tn-cr-meta-tag ${String(tc.priority).toLowerCase() === 'high' ? 'tn-cr-meta-tag--high' : ''}`}>
-                                                            {tc.priority || 'Medium'} · {tc.severity || 'Major'}
+                                                            {tc.priority || 'Medium'}
+                                                        </span>
+                                                        <span className="tn-cr-meta-tag" title={`Testing method: ${methodLabel}`}>
+                                                            {methodLabel}
                                                         </span>
                                                         <ApprovalPill status={approvalStatus} staleReason={tc.stale_reason} size="sm" />
+                                                        <span className="tn-cr-meta-tag" title={`Execution outcome: ${execOutcomeLabel}`}>
+                                                            {execOutcomeLabel}
+                                                        </span>
+                                                        {primaryIncompleteTag && (
+                                                            <span
+                                                                className="tn-cr-meta-tag tn-cr-meta-tag--warn"
+                                                                title={`Completeness check: ${completenessTags.join(', ')}`}
+                                                            >
+                                                                {primaryIncompleteTag}
+                                                            </span>
+                                                        )}
                                                         {tc.thresholdNotSpecified && (
                                                             <span className="tn-cr-meta-tag" title="Threshold not specified in requirement">
                                                                 threshold not specified
@@ -1099,40 +1398,12 @@ export const CaseReview = ({
                                                         </div>
                                                     ) : isExpanded && (
                                                         <div className="tn-cr-card__body" onClick={e => e.stopPropagation()}>
-                                                            {tc.rationale && (
-                                                                <div className="tn-cr-rationale">
-                                                                    <strong>Rationale:</strong> {tc.rationale}
-                                                                </div>
-                                                            )}
-
-                                                            {Array.isArray(tc.steps) && tc.steps.length > 0 && (
-                                                                <div className="tn-cr-steps">
-                                                                    {tc.steps.map((st, idx) => {
-                                                                        const isObj = typeof st === 'object' && st !== null;
-                                                                        const actionText = isObj ? (st.action || st.step || '') : String(st);
-                                                                        const dataVal = isObj ? st.data : null;
-                                                                        const expectedText = isObj ? st.expected : null;
-                                                                        return (
-                                                                            <div key={idx} className="tn-cr-step">
-                                                                                <span className="tn-cr-step__num">{String(idx + 1).padStart(2, '0')}.</span>
-                                                                                <span className="tn-cr-step__action">{actionText}</span>
-                                                                                {dataVal && (
-                                                                                    <span className="tn-cr-step__data">
-                                                                                        <code>{typeof dataVal === 'string' ? dataVal : JSON.stringify(dataVal)}</code>
-                                                                                    </span>
-                                                                                )}
-                                                                                {expectedText && (
-                                                                                    <span className="tn-cr-step__expected">→ {expectedText}</span>
-                                                                                )}
-                                                                            </div>
-                                                                        );
-                                                                    })}
-                                                                </div>
-                                                            )}
-
-                                                            <div className="tn-cr-expected-footer">
-                                                                <strong>Expected:</strong> {tc.expectedResult || tc.expected || 'System satisfies the requirement outcome.'}
-                                                            </div>
+                                                            <CaseSixElementDetail
+                                                                tc={tc}
+                                                                suiteSlug={suiteSlug}
+                                                                requirementsList={requirementsList}
+                                                                onSelectRequirement={(rk) => setDrawerReqKey(rk)}
+                                                            />
 
                                                             {isRejected && tc.rejected_reason && (
                                                                 <div className="tn-cr-rejected-reason">
@@ -1177,40 +1448,12 @@ export const CaseReview = ({
                                     <ApprovalPill status={panelStatus} staleReason={panelCase.stale_reason} size="sm" />
                                 </div>
 
-                                {panelCase.rationale && (
-                                    <div className="tn-cr-rationale">
-                                        <strong>Rationale:</strong> {panelCase.rationale}
-                                    </div>
-                                )}
-
-                                {Array.isArray(panelCase.steps) && panelCase.steps.length > 0 && (
-                                    <div className="tn-cr-steps">
-                                        {panelCase.steps.map((st, idx) => {
-                                            const isObj = typeof st === 'object' && st !== null;
-                                            const actionText = isObj ? (st.action || st.step || '') : String(st);
-                                            const dataVal = isObj ? st.data : null;
-                                            const expectedText = isObj ? st.expected : null;
-                                            return (
-                                                <div key={idx} className="tn-cr-step">
-                                                    <span className="tn-cr-step__num">{String(idx + 1).padStart(2, '0')}.</span>
-                                                    <span className="tn-cr-step__action">{actionText}</span>
-                                                    {dataVal && (
-                                                        <span className="tn-cr-step__data">
-                                                            <code>{typeof dataVal === 'string' ? dataVal : JSON.stringify(dataVal)}</code>
-                                                        </span>
-                                                    )}
-                                                    {expectedText && (
-                                                        <span className="tn-cr-step__expected">→ {expectedText}</span>
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-
-                                <div className="tn-cr-expected-footer">
-                                    <strong>Expected:</strong> {panelCase.expectedResult || panelCase.expected || 'System satisfies the requirement outcome.'}
-                                </div>
+                                <CaseSixElementDetail
+                                    tc={panelCase}
+                                    suiteSlug={suiteSlug}
+                                    requirementsList={requirementsList}
+                                    onSelectRequirement={(rk) => setDrawerReqKey(rk)}
+                                />
 
                                 {canManage && (
                                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', paddingTop: 8, borderTop: '1px solid var(--line)' }}>

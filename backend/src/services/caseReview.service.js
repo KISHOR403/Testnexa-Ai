@@ -12,9 +12,18 @@ const {
     stripControlChars,
     containsHtml,
     detectCredentialWarnings,
-    caseEditSchema
+    caseEditSchema,
+    caseCreateSchema
 } = require('../utils/caseReview.validation');
 const { unwrapSuiteData, SUITE_CASE_KEYS } = require('../utils/testCaseManagement.validation');
+const {
+    CANONICAL_TYPE_DISPLAY,
+    CANONICAL_PREFIX_MAP,
+    normalizeStructuredTestData,
+    normalizeRequirementReferences,
+    validateGeneratedCaseCompleteness,
+    normalizeTestingMethod
+} = require('./generationContract.service');
 
 const { invalidateIntelligenceCache } = require('./intelligence.service');
 
@@ -37,15 +46,39 @@ function checkRateLimit(map, key, maxPerHour) {
     return { allowed: true };
 }
 
+function formatPriorityDisplay(val = 'medium') {
+    const norm = String(val || 'medium').trim().toLowerCase();
+    if (norm === 'high') return 'High';
+    if (norm === 'medium-high' || norm === 'medium_high') return 'Medium-High';
+    if (norm === 'low') return 'Low';
+    return 'Medium';
+}
+
+const CANONICAL_TYPE_TO_SUITE_KEY = Object.freeze({
+    functional: 'functional',
+    negative: 'negative',
+    edge: 'edge',
+    security: 'security',
+    api: 'apiChecklist',
+    non_functional: 'nonFunctional'
+});
+
 function computeContentHash(tc) {
     const payload = {
         title: (tc.title || '').trim(),
+        description: (tc.description || '').trim(),
         type: (tc.type || '').trim().toLowerCase(),
+        testingMethod: (tc.testingMethod || tc.testing_method || 'manual').trim().toLowerCase(),
         priority: (tc.priority || 'Medium').trim().toLowerCase(),
         severity: (tc.severity || 'Major').trim().toLowerCase(),
         preconditions: Array.isArray(tc.preconditions) ? tc.preconditions : (tc.preconditions ? [tc.preconditions] : []),
-        steps: Array.isArray(tc.steps) ? tc.steps.map(s => typeof s === 'object' ? { action: (s.action || '').trim(), expected: (s.expected || '').trim(), data: s.data ? String(s.data).trim() : '' } : { action: String(s).trim(), expected: '', data: '' }) : [],
-        expected: (tc.expectedResult || tc.expected || '').trim()
+        steps: Array.isArray(tc.steps) ? tc.steps.map(s => typeof s === 'object' ? { action: (s.action || '').trim(), expected: (s.expectedResult || s.expected || '').trim(), data: String(s.testDataReference || s.data || '').trim() } : { action: String(s).trim(), expected: '', data: '' }) : [],
+        testData: Array.isArray(tc.testDataStructured) && tc.testDataStructured.length > 0
+            ? tc.testDataStructured
+            : (tc.testData || ''),
+        expected: (tc.expectedResult || tc.overallExpectedResult || tc.expected || '').trim(),
+        requirement_ids: Array.isArray(tc.requirement_ids) ? tc.requirement_ids : [],
+        rationale: (tc.rationale || '').trim()
     };
     return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }
@@ -99,13 +132,16 @@ class CaseReviewService {
             const membership = await supabaseService.getWorkspaceMembership(wsId, userId);
             if (membership) {
                 role = membership.role.toLowerCase();
-            } else if (user && typeof user === 'object' && user.role) {
-                role = user.role.toLowerCase();
             } else {
-                return { error: 'SUITE_NOT_FOUND', status: 404, message: 'Test suite not found in your workspace' };
+                const share = await supabaseService.getSuiteShare(suiteId).catch(() => null);
+                if (share && share.status !== 'revoked') {
+                    role = (share.role || 'viewer').toLowerCase();
+                } else {
+                    return { error: 'SUITE_NOT_FOUND', status: 404, message: 'Test suite not found in your workspace' };
+                }
             }
-        } else if (user && typeof user === 'object' && user.role) {
-            role = user.role.toLowerCase();
+        } else if (user && typeof user === 'object' && user.role && ['editor', 'viewer', 'qa_manager', 'qa_engineer', 'admin'].includes(String(user.role).toLowerCase())) {
+            role = String(user.role).toLowerCase();
         } else {
             // Check share link
             const share = await supabaseService.getSuiteShare(suiteId).catch(() => null);
@@ -606,6 +642,318 @@ class CaseReviewService {
     // =========================================================================
 
     /**
+     * Validates that requested requirement references belong to this suite/workspace
+     * and returns canonical { resolvedReqObjs, resolvedReqIds, requirementReferences }.
+     */
+    resolveValidatedRequirementLinks(suiteId, workspaceId, userId, requestedIds = [], rawReqRefs = []) {
+        const suiteRequirements = Array.from(supabaseService.inMemoryRequirements.values())
+            .filter(r => String(r.suite_id) === String(suiteId));
+        const allReqs = Array.from(supabaseService.inMemoryRequirements.values());
+
+        const rawList = [
+            ...(Array.isArray(requestedIds) ? requestedIds : []),
+            ...(Array.isArray(rawReqRefs) ? rawReqRefs.map(r => r?.requirementId) : [])
+        ]
+            .map(v => String(v || '').trim())
+            .filter(v => v && v.toLowerCase() !== 'unlinked');
+
+        const uniqueRequested = [...new Set(rawList)];
+        const resolvedReqObjs = [];
+
+        for (const reqIdentifier of uniqueRequested) {
+            let match = suiteRequirements.find(r => r.key === reqIdentifier || r.id === reqIdentifier);
+            if (!match) {
+                const candidate = allReqs.find(r => r.key === reqIdentifier || r.id === reqIdentifier);
+                if (candidate) {
+                    const sameWorkspace = (workspaceId && candidate.workspace_id && String(candidate.workspace_id) === String(workspaceId))
+                        || (!candidate.workspace_id && String(candidate.user_id) === String(userId));
+                    if (!sameWorkspace) {
+                        const err = new Error(`Cross-workspace requirement reference '${reqIdentifier}' is forbidden.`);
+                        err.statusCode = 403;
+                        err.code = 'CROSS_WORKSPACE_REFERENCE';
+                        throw err;
+                    }
+                    match = candidate;
+                }
+            }
+            if (match) {
+                resolvedReqObjs.push(match);
+            }
+        }
+
+        const resolvedReqIds = [...new Set(resolvedReqObjs.map(r => r.key))];
+        const requirementReferences = normalizeRequirementReferences(resolvedReqIds, [...suiteRequirements, ...resolvedReqObjs], {
+            requirementReferences: rawReqRefs
+        });
+
+        return { resolvedReqObjs, resolvedReqIds, requirementReferences };
+    }
+
+    /**
+     * POST /api/v1/cases or POST /api/v1/suites/:id/cases
+     * Creates a structured manual test case with ID uniqueness, workspace isolation & atomic persistence
+     */
+    async createTestCase({ suiteId, payload, user }) {
+        const userId = user._id || user.id;
+        const resolvedSuiteId = suiteId || payload?.suiteId;
+        if (!resolvedSuiteId) {
+            const err = new Error('Target suiteId is required.');
+            err.statusCode = 400;
+            err.code = 'VALIDATION_ERROR';
+            throw err;
+        }
+
+        const access = await this.resolveSuiteAccess(resolvedSuiteId, user);
+        if (access.error) {
+            const err = new Error(access.message || 'Suite access denied');
+            err.statusCode = access.status || 404;
+            err.code = access.error;
+            throw err;
+        }
+
+        const allowedRoles = ['owner', 'admin', 'editor', 'qa_manager', 'qa_engineer'];
+        if (!allowedRoles.includes(access.role)) {
+            const err = new Error('Viewers do not have permission to create test cases.');
+            err.statusCode = 403;
+            err.code = 'PERMISSION_DENIED';
+            throw err;
+        }
+
+        const session = access.session;
+        const workspaceId = session.workspaceId || session.workspace_id || null;
+
+        const { error, value: validated } = caseCreateSchema.validate({ ...payload, suiteId: resolvedSuiteId }, {
+            abortEarly: false,
+            stripUnknown: true
+        });
+        if (error) {
+            const err = new Error(error.details.map(d => d.message).join('; '));
+            err.statusCode = 400;
+            err.code = 'VALIDATION_ERROR';
+            throw err;
+        }
+
+        const allText = [
+            validated.title,
+            validated.description,
+            validated.expected,
+            validated.expectedResult,
+            validated.overallExpectedResult,
+            JSON.stringify(validated.steps),
+            JSON.stringify(validated.preconditions),
+            JSON.stringify(validated.testData),
+            JSON.stringify(validated.testDataStructured)
+        ].join(' ');
+        if (containsHtml(allText)) {
+            const err = new Error('HTML tags are strictly prohibited in test case content.');
+            err.statusCode = 400;
+            err.code = 'HTML_NOT_ALLOWED';
+            throw err;
+        }
+
+        const warnings = detectCredentialWarnings(validated);
+        const canonicalType = validated.type;
+        const typeDisplay = CANONICAL_TYPE_DISPLAY[canonicalType] || 'Functional';
+        const prefix = CANONICAL_PREFIX_MAP[canonicalType] || 'TC_FUNC';
+
+        const sdata = unwrapSuiteData(session) || {};
+        const suiteCases = [];
+        for (const cat of SUITE_CASE_KEYS) {
+            if (Array.isArray(sdata[cat])) suiteCases.push(...sdata[cat]);
+        }
+        const workspaceCases = Array.from(supabaseService.inMemoryTestCases.values()).filter(c => {
+            if (String(c.suite_id) === String(resolvedSuiteId)) return true;
+            if (workspaceId && c.workspace_id && String(c.workspace_id) === String(workspaceId)) return true;
+            return false;
+        });
+
+        const existingKeysLower = new Set([
+            ...suiteCases.map(c => String(c.id || c.key || c.testCaseId || '').trim().toLowerCase()),
+            ...workspaceCases.map(c => String(c.id || c.key || '').trim().toLowerCase())
+        ].filter(Boolean));
+
+        const requestedId = String(validated.testCaseId || validated.id || validated.key || '').trim();
+        if (requestedId && existingKeysLower.has(requestedId.toLowerCase())) {
+            const err = new Error(`Test case ID '${requestedId}' already exists in this workspace or suite.`);
+            err.statusCode = 409;
+            err.code = 'DUPLICATE_CASE_ID';
+            throw err;
+        }
+
+        let finalId = requestedId;
+        if (!finalId) {
+            let seq = 1;
+            while (existingKeysLower.has(`${prefix}_${String(seq).padStart(3, '0')}`.toLowerCase())) {
+                seq++;
+            }
+            finalId = `${prefix}_${String(seq).padStart(3, '0')}`;
+        }
+
+        const cleanTitle = stripControlChars(validated.title);
+        const cleanDescription = stripControlChars(validated.description || '');
+        const cleanExpected = stripControlChars(validated.overallExpectedResult || validated.expectedResult || validated.expected || '');
+        const cleanPreconditions = (Array.isArray(validated.preconditions)
+            ? validated.preconditions
+            : (validated.preconditions ? String(validated.preconditions).split(/\n+/) : [])
+        ).map(p => stripControlChars(String(p || '').trim())).filter(Boolean);
+
+        const cleanSteps = validated.steps.map((s, idx) => {
+            const stExp = stripControlChars(s.expectedResult || s.expected || '');
+            const stRef = stripControlChars(s.testDataReference || s.data || '');
+            return {
+                stepNumber: idx + 1,
+                action: stripControlChars(s.action),
+                expected: stExp,
+                expectedResult: stExp,
+                data: stRef,
+                testDataReference: stRef
+            };
+        });
+
+        const { testDataStructured, testDataSummary } = normalizeStructuredTestData(
+            validated.testDataStructured || validated.testData,
+            cleanSteps
+        );
+        const testingMethod = normalizeTestingMethod({ testingMethod: validated.testingMethod }, canonicalType);
+
+        const { resolvedReqObjs, resolvedReqIds, requirementReferences } = this.resolveValidatedRequirementLinks(
+            resolvedSuiteId,
+            workspaceId,
+            session.userId || userId,
+            validated.requirement_ids,
+            validated.requirementReferences
+        );
+
+        const completeness = validateGeneratedCaseCompleteness({
+            id: finalId,
+            title: cleanTitle,
+            description: cleanDescription,
+            preconditions: cleanPreconditions,
+            steps: cleanSteps,
+            expectedResult: cleanExpected,
+            testData: testDataSummary,
+            testDataStructured,
+            requirement_ids: resolvedReqIds,
+            requirementReferences
+        });
+
+        const priorityFormatted = formatPriorityDisplay(validated.priority);
+        const now = new Date().toISOString();
+        const caseRecord = {
+            id: finalId,
+            key: finalId,
+            suite_id: resolvedSuiteId,
+            workspace_id: workspaceId,
+            user_id: userId,
+            created_by: userId,
+            title: cleanTitle,
+            description: cleanDescription,
+            type: typeDisplay,
+            canonicalType,
+            priority: priorityFormatted,
+            severity: validated.severity,
+            testingMethod,
+            testing_method: testingMethod,
+            preconditions: cleanPreconditions,
+            testData: testDataSummary,
+            testDataStructured,
+            test_data: testDataStructured,
+            steps: cleanSteps,
+            expected: cleanExpected,
+            expectedResult: cleanExpected,
+            overallExpectedResult: cleanExpected,
+            tags: validated.tags || [],
+            requirementId: resolvedReqIds[0] || 'Unlinked',
+            requirementIds: resolvedReqIds,
+            requirement_ids: resolvedReqIds,
+            requirementReferences,
+            requirement_references: requirementReferences,
+            completenessStatus: completeness.completenessStatus,
+            completeness_status: completeness.completenessStatus,
+            missingFields: completeness.missingFields,
+            missing_fields: completeness.missingFields,
+            completenessIndicators: completeness.indicators,
+            rationale: stripControlChars(validated.rationale || ''),
+            approval_status: 'pending',
+            approved_by: null,
+            approved_at: null,
+            approved_version: null,
+            rejected_reason: null,
+            version: 1,
+            source: 'manual',
+            stale_reason: null,
+            created_at: now,
+            updated_at: now
+        };
+        caseRecord.content_hash = computeContentHash(caseRecord);
+
+        const createdLinkIds = [];
+        const versionId = `ver_${finalId}_1`;
+        const suiteCatKey = CANONICAL_TYPE_TO_SUITE_KEY[canonicalType] || 'functional';
+        const prevSuiteArray = Array.isArray(sdata[suiteCatKey]) ? [...sdata[suiteCatKey]] : [];
+
+        try {
+            supabaseService.inMemoryTestCases.set(finalId, caseRecord);
+            supabaseService.inMemoryCaseVersions.set(versionId, {
+                id: versionId,
+                case_id: finalId,
+                version: 1,
+                snapshot: { ...caseRecord },
+                change_type: 'created',
+                created_by: userId,
+                created_at: now
+            });
+            for (const reqObj of resolvedReqObjs) {
+                const linkId = `rtc_${reqObj.id}_${finalId}`;
+                supabaseService.inMemoryRequirementTestCases.set(linkId, {
+                    id: linkId,
+                    requirement_id: reqObj.id,
+                    case_id: finalId,
+                    suite_id: resolvedSuiteId,
+                    rationale: caseRecord.rationale || 'Created manually',
+                    created_at: now
+                });
+                createdLinkIds.push(linkId);
+            }
+
+            const nextSuiteData = {
+                ...sdata,
+                [suiteCatKey]: [...prevSuiteArray, {
+                    ...caseRecord,
+                    expectedResult: cleanExpected
+                }]
+            };
+            const updatedSession = await supabaseService.updateSession(resolvedSuiteId, null, { suiteData: nextSuiteData });
+            if (!updatedSession) {
+                throw new Error('Failed to persist test case to suite session.');
+            }
+            try {
+                invalidateIntelligenceCache(null, resolvedSuiteId);
+            } catch (e) {}
+
+            await supabaseService.recordCaseEvent({
+                userId,
+                suiteId: resolvedSuiteId,
+                caseId: finalId,
+                type: 'case_created',
+                source: 'manual',
+                metadata: { priority: priorityFormatted, completenessStatus: completeness.completenessStatus }
+            }).catch(() => {});
+
+            return {
+                success: true,
+                data: caseRecord,
+                warnings
+            };
+        } catch (txErr) {
+            supabaseService.inMemoryTestCases.delete(finalId);
+            supabaseService.inMemoryCaseVersions.delete(versionId);
+            createdLinkIds.forEach(lid => supabaseService.inMemoryRequirementTestCases.delete(lid));
+            throw txErr;
+        }
+    }
+
+    /**
      * PUT /api/v1/cases/:id
      * Versioned test case edit with optimistic concurrency and credential warnings
      */
@@ -660,10 +1008,14 @@ class CaseReviewService {
         // HTML rejection
         const allText = [
             validated.title,
+            validated.description,
             validated.expected,
             validated.expectedResult,
+            validated.overallExpectedResult,
             JSON.stringify(validated.steps),
-            JSON.stringify(validated.preconditions)
+            JSON.stringify(validated.preconditions),
+            JSON.stringify(validated.testData),
+            JSON.stringify(validated.testDataStructured)
         ].join(' ');
         if (containsHtml(allText)) {
             const err = new Error('HTML tags are strictly prohibited in test case content.');
@@ -677,26 +1029,74 @@ class CaseReviewService {
 
         // Sanitize control characters
         const cleanTitle = stripControlChars(validated.title);
-        const cleanExpected = stripControlChars(validated.expected || validated.expectedResult || '');
-        const cleanPreconditions = Array.isArray(validated.preconditions)
-            ? validated.preconditions.map(stripControlChars)
-            : (validated.preconditions ? [stripControlChars(validated.preconditions)] : []);
-        const cleanSteps = validated.steps.map(s => ({
-            action: stripControlChars(s.action),
-            expected: stripControlChars(s.expected),
-            data: s.data ? stripControlChars(s.data) : ''
-        }));
+        const cleanDescription = validated.description !== undefined
+            ? stripControlChars(validated.description || '')
+            : (currentCase.description || '');
+        const cleanExpected = stripControlChars(
+            validated.overallExpectedResult || validated.expectedResult || validated.expected || ''
+        );
+        const cleanPreconditions = (Array.isArray(validated.preconditions)
+            ? validated.preconditions
+            : (validated.preconditions ? String(validated.preconditions).split(/\n+/) : [])
+        ).map(p => stripControlChars(String(p || '').trim())).filter(Boolean);
+        const cleanSteps = validated.steps.map((s, idx) => {
+            const stExp = stripControlChars(s.expectedResult || s.expected || '');
+            const stRef = stripControlChars(s.testDataReference || s.data || '');
+            return {
+                stepNumber: idx + 1,
+                action: stripControlChars(s.action),
+                expected: stExp,
+                expectedResult: stExp,
+                data: stRef,
+                testDataReference: stRef
+            };
+        });
+        const rawTestDataInput = validated.testDataStructured !== undefined
+            ? validated.testDataStructured
+            : (validated.testData !== undefined ? validated.testData : (currentCase.testDataStructured || currentCase.testData));
+        const { testDataStructured, testDataSummary } = normalizeStructuredTestData(rawTestDataInput, cleanSteps);
+        const nextTestingMethod = validated.testingMethod
+            ? normalizeTestingMethod({ testingMethod: validated.testingMethod }, validated.type)
+            : normalizeTestingMethod(currentCase, validated.type);
+        const nextTypeDisplay = CANONICAL_TYPE_DISPLAY[validated.type] || validated.type;
+        const nextPriorityDisplay = formatPriorityDisplay(validated.priority);
+        const cleanRationale = validated.rationale !== undefined
+            ? stripControlChars(validated.rationale || '')
+            : (currentCase.rationale || '');
+
+        let resolvedReqObjs = null;
+        let resolvedReqIds = currentCase.requirement_ids || [];
+        let requirementReferences = currentCase.requirementReferences || [];
+        const hasReqPayload = validated.requirement_ids !== undefined || validated.requirementReferences !== undefined;
+        if (hasReqPayload) {
+            const wsId = access.session?.workspaceId || access.session?.workspace_id || currentCase.workspace_id || null;
+            const resolved = this.resolveValidatedRequirementLinks(
+                currentCase.suite_id,
+                wsId,
+                userId,
+                validated.requirement_ids || [],
+                validated.requirementReferences || []
+            );
+            resolvedReqObjs = resolved.resolvedReqObjs;
+            resolvedReqIds = resolved.resolvedReqIds;
+            requirementReferences = resolved.requirementReferences;
+        }
 
         // Content change comparison (everything except tags)
         const oldContentHash = computeContentHash(currentCase);
         const newCandidate = {
             title: cleanTitle,
-            type: validated.type,
-            priority: validated.priority,
+            description: cleanDescription,
+            type: nextTypeDisplay,
+            testingMethod: nextTestingMethod,
+            priority: nextPriorityDisplay,
             severity: validated.severity,
             preconditions: cleanPreconditions,
             steps: cleanSteps,
-            expected: cleanExpected
+            testDataStructured,
+            expected: cleanExpected,
+            requirement_ids: resolvedReqIds,
+            rationale: cleanRationale
         };
         const newContentHash = computeContentHash(newCandidate);
 
@@ -704,7 +1104,7 @@ class CaseReviewService {
         const tagsChanged = JSON.stringify(currentCase.tags || []) !== JSON.stringify(validated.tags || []);
 
         // If completely unchanged, return 200 without creating a new version
-        if (!contentChanged && !tagsChanged && !validated.requirement_ids) {
+        if (!contentChanged && !tagsChanged && !hasReqPayload) {
             return {
                 success: true,
                 data: currentCase,
@@ -728,9 +1128,9 @@ class CaseReviewService {
         }
 
         // LAST_LINK Rule validation
-        if (validated.requirement_ids !== undefined) {
-            const previousLinks = currentCase.requirement_ids || [];
-            const newLinks = validated.requirement_ids || [];
+        if (hasReqPayload) {
+            const previousLinks = (currentCase.requirement_ids || []).filter(r => r && r !== 'Unlinked');
+            const newLinks = resolvedReqIds;
             if (previousLinks.length > 0 && newLinks.length === 0 && !validated.confirmUnlinked) {
                 const err = new Error('Removing the last requirement link from a test case requires explicit confirmation (confirmUnlinked: true).');
                 err.statusCode = 422;
@@ -751,14 +1151,23 @@ class CaseReviewService {
             version: previousVersion,
             snapshot: {
                 title: currentCase.title,
+                description: currentCase.description || '',
                 type: currentCase.type,
+                testingMethod: currentCase.testingMethod || 'manual',
                 priority: currentCase.priority,
                 severity: currentCase.severity,
                 preconditions: currentCase.preconditions,
                 steps: currentCase.steps,
+                testData: currentCase.testData || '',
+                testDataStructured: currentCase.testDataStructured || [],
                 expected: currentCase.expected,
+                expectedResult: currentCase.expectedResult || currentCase.expected,
                 tags: currentCase.tags,
-                requirement_ids: currentCase.requirement_ids
+                requirement_ids: currentCase.requirement_ids,
+                requirementReferences: currentCase.requirementReferences || [],
+                completenessStatus: currentCase.completenessStatus || 'Complete',
+                missingFields: currentCase.missingFields || [],
+                rationale: currentCase.rationale || ''
             },
             change_type: currentCase.source === 'regenerated' ? 'regenerated' : 'edited',
             created_by: userId,
@@ -766,17 +1175,26 @@ class CaseReviewService {
         };
         supabaseService.inMemoryCaseVersions.set(snapshotRecord.id, snapshotRecord);
 
-        // 2. Update case
+        // 2. Update case fields
         const previousApprovalStatus = currentCase.approval_status;
         currentCase.version = newVersion;
         currentCase.title = cleanTitle;
-        currentCase.type = validated.type;
-        currentCase.priority = validated.priority;
+        currentCase.description = cleanDescription;
+        currentCase.type = nextTypeDisplay;
+        currentCase.canonicalType = validated.type;
+        currentCase.testingMethod = nextTestingMethod;
+        currentCase.testing_method = nextTestingMethod;
+        currentCase.priority = nextPriorityDisplay;
         currentCase.severity = validated.severity;
         currentCase.preconditions = cleanPreconditions;
         currentCase.steps = cleanSteps;
+        currentCase.testData = testDataSummary;
+        currentCase.testDataStructured = testDataStructured;
+        currentCase.test_data = testDataStructured;
         currentCase.expected = cleanExpected;
         currentCase.expectedResult = cleanExpected;
+        currentCase.overallExpectedResult = cleanExpected;
+        currentCase.rationale = cleanRationale;
         currentCase.tags = validated.tags || currentCase.tags || [];
         currentCase.content_hash = newContentHash;
         currentCase.source = 'edited';
@@ -788,32 +1206,37 @@ class CaseReviewService {
         currentCase.stale_reason = null;
         currentCase.updated_at = now;
 
-        // 3. Update requirement links if supplied
-        if (validated.requirement_ids !== undefined) {
-            // Remove old links
+        // 3. Update requirement links if supplied & recompute completeness
+        if (hasReqPayload && resolvedReqObjs) {
             for (const [k, v] of supabaseService.inMemoryRequirementTestCases.entries()) {
                 if (v.case_id === currentCase.id) {
                     supabaseService.inMemoryRequirementTestCases.delete(k);
                 }
             }
-            // Add new links
-            for (const rKey of validated.requirement_ids) {
-                const reqObj = Array.from(supabaseService.inMemoryRequirements.values())
-                    .find(r => r.suite_id === currentCase.suite_id && (r.key === rKey || r.id === rKey));
-                if (reqObj) {
-                    const linkId = `rtc_${reqObj.id}_${currentCase.id}`;
-                    supabaseService.inMemoryRequirementTestCases.set(linkId, {
-                        id: linkId,
-                        requirement_id: reqObj.id,
-                        case_id: currentCase.id,
-                        suite_id: currentCase.suite_id,
-                        rationale: 'Updated via case edit',
-                        created_at: now
-                    });
-                }
+            for (const reqObj of resolvedReqObjs) {
+                const linkId = `rtc_${reqObj.id}_${currentCase.id}`;
+                supabaseService.inMemoryRequirementTestCases.set(linkId, {
+                    id: linkId,
+                    requirement_id: reqObj.id,
+                    case_id: currentCase.id,
+                    suite_id: currentCase.suite_id,
+                    rationale: 'Updated via case edit',
+                    created_at: now
+                });
             }
-            currentCase.requirement_ids = validated.requirement_ids;
+            currentCase.requirement_ids = resolvedReqIds;
+            currentCase.requirementIds = resolvedReqIds;
+            currentCase.requirementId = resolvedReqIds[0] || 'Unlinked';
+            currentCase.requirementReferences = requirementReferences;
+            currentCase.requirement_references = requirementReferences;
         }
+
+        const editedCompleteness = validateGeneratedCaseCompleteness(currentCase);
+        currentCase.completenessStatus = editedCompleteness.completenessStatus;
+        currentCase.completeness_status = editedCompleteness.completenessStatus;
+        currentCase.missingFields = editedCompleteness.missingFields;
+        currentCase.missing_fields = editedCompleteness.missingFields;
+        currentCase.completenessIndicators = editedCompleteness.indicators;
 
         supabaseService.inMemoryTestCases.set(currentCase.id, currentCase);
         await this.syncCaseToSession(currentCase.suite_id, currentCase);
@@ -1807,36 +2230,97 @@ Return ONLY valid JSON matching this schema:
                     ? raw.requirement_ids
                     : (tc.requirementId ? [tc.requirementId] : []));
 
-                const { validateRationale, buildSpecificRationale, validateExpectedOutcome, repairHedgedOutcome } = require('./generationContract.service');
+                const {
+                    validateRationale,
+                    buildSpecificRationale,
+                    validateExpectedOutcome,
+                    repairHedgedOutcome,
+                    normalizeStructuredTestData,
+                    normalizeRequirementReferences,
+                    validateGeneratedCaseCompleteness,
+                    normalizeTestingMethod
+                } = require('./generationContract.service');
                 const matchedReq = reqs.find(r => r.key === reqIds[0] || r.id === reqIds[0]) || null;
                 const rawRat = mem?.rationale || raw.rationale || raw.reason || '';
                 const resolvedRationale = validateRationale(rawRat, reqIds).valid
                     ? rawRat
                     : buildSpecificRationale({ ...tc, canonicalType: qualityMetricsService.normalizeTestType(mem || tc) }, matchedReq);
-                const rawExp = mem?.expected || mem?.expectedResult || tc.expectedResult || '';
-                const resolvedExpected = validateExpectedOutcome(rawExp).valid ? rawExp : repairHedgedOutcome(rawExp);
+                const rawExp = String(mem?.expectedResult || mem?.expected || tc.expectedResult || '').trim();
+                const resolvedExpected = rawExp
+                    ? (validateExpectedOutcome(rawExp).valid ? rawExp : repairHedgedOutcome(rawExp))
+                    : '';
+                const resolvedSteps = (mem?.steps || tc.steps || []).map((st, idx) => {
+                    if (typeof st === 'string') {
+                        return { stepNumber: idx + 1, action: st, expected: '', expectedResult: '', data: '', testDataReference: '' };
+                    }
+                    const sExp = String(st.expectedResult || st.expected || '');
+                    const sRef = String(st.testDataReference || st.data || '');
+                    return {
+                        ...st,
+                        stepNumber: Number(st.stepNumber || st.step || idx + 1) || (idx + 1),
+                        action: st.action || '',
+                        expected: sExp,
+                        expectedResult: sExp,
+                        data: sRef,
+                        testDataReference: sRef
+                    };
+                });
+                const resolvedDataNorm = normalizeStructuredTestData(
+                    mem?.testDataStructured || mem?.test_data || mem?.testData || raw.testDataStructured || raw.testData,
+                    resolvedSteps
+                );
+                const resolvedRefs = Array.isArray(mem?.requirementReferences) && mem.requirementReferences.length > 0
+                    ? mem.requirementReferences
+                    : normalizeRequirementReferences(reqIds.filter(r => r !== 'Unlinked'), reqs, raw);
+                const resolvedMethod = mem?.testingMethod || mem?.testing_method || normalizeTestingMethod(raw, qualityMetricsService.normalizeTestType(mem || tc));
+                const completeness = validateGeneratedCaseCompleteness({
+                    id: String(tc.id),
+                    title: mem?.title || tc.title,
+                    description: mem?.description || raw.description || '',
+                    preconditions: mem?.preconditions || tc.preconditions || [],
+                    steps: resolvedSteps,
+                    expectedResult: resolvedExpected,
+                    testData: resolvedDataNorm.testDataSummary,
+                    testDataStructured: resolvedDataNorm.testDataStructured,
+                    requirement_ids: reqIds.filter(r => r !== 'Unlinked'),
+                    requirementReferences: resolvedRefs
+                });
 
                 const caseObj = {
                 id: String(tc.id),
                 key: String(tc.id),
                 suite_id: suiteId,
                 title: mem?.title || tc.title,
+                description: mem?.description || raw.description || '',
                 testScenario: raw.testScenario || tc.title,
                 module: raw.module || 'General',
                 type: mem?.type || tc.type || 'Functional',
                 canonicalType: qualityMetricsService.normalizeTestType(mem || tc),
+                testingMethod: resolvedMethod,
+                testing_method: resolvedMethod,
                 priority: mem?.priority || tc.priority || 'Medium',
                 severity: mem?.severity || tc.severity || 'Major',
                 preconditions: mem?.preconditions || tc.preconditions || [],
-                testData: mem?.testData || raw.testData || '',
-                steps: mem?.steps || tc.steps || [],
+                testData: mem?.testData || resolvedDataNorm.testDataSummary || raw.testData || '',
+                testDataStructured: resolvedDataNorm.testDataStructured,
+                test_data: resolvedDataNorm.testDataStructured,
+                steps: resolvedSteps,
                 expectedResult: resolvedExpected,
+                overallExpectedResult: resolvedExpected,
                 expected: resolvedExpected,
                 rationale: resolvedRationale,
                 assumptionIds: Array.isArray(mem?.assumptionIds) ? mem.assumptionIds : (Array.isArray(raw.assumptionIds) ? raw.assumptionIds : []),
                 thresholdNotSpecified: Boolean(mem?.thresholdNotSpecified || raw.thresholdNotSpecified),
-                requirementId: reqIds[0] || null,
-                requirement_ids: reqIds,
+                requirementId: reqIds[0] || 'Unlinked',
+                requirement_ids: reqIds.filter(r => r !== 'Unlinked'),
+                requirementReferences: resolvedRefs,
+                requirement_references: resolvedRefs,
+                completenessStatus: mem?.completenessStatus || completeness.completenessStatus,
+                completeness_status: mem?.completenessStatus || completeness.completenessStatus,
+                missingFields: Array.isArray(mem?.missingFields) ? mem.missingFields : completeness.missingFields,
+                missing_fields: Array.isArray(mem?.missingFields) ? mem.missingFields : completeness.missingFields,
+                completenessIndicators: Array.isArray(mem?.completenessIndicators) ? mem.completenessIndicators : completeness.indicators,
+                executionStatus: tc.executionStatus || 'not_executed',
                 approval_status,
                 approved_by: mem?.approved_by || raw.approved_by || null,
                 approved_at: mem?.approved_at || raw.approved_at || null,
@@ -1845,6 +2329,7 @@ Return ONLY valid JSON matching this schema:
                 stale_reason: mem?.stale_reason || raw.stale_reason || null,
                 version: mem?.version || raw.version || 1,
                 tags: mem?.tags || raw.tags || [],
+                created_by: mem?.created_by || raw.created_by || session.userId || null,
                 created_at: mem?.created_at || tc.createdAt,
                 updated_at: mem?.updated_at || tc.updatedAt
             };

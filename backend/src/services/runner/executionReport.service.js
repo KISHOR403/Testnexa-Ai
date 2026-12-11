@@ -245,6 +245,19 @@ class ExecutionReportService {
             };
         });
 
+        const linkedCasesCount = cases.filter(c => {
+            const snap = c.caseSnapshot || {};
+            const rid = c.requirementId || snap.requirementId;
+            const rids = Array.isArray(snap.requirement_ids) ? snap.requirement_ids : [];
+            return Boolean((rid && rid !== 'Unlinked') || rids.some(r => r && r !== 'Unlinked'));
+        }).length;
+        const readyCasesCount = cases.filter(c => {
+            const snap = c.caseSnapshot || {};
+            const completeness = snap.completenessStatus || snap.completeness_status || 'Complete';
+            return completeness === 'Complete' && (snap.approval_status === 'approved' || snap.lifecycle === 'ready' || snap.is_approved === true || !snap.approval_status);
+        }).length;
+        const unexecutedCasesCount = notRun;
+
         return {
             identifiers: {
                 runId: run.id,
@@ -275,6 +288,12 @@ class ExecutionReportService {
             },
             summary: {
                 total: totalCases,
+                linkedCases: linkedCasesCount,
+                readyCases: readyCasesCount,
+                executedCases: actuallyExecutedTests,
+                passedCases: passed,
+                failedCases: failed,
+                unexecutedCases: unexecutedCasesCount,
                 actuallyExecuted: actuallyExecutedTests,
                 hasExecutedTests,
                 statusMessage,
@@ -454,6 +473,11 @@ class ExecutionReportService {
         const executedReqsCount = requirementsList.filter(r => r.linkedTests.some(t => !['not_run', 'pending', 'queued', 'running', 'in_progress'].includes(t.status))).length;
         const passedReqsCount = requirementsList.filter(r => r.passedCases.length > 0).length;
 
+        const uniqueLinkedCaseIds = new Set(requirementsList.flatMap(r => r.linkedCases || []));
+        const totalPassedCases = cases.filter(c => String(c.status || '').toLowerCase() === 'passed').length;
+        const totalFailedCases = cases.filter(c => ['failed', 'timed_out', 'infrastructure_error'].includes(String(c.status || '').toLowerCase())).length;
+        const totalExecutedCases = cases.filter(c => !['not_run', 'pending', 'queued', 'running', 'in_progress'].includes(String(c.status || 'not_run').toLowerCase())).length;
+
         return {
             totalRequirements: totalReqs,
             linkedRequirements: coveredRequirementsCount,
@@ -466,6 +490,12 @@ class ExecutionReportService {
             uncoveredRequirements: requirementsList.filter(req => req.status === 'uncovered').length,
             requirementCoveragePercentage: totalReqs > 0 ? Math.round((coveredRequirementsCount / totalReqs) * 100) : 0,
             requirementVerificationPercentage: totalReqs > 0 ? Math.round((verifiedRequirementsCount / totalReqs) * 100) : 0,
+            linkedCases: uniqueLinkedCaseIds.size,
+            readyCases: cases.filter(c => (c.caseSnapshot?.completenessStatus || 'Complete') === 'Complete').length,
+            executedCases: totalExecutedCases,
+            passedCases: totalPassedCases,
+            failedCases: totalFailedCases,
+            unexecutedCases: Math.max(0, cases.length - totalExecutedCases),
             requirements: requirementsList
         };
     }

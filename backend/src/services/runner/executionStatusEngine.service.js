@@ -62,7 +62,8 @@ class ExecutionStatusEngineService {
 
         // Tally outcomes
         for (let i = 0; i < totalSteps; i++) {
-            const rawVal = outcomes[i] || outcomes[String(i)] || (steps[i] && steps[i].status) || 'pending';
+            const rawEntry = outcomes[i] ?? outcomes[String(i)] ?? (steps[i] && steps[i].status) ?? 'pending';
+            const rawVal = (rawEntry && typeof rawEntry === 'object') ? (rawEntry.status || 'pending') : rawEntry;
             const val = String(rawVal).toLowerCase().trim();
 
             if (val === 'passed') passedCount++;
@@ -246,8 +247,21 @@ class ExecutionStatusEngineService {
         let stepOutcomes = config.stepOutcomes || {};
         let requestedStatus = (config.requestedStatus || 'passed').toLowerCase();
         let actualResult = config.actualResult || '';
+        const requireActualResult = Boolean(config.requireActualResult);
 
         const evaluation = this.evaluateExecutionStatus(steps, stepOutcomes, { requestedStatus, actualResult });
+
+        if (requestedStatus === 'passed' && requireActualResult && String(actualResult).trim().length === 0) {
+            const message = 'Observed actual result is required before marking manual execution as Passed.';
+            return {
+                isValid: false,
+                valid: false,
+                code: 'MISSING_ACTUAL_RESULT',
+                message,
+                error: message,
+                evaluation
+            };
+        }
 
         // If client requested Passed but steps derived Failed, Blocked, or In Progress:
         if (requestedStatus === 'passed') {

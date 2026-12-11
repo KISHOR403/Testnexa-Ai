@@ -524,23 +524,31 @@ Allowed Output Arrays: ${allowedArrayKeys.join(', ')}
 Forbidden Output Arrays (MUST be empty []): ${forbiddenArrayKeys.length > 0 ? forbiddenArrayKeys.join(', ') : 'none'}
 Test Focus Category: ${testFocus}
 
-STRICT TEST CASE SCHEMA — Every test case object MUST contain these fields:
+STRICT TEST CASE SCHEMA — Every test case object MUST contain ALL 6 mandatory QA elements:
+1. ID & Overview:
 - "id": string (e.g. "TC_FUNC_001")
+- "title": string (concise actionable title, e.g. "Verify login fails when incorrect password is entered", max 100 chars)
+- "description": string (concise scope/objective summary)
 - "testScenario": string (high-level functionality being tested)
 - "module": string (feature module name)
-- "title": string (concise test case title, max 80 chars, NO prose)
 - "type": string (MUST belong to selected types ONLY: ${allowedTypes.join(', ')})
-- "priority": string ("High", "Medium", or "Low" — reflect real risk: security/auth/data-loss = High; boundary/negative = Medium/High; cosmetic = Low)
+- "testingMethod": string ("manual", "automated", or "api")
+- "priority": string ("High", "Medium-High", "Medium", or "Low" — reflect real risk)
 - "severity": string ("Critical", "Major", "Minor", or "Trivial")
-- "preconditions": string[] (short declarative statements)
-- "testData": string (placeholders only, e.g. "<valid_email>, <valid_password>, <unique_test_user_email>")
-- "steps": array of objects, each with {"action": string, "expected": string, "data": string}
-    - "action": imperative verb
-    - "expected": verifiable assertion
-    - "data": placeholder token only (e.g. "<valid_email>", "<valid_password>", "<unique_test_user_email>") — NEVER realistic credentials
-- "expectedResult": string (ONE single concrete, observable outcome; NEVER use "or", "or similar", "(if enabled)", "approximately", or "etc.")
-- "requirementId": string (canonical key in format "REQ_${suiteSlug}_001", matching the requirements list)
-- "rationale": string (<= 300 chars; MUST name the requirement clause and the exact failure it catches, e.g. "Catches add-to-cart failing when a required option is not selected." NEVER repeat just "Verifies REQ_... specification.")
+2. Preconditions:
+- "preconditions": string[] (concrete initial state, e.g. "User has a registered verified account", "User is logged out"; NEVER vague statements like "Application should be working")
+3. Test Steps:
+- "steps": array of sequential atomic step objects, each with {"stepNumber": number, "action": string, "expectedResult": string, "testDataReference": string}
+    - "action": single repeatable tester action
+    - "expectedResult": concrete immediate outcome for that step (no hedges like "or" / "if enabled")
+    - "testDataReference": exact placeholder or named data key used in this step (e.g. "<valid_email>")
+4. Test Data:
+- "testData": array of objects {"name": string, "value": string, "dataType": "string|number|boolean|json|object", "classification": "valid|invalid|boundary|empty|sample|reference"} using placeholders/illustrative sample values ONLY — NEVER real credentials or production secrets
+5. Overall Expected Result:
+- "expectedResult": string (ONE single concrete, measurable final outcome; NEVER vague like "It should work", "The system responds correctly", or "No error should occur"; NEVER use "or", "or similar", "(if enabled)", "approximately", or "etc.")
+6. Requirement Traceability & Rationale:
+- "requirementId": string (canonical key "REQ_${suiteSlug}_001" matching the requirements list, OR "Unlinked" ONLY if no requirement exists — never invent a requirement ID)
+- "rationale": string (<= 300 chars; MUST name the requirement clause and exact failure it catches)
 - "assumptionIds": string[] (ONLY IDs from Accepted Assumptions if used, else [])
 
 ABSOLUTE CONSTRAINTS ON FIELD VALUES:
@@ -587,9 +595,9 @@ Return ONLY valid JSON with this structure:
 }
 
 CRITICAL RULES:
-1. Generate between ${depthConfig.minCases} and ${depthConfig.maxCases} total test cases distributed across ONLY the allowed arrays (${allowedArrayKeys.join(', ')}).
-2. Ensure EVERY requirement and acceptance criterion has at least 1 test case with matching "requirementId".
-3. Every step MUST include "data" using placeholders only.
+1. Generate between ${depthConfig.minCases} and ${depthConfig.maxCases} non-duplicate total test cases distributed across ONLY the allowed arrays (${allowedArrayKeys.join(', ')}).
+2. Ensure EVERY requirement and acceptance criterion has at least 1 test case with matching "requirementId" (or mark "Unlinked" if none exists).
+3. Every step MUST include "stepNumber", "action", "expectedResult", and "testDataReference", and every case MUST include concrete "preconditions", structured "testData[]", explicit "expectedResult", and "testingMethod".
 4. Every test case MUST include "rationale" (<= 300 chars).
 5. IMPORTANT: Return ONLY valid JSON. START with '{' and END with '}'. DO NOT use markdown code blocks.`;
     }
@@ -638,10 +646,10 @@ Existing Case Titles (DO NOT duplicate):
 ${existingTitles.slice(0, 30).map(t => `- ${t}`).join('\n')}
 
 STRICT CONSTRAINTS:
-- Generate ${targetAddCount} new, distinct test cases.
+- Generate ${targetAddCount} new, distinct test cases (all 6 mandatory QA elements included).
 - Allowed Canonical Types ONLY: ${allowedTypes.join(', ')}. Do NOT output any other type!
-- Each case MUST link to one of the target requirement keys above via "requirementId".
-- Each step MUST include {"action", "expected", "data"} with placeholder-only data (<valid_email>, <valid_password>, <unique_test_user_email>).
+- Each case MUST include non-vague "preconditions[]", "testingMethod", structured "testData[]", explicit measurable "expectedResult", and link to one of the target requirement keys via "requirementId" (or "Unlinked" if absent).
+- Each step MUST include {"stepNumber", "action", "expectedResult", "testDataReference"} with placeholder-only data (<valid_email>, <valid_password>, <unique_test_user_email>).
 - Each case MUST include "rationale" (<= 300 chars).
 - Return ONLY valid JSON with arrays matching allowed types ("functional", "negative", "edge", "security", "apiChecklist", "nonFunctional") and no markdown blocks.`;
     }

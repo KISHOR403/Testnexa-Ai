@@ -658,12 +658,19 @@ describe('STEP 4: Wizard 4-Step Flow, Shared <CaseReview>, Zero-Storage & Multi-
             assert.ok(reviewText.includes('Non-functional'), 'Non-functional filter/type must appear');
             assert.ok(reviewText.includes('API'), 'API filter/type must appear');
 
-            // Keyboard compact-row expand ("Space"), side panel ("Enter"), and approval ("A")
+            // Keyboard compact-row expand ("Space"), verify 6-section hierarchy, side panel ("Enter"), and approval ("A")
             const negCard = page.locator('[data-case-id="TC_NEG_001"]');
             assert.equal(await negCard.getAttribute('data-expanded'), 'false', 'Rows must render compact by default');
+            const negRowText = await negCard.locator('.tn-cr-compact-row').innerText();
+            assert.ok(negRowText.includes('Manual'), 'Collapsed row must display testing method');
+            assert.ok(negRowText.includes('Unexecuted'), 'Collapsed row must display execution outcome');
             await negCard.focus();
             await page.keyboard.press(' ');
             assert.equal(await negCard.getAttribute('data-expanded'), 'true', 'Space must toggle inline expansion');
+            const expandedBodyText = await negCard.locator('.tn-cr-card__body').innerText();
+            for (const heading of ['1. Test Case Overview', '2. Preconditions', '3. Test Steps', '4. Test Data', '5. Expected Result', '6. Requirement Traceability']) {
+                assert.ok(expandedBodyText.includes(heading), `Expanded detail must render "${heading}"`);
+            }
             await page.keyboard.press('Enter');
             await page.waitForSelector('.tn-cr-side-panel');
             await page.keyboard.press('Escape');

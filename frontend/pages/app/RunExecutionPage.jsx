@@ -593,7 +593,7 @@ const RunExecutionPage = () => {
         setFormStatus('passed');
         triggerDebouncedAutosave(activeCaseId, {
             formStatus: 'passed',
-            actualResult: actualResult || 'All test steps verified successfully.',
+            actualResult,
             notes,
             screenshotData,
             screenshotName,
@@ -869,18 +869,17 @@ const RunExecutionPage = () => {
         const stepsCount = steps.length;
         const finalStatus = overrideStatus || formStatus;
 
-        // Completion validation: If tester selected Passed, all steps must be evaluated
+        // Completion validation: If tester selected Passed, require evaluated steps and actual observations
         if (finalStatus === 'passed' && stepsCount > 0) {
             const evaluatedCount = Object.values(stepOutcomes).filter(s => s && s.status && s.status !== 'pending').length;
             if (evaluatedCount < stepsCount) {
-                const confirmSaveDraft = window.confirm(
-                    `Incomplete Step Verification: ${evaluatedCount} of ${stepsCount} steps evaluated.\n\nA test case cannot be completed as Passed while steps remain unverified. Would you like to mark all remaining steps Passed and complete, or Cancel to review?`
-                );
-                if (!confirmSaveDraft) {
-                    return;
-                }
-                handleMarkAllStepsPassed();
+                setSaveMessage(`Incomplete Step Verification: ${evaluatedCount} of ${stepsCount} steps evaluated. Evaluate all steps before marking Passed.`);
+                return;
             }
+        }
+        if (finalStatus === 'passed' && !actualResult.trim()) {
+            setSaveMessage('Please record observed Actual Result before marking execution as Passed.');
+            return;
         }
 
         setIsSaving(true);
@@ -888,18 +887,23 @@ const RunExecutionPage = () => {
 
         try {
             const formattedSteps = steps.map((st, idx) => ({
-                stepNumber: idx + 1,
+                stepNumber: Number(st?.stepNumber || st?.step || idx + 1) || (idx + 1),
                 action: typeof st === 'object' ? (st.action || st.step || st.description || st.text) : String(st),
-                expected: typeof st === 'object' ? st.expected : '',
+                expected: typeof st === 'object' ? (st.expectedResult || st.expected || '') : '',
                 actual: stepOutcomes[idx]?.actual || '',
-                status: stepOutcomes[idx]?.status || (finalStatus === 'passed' ? 'passed' : 'pending'),
+                status: stepOutcomes[idx]?.status || 'pending',
                 notes: stepOutcomes[idx]?.notes || ''
             }));
+            const outcomesMap = {};
+            steps.forEach((_, idx) => {
+                outcomesMap[idx] = stepOutcomes[idx]?.status || 'pending';
+            });
 
             const payload = {
                 status: finalStatus,
-                actualResult: actualResult.trim() || (finalStatus === 'passed' ? 'All test steps verified successfully.' : 'Verification complete.'),
+                actualResult: actualResult.trim(),
                 notes: notes.trim(),
+                stepOutcomes: outcomesMap,
                 steps: formattedSteps,
                 durationMs: 3500,
                 executorType: 'manual',
@@ -2247,7 +2251,7 @@ return (
                                     );
                                 })()}
 
-                                {/* ─── 3. Preconditions & Target Assertion ─── */}
+                                {/* ─── 3. Preconditions, Test Data, Requirement Ref & Target Expected Result ─── */}
                                 <div className="qa-section-block">
                                     <div className="qa-preconditions-grid">
                                         <div className="qa-meta-box">
@@ -2255,10 +2259,28 @@ return (
                                             <p>{safeFormatValue(snapshot.preconditions, 'None specified')}</p>
                                         </div>
                                         <div className="qa-meta-box">
-                                            <label>Target Expected Result</label>
+                                            <label>Target Expected Result (Spec — Separate from Actual)</label>
                                             <p style={{ color: 'var(--qa-jade)' }}>
-                                                {safeFormatValue(snapshot.expectedResult, 'Expected scenario outcome meets acceptance criteria.')}
+                                                {safeFormatValue(snapshot.expectedResult, 'No overall expected result specified')}
                                             </p>
+                                        </div>
+                                        <div className="qa-meta-box">
+                                            <label>Required Test Data</label>
+                                            {Array.isArray(snapshot.testDataStructured) && snapshot.testDataStructured.length > 0 ? (
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.78rem' }}>
+                                                    {snapshot.testDataStructured.map((td, tIdx) => (
+                                                        <span key={tIdx}>
+                                                            <strong>{td.name}:</strong> <code>{String(td.value ?? '')}</code> ({td.classification || 'valid'})
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <p>{safeFormatValue(snapshot.testData, 'None specified')}</p>
+                                            )}
+                                        </div>
+                                        <div className="qa-meta-box">
+                                            <label>Requirement Traceability</label>
+                                            <p>{safeFormatValue(snapshot.requirementId, 'Unlinked')}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -2341,9 +2363,14 @@ return (
                                                                     <div style={{ fontWeight: 500, color: 'var(--qa-text)' }}>
                                                                         {safeFormatValue(typeof st === 'object' ? (st.action || st.step || st.description || st.text) : st)}
                                                                     </div>
-                                                                    {st && typeof st === 'object' && st.expected && (
+                                                                    {st && typeof st === 'object' && (st.expectedResult || st.expected) && (
                                                                         <span className="qa-step-expected" style={{ display: 'block', marginTop: '0.25rem', color: 'var(--qa-jade)' }}>
-                                                                            ↳ Expected: {safeFormatValue(st.expected)}
+                                                                            ↳ Expected: {safeFormatValue(st.expectedResult || st.expected)}
+                                                                        </span>
+                                                                    )}
+                                                                    {st && typeof st === 'object' && (st.testDataReference || st.data || st.testData) && (
+                                                                        <span style={{ display: 'block', marginTop: '0.2rem', fontSize: '0.75rem', color: 'var(--qa-text-dim)' }}>
+                                                                            ↳ Test Data Ref: <code>{safeFormatValue(st.testDataReference || st.data || st.testData)}</code>
                                                                         </span>
                                                                     )}
                                                                 </div>
@@ -3310,9 +3337,9 @@ return (
                     )}
 
                     <div>
-                        <label className="qa-field-label">Actual Result Summary</label>
+                        <label className="qa-field-label">Actual Result Summary (Recorded Observation)</label>
                         <div style={{ fontSize: '0.82rem', padding: '0.6rem 0.75rem', background: 'var(--qa-surface)', border: '1px solid var(--qa-border)', borderRadius: '4px', color: 'var(--qa-text)' }}>
-                            {actualResult || (completionBreakdown?.derivedStatus === 'passed' ? 'All test steps verified successfully.' : 'Verification complete.')}
+                            {actualResult.trim() || 'No actual result observation recorded yet.'}
                         </div>
                     </div>
 
